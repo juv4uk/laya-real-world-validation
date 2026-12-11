@@ -65,58 +65,86 @@ jobs:
             -otui-laya tui/laya-tui.pas 2>&1 | tee "$RUNNER_TEMP/fpc-build.log"
           grep -q "UDrivers" "$RUNNER_TEMP/fpc-build.log"
 
-  # The official Win64 snapshot is built on Linux and carries the Win64
-  # target compiler plus the target RTL/package units. This checks the actual
-  # Windows target without relying on a self-hosted Windows runner.
-  build-win64-cross:
-    runs-on: ubuntu-latest
+  # Use the official Win64-native compiler snapshot on a hosted Windows runner.
+  # The archive contains fpc.exe and ppcx64.exe under bin/x86_64-win64.
+  build-win64:
+    runs-on: windows-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Download official FPC 3.3.1 Win64 cross snapshot
-        shell: bash
+      - name: Download and configure official FPC 3.3.1 Win64 snapshot
+        shell: pwsh
         run: |
-          set -euo pipefail
-          FPC_ROOT="$RUNNER_TEMP/fpc-3.3.1-win64"
-          ARCHIVE="$RUNNER_TEMP/fpc-3.3.1.x86_64-win64.tar.gz"
-          mkdir -p "$FPC_ROOT"
-          curl --fail --location --retry 3 \
-            "https://downloads.freepascal.org/fpc/snapshot/trunk/x86_64-win64/fpc-3.3.1.x86_64-win64.built.on.x86_64-linux.tar.gz" \
-            --output "$ARCHIVE"
-          tar -xzf "$ARCHIVE" -C "$FPC_ROOT"
+          $ErrorActionPreference = "Stop"
+          $FpcRoot = Join-Path $env:RUNNER_TEMP "fpc-3.3.1-win64"
+          $Archive = Join-Path $env:RUNNER_TEMP "fpc-3.3.1.x86_64-win64.tar.gz"
+          New-Item -ItemType Directory -Force -Path $FpcRoot | Out-Null
 
-          COMPILER="$(find "$FPC_ROOT" -type f \( -name ppcrossx64 -o -name ppcrossx64.exe \) -print -quit)"
-          if [ -z "$COMPILER" ]; then
-            echo "FPC Win64 cross compiler was not found in the official snapshot."
-            find "$FPC_ROOT" -maxdepth 4 -type f | head -100
-            exit 1
-          fi
-          chmod +x "$COMPILER"
-          echo "FPC_COMPILER=$COMPILER" >> "$GITHUB_ENV"
-          echo "FPC_ROOT=$FPC_ROOT" >> "$GITHUB_ENV"
+          Invoke-WebRequest -Uri "https://downloads.freepascal.org/fpc/snapshot/trunk/x86_64-win64/fpc-3.3.1.x86_64-win64.built.on.x86_64-linux.tar.gz" -OutFile $Archive
+          tar.exe -xzf $Archive -C $FpcRoot
+          if ($LASTEXITCODE -ne 0) {
+            throw "Could not extract the official FPC Win64 snapshot."
+          }
 
-          FPCMKCFG="$(find "$FPC_ROOT" -type f -name fpcmkcfg -print -quit)"
-          if [ -n "$FPCMKCFG" ]; then
-            chmod +x "$FPCMKCFG"
-            FPC_PREFIX="$(dirname "$(dirname "$FPCMKCFG")")"
-            "$FPCMKCFG" \
-              -d "basepath=$FPC_PREFIX/lib/fpc/\$fpcversion" \
-              -d "sharepath=$FPC_PREFIX/share/fpc/\$fpcversion" \
-              -o "$HOME/.fpc.cfg"
-            echo "PPC_EXEC_PATH=$FPC_PREFIX/lib/fpc/3.3.1" >> "$GITHUB_ENV"
-          fi
+          $FpcBin = Join-Path $FpcRoot "bin\x86_64-win64"
+          $Compiler = Join-Path $FpcBin "fpc.exe"
+          $FpcMkCfg = Join-Path $FpcRoot "bin\fpcmkcfg.exe"
+          if (-not (Test-Path $Compiler)) {
+            throw "Win64 FPC compiler not found at $Compiler"
+          }
+          if (-not (Test-Path $FpcMkCfg)) {
+            throw "FPC config generator not found at $FpcMkCfg"
+          }
 
-      - name: Compile canonical Free Vision TUI for Win64
-        shell: bash
+          $Version = (& $Compiler -iV).Trim()
+          Write-Host "FPC Win64 compiler version: $Version"
+          if ($LASTEXITCODE -ne 0 -or $Version -ne "3.3.1") {
+            throw "Expected FPC 3.3.1, found $Version"
+          }
+
+          $Config = Join-Path $env:RUNNER_TEMP "fpc.cfg"
+          & $FpcMkCfg -d "basepath=$FpcRoot\lib\fpc\3.3.1" -d "sharepath=$FpcRoot\share\fpc\3.3.1" -o $Config
+          if ($LASTEXITCODE -ne 0 -or -not (Test-Path $Config)) {
+            throw "Could not generate the FPC configuration."
+          }
+
+          $env:Path = "$FpcBin;$FpcRoot\bin;$env:Path"
+          $env:PPC_CONFIG_PATH = $env:RUNNER_TEMP
+          $env:PPC_EXEC_PATH = $FpcBin
+          $env:FPCDIR = $FpcRoot
+          "FPC_WIN64_COMPILER=$Compiler" >> $env:GITHUB_ENV
+          "FPC_WIN64_ROOT=$FpcRoot" >> $env:GITHUB_ENV
+          "PPC_CONFIG_PATH=$env:RUNNER_TEMP" >> $env:GITHUB_ENV
+          "PPC_EXEC_PATH=$FpcBin" >> $env:GITHUB_ENV
+          "FPCDIR=$FpcRoot" >> $env:GITHUB_ENV
+          "$FpcBin" >> $env:GITHUB_PATH
+          "$FpcRoot\bin" >> $env:GITHUB_PATH
+
+      - name: Build and smoke-test the canonical Free Vision TUI
+        shell: pwsh
         run: |
-          set -euo pipefail
-          "$FPC_COMPILER" -iV
-          test "$("$FPC_COMPILER" -iV)" = "3.3.1"
-          mkdir -p "$RUNNER_TEMP/fpc-win64-units"
-          "$FPC_COMPILER" -va -Twin64 -Px86_64 \
-            -FE"$RUNNER_TEMP" -FU"$RUNNER_TEMP/fpc-win64-units" \
-            -oLayaTui.exe tui/laya-tui.pas 2>&1 | tee "$RUNNER_TEMP/fpc-win64-build.log"
-          grep -q "UDrivers" "$RUNNER_TEMP/fpc-win64-build.log"
-          test -s "$RUNNER_TEMP/LayaTui.exe"
-          file "$RUNNER_TEMP/LayaTui.exe" | grep -E "PE32\+.*x86-64|PE32\+.*x86-64"
+          $ErrorActionPreference = "Stop"
+          & .\tui\build.ps1 -FpcCompiler $env:FPC_WIN64_COMPILER -FpcSourceRoot $env:FPC_WIN64_ROOT
+          if ($LASTEXITCODE -ne 0) {
+            throw "The canonical Free Vision TUI build failed."
+          }
+
+          $Exe = Join-Path $PWD "tui\bin\LayaTui.exe"
+          if (-not (Test-Path $Exe)) {
+            throw "Build script did not create $Exe"
+          }
+
+          $Help = & $Exe --help 2>&1
+          if ($LASTEXITCODE -ne 0 -or (($Help -join "`n") -notmatch "Usage:")) {
+            throw "The Win64 TUI executable failed its --help smoke test."
+          }
+          Write-Host ($Help -join "`n")
+
+      - name: Upload Win64 executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: laya-freevision-tui-win64
+          path: tui/bin/LayaTui.exe
+          if-no-files-found: error
+          retention-days: 7

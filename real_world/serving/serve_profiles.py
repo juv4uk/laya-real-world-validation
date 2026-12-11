@@ -66,8 +66,8 @@ def build_profile_details(specs: Mapping[str, Mapping[str, Any]]
                           ) -> Dict[str, Dict[str, Any]]:
     """Метадані профілів із profiles.yaml, без обчислень.
 
-    Поля, яких немає в конфігурації, стають None: краще порожньо, ніж
-    вигадане значення. Жодного поля тут не обчислюється.
+    Ключі, яких немає в конфігурації, залишаються відсутніми:
+    краще не показувати поле, ніж вигадати значення.
     """
     details: Dict[str, Dict[str, Any]] = {}
     for name, spec in specs.items():

@@ -83,7 +83,7 @@ begin
   Client := TFPHTTPClient.Create(nil);
   try
     Client.ConnectTimeout := 5000;
-    Client.IOTimeout := 1800000;
+    Client.IOTimeout := 5000; // Health and schema requests must not freeze the UI for 30 minutes.
     Client.AddHeader('Accept', 'application/json');
     Result := UTF8String(Client.Get(ApiUrl + Path));
   finally

@@ -87,12 +87,12 @@ class ProfileService:
         # are distinct concepts.
         self.profile_details = {
             str(name): {
-                "source": spec.get("source"),
-                "role": spec.get("role"),
-                "description": spec.get("description"),
-                "enabled": bool(spec.get("enabled", True)),
+                key: _jsonable(spec[key])
+                for key in ("source", "role", "description", "enabled")
+                if key in spec
             }
-            for name, spec in profiles.items()
+            for name, raw_spec in profiles.items()
+            for spec in (raw_spec if isinstance(raw_spec, Mapping) else {},)
         }
         self.auto_task_detection = bool(router_cfg.get("auto_task_detection", False))
         self.questions = _load_questions()

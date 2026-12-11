@@ -36,3 +36,33 @@ artifacts/**/*.bin
 artifacts/**/*.pt
 artifacts/**/*.pth
 artifacts/**/*.ckpt
+
+
+# Free Pascal / Free Vision generated outputs
+/tui/bin/
+/tui/build/
+/tui/*.o
+/tui/*.ppu
+/tui/*.rsj
+/tui/LayaTui_debug*
+/tui/LayaTui_fixed*
+/tui/LayaTui_orig_test
+/tui/LayaTui_test
+/tui/laya-tui-nocrash.pas
+/tui/laya-tui-orig.pas
+
+# One-off local diagnostics; keep reusable tests under real_world/ or tui/
+/build_debug.bat
+/build_debug.log
+/check_env.py
+/check_router.py
+/check_router_api.py
+/defer_refresh.py
+/fix_tui.py
+/generate_intake.py
+/modify_constructor.py
+/run_bg.bat
+/test_predict.py
+/test_predict_cuda.py
+/test_unload.py
+/tui_backend.py

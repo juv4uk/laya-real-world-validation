@@ -7,7 +7,7 @@ uses
   {$IFDEF UNIX}fpwidestring,{$ENDIF}
   {$IFDEF MSWINDOWS}Windows,{$ENDIF}
   Objects, UDrivers, UViews, UMenus, UDialogs, UApp,
-  LayaStatus, LayaSchemaView,
+  status, schema_view,
   Classes, SysUtils, fphttpclient, fpjson, jsonparser;
 
 const

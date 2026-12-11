@@ -114,10 +114,17 @@ assert "TJSONObject(Criteria).Items[I]" in schema_view
 assert "JsonText(Question, 'type'" in schema_view
 assert "JsonText(Question, 'instructions'" in schema_view
 assert "Choice = LabelName" in schema_view
-for question in schema_module.QUESTIONS.values():
-    for label, description in question["criteria"].items():
-        assert label not in schema_view, f"Pascal must not duplicate schema label {label!r}"
-        assert description not in schema_view, f"Pascal must not duplicate schema description {description!r}"
+pascal_units = list((ROOT / "tui").glob("*.pas"))
+for unit_path in pascal_units:
+    unit_source = unit_path.read_text(encoding="utf-8")
+    for question in schema_module.QUESTIONS.values():
+        for label, description in question["criteria"].items():
+            assert label not in unit_source, (
+                f"{unit_path.name} must not duplicate schema label {label!r}"
+            )
+            assert description not in unit_source, (
+                f"{unit_path.name} must not duplicate schema description {description!r}"
+            )
 
 # The current TUI uses textual markers only; it must not depend on block glyph rendering.
 for unit_name, unit_source in (

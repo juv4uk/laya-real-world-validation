@@ -156,6 +156,37 @@ def test_http_counters_and_last_response_time_are_recorded() -> None:
     assert health["last_response_ms"] > 0
 
 
+def test_metadata_does_not_fabricate_missing_yaml_keys() -> None:
+    details = serve_profiles.build_profile_details({"partial": {"source": "multilingual"}})
+    assert details == {"partial": {"source": "multilingual"}}
+
+
+def test_predict_records_server_elapsed_time() -> None:
+    service = make_service()
+    service.router.predict = lambda state, questions, model: {"answers": {}}
+    result = service.predict("laya-uk-tech-v1", "incident", {})
+    assert result == {"answers": {}}
+    assert service.last_response_ms is not None
+    assert service.last_response_ms >= 0.0
+
+
+def test_predict_records_time_when_router_raises() -> None:
+    service = make_service()
+
+    def fail(state, questions, model=None):
+        raise RuntimeError("synthetic inference failure")
+
+    service.router.predict = fail
+    try:
+        service.predict("laya-uk-tech-v1", "incident", {})
+    except RuntimeError as exc:
+        assert "synthetic inference failure" in str(exc)
+    else:
+        raise AssertionError("synthetic inference failure was not propagated")
+    assert service.last_response_ms is not None
+    assert service.last_response_ms >= 0.0
+
+
 def test_server_diagnostics_are_reported() -> None:
     health = make_service().health()
     assert health["server_version"].startswith("LayaProfileServer/")

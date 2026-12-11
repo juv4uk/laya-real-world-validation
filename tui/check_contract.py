@@ -16,8 +16,28 @@ assert '"loaded": list(self.router.loaded)' in source
 assert '"registered": self.router.registered' in source
 assert "self.router.loaded()" not in source
 assert "self.router.registered()" not in source
+assert 'router_cfg.get("auto_load_default", True)' in source
+assert 'self.load(default)' in source
+assert '"default_profile": self.default_profile' in source
+assert '"load_error": self.load_error' in source
+assert '"model.safetensors"' in source
+assert "The model weights are local files and are intentionally not stored in Git." in source
+
+profiles = (ROOT / "real_world" / "serving" / "profiles.yaml").read_text(encoding="utf-8")
+assert "default: laya-uk-tech-v1" in profiles, "the local technical profile must be the serving default"
+assert "auto_load_default: true" in profiles, "the configured default must load on server startup"
+assert "multilingual:" in profiles, "stock multilingual remains available as manual fallback"
 
 tui = (ROOT / "tui" / "laya-tui.pas").read_text(encoding="utf-8")
+menu = tui.split("procedure TLayaApp.InitMenuBar;", 1)[1].split(
+    "procedure TLayaApp.InitStatusLine;", 1
+)[0]
+assert "NewSubMenu('o-o ~V~yshnia'" in menu, "Vyshnia must be the leftmost brand menu"
+assert menu.index("NewSubMenu('o-o ~V~yshnia'") < menu.index(
+    "NewSubMenu('~М~одель'"
+) < menu.index("NewSubMenu('~З~апит'"), "brand menu must precede application menus"
+assert "NewItem('~П~ро Vyshnia Terminal'" in menu
+assert "Vyshnia Terminal — Laya" in tui
 http_get = tui.split("function HttpGet(const Path: string): UTF8String;", 1)[1].split(
     "function HttpPost(const Path: string; const Body: UTF8String): UTF8String;", 1
 )[0]
@@ -42,6 +62,10 @@ for required in (
     "HttpPost('/unload'",
     "HttpPost('/predict'",
     "procedure AskModel",
+    "FDefaultProfile",
+    "FStartupLoadError",
+    "автоматично завантажено",
+    "cmLayaCopy: CopyAnswer",
 ):
     assert required in tui, f"missing Free Vision TUI/backend contract token: {required}"
 

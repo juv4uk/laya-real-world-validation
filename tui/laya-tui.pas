@@ -5,7 +5,8 @@ program LayaTui;
 
 uses
   {$IFDEF UNIX}fpwidestring,{$ENDIF}
-  Objects, UDrivers, UViews, UMenus, UDialogs, UApp, UMsgBox,
+  {$IFDEF MSWINDOWS}Windows,{$ENDIF}
+  Objects, UDrivers, UViews, UMenus, UDialogs, UApp,
   Classes, SysUtils, fphttpclient, fpjson, jsonparser;
 
 const
@@ -16,6 +17,8 @@ const
   cmLayaUnload = 1103;
   cmLayaAsk = 1104;
   cmLayaAbout = 1105;
+  cmLayaSelect = 1106;
+  cmLayaCopy = 1107;
 
 type
   TLayaApp = object(TApplication)
@@ -23,8 +26,17 @@ type
     FLoaded: TStringList;
     FProfileList: PListBox;
     FInfoView: PStaticText;
+    FPromptList: PListBox;
+    FResultList: PListBox;
+    FPromptWrapWidth: Integer;
+    FResultWrapWidth: Integer;
     FMainWindow: PWindow;
     FLastStatus: UnicodeString;
+    FLastQuery: UnicodeString;
+    FResultText: UnicodeString;
+    FSelectedProfile: UnicodeString;
+    FDefaultProfile: UnicodeString;
+    FStartupLoadError: UnicodeString;
     FDevice: UnicodeString;
     FOnline: Boolean;
     constructor Init;
@@ -35,7 +47,11 @@ type
     procedure BuildWorkspace;
     procedure RefreshBackend;
     procedure RebuildProfileList;
+    procedure SelectProfile;
     procedure UpdateInfo;
+    procedure UpdateQueryView;
+    procedure UpdateResultView;
+    procedure CopyAnswer;
     function SelectedProfile: UnicodeString;
     procedure LoadSelectedProfile;
     procedure UnloadSelectedProfile;
@@ -50,7 +66,9 @@ var
 function FindData(Parent: TJSONData; const Key: string): TJSONData;
 begin
   Result := nil;
-  if (Parent <> nil) and (Parent.JSONType = jtObject) then
+  if Parent = nil then
+    Exit;
+  if Parent.JSONType = jtObject then
     Result := TJSONObject(Parent).Find(Key);
 end;
 
@@ -60,7 +78,9 @@ var
   Value: TJSONData;
 begin
   Value := FindData(Parent, Key);
-  if (Value = nil) or (Value.JSONType = jtNull) then
+  if Value = nil then
+    Exit(DefaultValue);
+  if Value.JSONType = jtNull then
     Exit(DefaultValue);
   Result := UnicodeString(Value.AsString);
 end;
@@ -71,7 +91,9 @@ var
   Value: TJSONData;
 begin
   Value := FindData(Parent, Key);
-  if (Value = nil) or not (Value.JSONType = jtNumber) then
+  if Value = nil then
+    Exit(DefaultValue);
+  if Value.JSONType <> jtNumber then
     Exit(DefaultValue);
   Result := Value.AsFloat;
 end;
@@ -137,7 +159,9 @@ var
 begin
   Result := '';
   Probabilities := FindData(Answer, 'probabilities');
-  if (Probabilities = nil) or (Probabilities.JSONType <> jtObject) then
+  if Probabilities = nil then
+    Exit;
+  if Probabilities.JSONType <> jtObject then
     Exit;
 
   Count := TJSONObject(Probabilities).Count;
@@ -148,7 +172,10 @@ begin
   begin
     Names[I] := UnicodeString(TJSONObject(Probabilities).Names[I]);
     Item := TJSONObject(Probabilities).Items[I];
-    Values[I] := Item.AsFloat;
+    if (Item <> nil) and (Item.JSONType = jtNumber) then
+      Values[I] := Item.AsFloat
+    else
+      Values[I] := -1;
     Used[I] := False;
   end;
 
@@ -179,8 +206,10 @@ var
   Confidence: Double;
   ProbabilityText: UnicodeString;
 begin
-  if (Answer = nil) or (Answer.JSONType <> jtObject) then
+  if Answer = nil then
     Exit(Title + ': відповідь відсутня');
+  if Answer.JSONType <> jtObject then
+    Exit(Title + ': відповідь має неочікуваний формат');
 
   Choice := JsonText(Answer, 'choice', 'невідомо');
   Confidence := JsonNumber(Answer, 'answer_confidence', -1);
@@ -193,6 +222,96 @@ begin
     Result := Result + #13#10 + '  Найімовірніші: ' + ProbabilityText;
 end;
 
+procedure AppendWrappedLine(Items: PUnicodeStringCollection;
+  var ItemCount: Integer; const Value: UnicodeString; MaxWidth: Integer);
+var
+  Remaining, Line: UnicodeString;
+  BreakAt: Integer;
+begin
+  Remaining := Value;
+  if MaxWidth < 1 then
+    MaxWidth := 1;
+
+  if Remaining = '' then
+  begin
+    Items^.AtInsert(ItemCount, '');
+    Inc(ItemCount);
+    Exit;
+  end;
+
+  while Length(Remaining) > MaxWidth do
+  begin
+    BreakAt := MaxWidth;
+    while (BreakAt > 1) and (Remaining[BreakAt] <> ' ') do
+      Dec(BreakAt);
+    if BreakAt <= 1 then
+      BreakAt := MaxWidth;
+
+    Line := Copy(Remaining, 1, BreakAt);
+    while (Length(Line) > 0) and (Line[Length(Line)] = ' ') do
+      Delete(Line, Length(Line), 1);
+
+    Items^.AtInsert(ItemCount, Line);
+    Inc(ItemCount);
+
+    Delete(Remaining, 1, BreakAt);
+    while (Length(Remaining) > 0) and (Remaining[1] = ' ') do
+      Delete(Remaining, 1, 1);
+  end;
+
+  Items^.AtInsert(ItemCount, Remaining);
+  Inc(ItemCount);
+end;
+
+{$IFDEF MSWINDOWS}
+function CopyUnicodeToClipboard(const Value: UnicodeString): Boolean;
+var
+  MemoryHandle: HGLOBAL;
+  MemoryPointer: Pointer;
+  ByteCount: PtrUInt;
+begin
+  Result := False;
+  if Value = '' then
+    Exit;
+
+  ByteCount := (Length(Value) + 1) * SizeOf(WideChar);
+  MemoryHandle := GlobalAlloc(GMEM_MOVEABLE, ByteCount);
+  if MemoryHandle = 0 then
+    Exit;
+
+  MemoryPointer := GlobalLock(MemoryHandle);
+  if MemoryPointer = nil then
+  begin
+    GlobalFree(MemoryHandle);
+    Exit;
+  end;
+
+  Move(PWideChar(Value)^, MemoryPointer^, ByteCount);
+  GlobalUnlock(MemoryHandle);
+
+  if not OpenClipboard(0) then
+  begin
+    GlobalFree(MemoryHandle);
+    Exit;
+  end;
+
+  try
+    if not EmptyClipboard then
+      Exit;
+    if SetClipboardData(CF_UNICODETEXT, MemoryHandle) <> 0 then
+    begin
+      // The system owns the movable memory after SetClipboardData succeeds.
+      MemoryHandle := 0;
+      Result := True;
+    end;
+  finally
+    CloseClipboard;
+    if MemoryHandle <> 0 then
+      GlobalFree(MemoryHandle);
+  end;
+end;
+{$ENDIF}
+
 constructor TLayaApp.Init;
 begin
   // Free Vision's inherited TObject.Init clears object data fields.
@@ -202,8 +321,17 @@ begin
   FLoaded := TStringList.Create;
   FProfileList := nil;
   FInfoView := nil;
+  FPromptList := nil;
+  FResultList := nil;
+  FPromptWrapWidth := 70;
+  FResultWrapWidth := 70;
   FMainWindow := nil;
   FLastStatus := 'Початкове підключення до локального backend...';
+  FLastQuery := '';
+  FResultText := '';
+  FSelectedProfile := '';
+  FDefaultProfile := '';
+  FStartupLoadError := '';
   FDevice := '—';
   FOnline := False;
   BuildWorkspace;
@@ -225,19 +353,23 @@ begin
   GetExtent(R);
   R.B.Y := R.A.Y + 1;
 
-  Items := NewSubMenu('~М~одель', hcNoContext,
+  // The brand menu is the leftmost item, like the Apple menu in macOS.
+  // Keep the mark ASCII-only so it remains readable in Windows Terminal.
+  Items := NewSubMenu('o-o ~V~yshnia', hcNoContext,
     NewMenu(
-      NewItem('~О~новити стан', '', kbF2, cmLayaRefresh, hcNoContext,
-      NewItem('~З~авантажити профіль', '', kbF5, cmLayaLoad, hcNoContext,
-      NewItem('~В~ивантажити профіль', '', kbF6, cmLayaUnload, hcNoContext,
-      nil)))),
-    NewSubMenu('~З~апит', hcNoContext,
+      NewItem('~П~ро Vyshnia Terminal', '', kbNoKey, cmLayaAbout, hcNoContext,
+      NewItem('~В~ихід', '', kbAltX, cmQuit, hcNoContext, nil))),
+    NewSubMenu('~М~одель', hcNoContext,
       NewMenu(
-        NewItem('~П~оставити запит', '', kbF3, cmLayaAsk, hcNoContext, nil)),
-      NewSubMenu('~Д~овідка', hcNoContext,
+        NewItem('~О~новити стан', '', kbF2, cmLayaRefresh, hcNoContext,
+        NewItem('~В~ибрати модель', '', kbF4, cmLayaSelect, hcNoContext,
+        NewItem('~З~авантажити профіль', '', kbF5, cmLayaLoad, hcNoContext,
+        NewItem('~В~ивантажити профіль', '', kbF6, cmLayaUnload, hcNoContext,
+        nil))))),
+      NewSubMenu('~З~апит', hcNoContext,
         NewMenu(
-          NewItem('~П~ро програму', '', kbNoKey, cmLayaAbout, hcNoContext,
-          NewItem('~В~ихід', '', kbAltX, cmQuit, hcNoContext, nil))),
+          NewItem('~П~оставити запит', '', kbF3, cmLayaAsk, hcNoContext,
+          NewItem('~К~опіювати відповідь', '', kbF7, cmLayaCopy, hcNoContext, nil))),
         nil)));
 
   MenuBar := New(PMenuBar, Init(R, NewMenu(Items)));
@@ -253,56 +385,111 @@ begin
     NewStatusDef(0, $FFFF,
       NewStatusKey('~F2~ Оновити', kbF2, cmLayaRefresh,
       NewStatusKey('~F3~ Запит', kbF3, cmLayaAsk,
+      NewStatusKey('~F4~ Модель', kbF4, cmLayaSelect,
       NewStatusKey('~F5~ Завантажити', kbF5, cmLayaLoad,
       NewStatusKey('~F6~ Вивантажити', kbF6, cmLayaUnload,
-      NewStatusKey('~Alt-X~ Вихід', kbAltX, cmQuit, nil))))),
+      NewStatusKey('~Alt-X~ Вихід', kbAltX, cmQuit, nil)))))),
       nil)));
 end;
 
 procedure TLayaApp.BuildWorkspace;
 var
-  R: Objects.TRect;
-  Scroll: PScrollBar;
-  List: PUnicodeStringCollection;
-  I: Integer;
+  R, ScreenRect: Objects.TRect;
+  ProfileScroll, PromptScroll, ResultScroll: PScrollBar;
+  ScreenWidth, ScreenHeight, WindowWidth, WindowHeight: Integer;
+  ContentRight, ContentBottom, ButtonTop, ButtonWidth, X: Integer;
 begin
-  R.Assign(1, 1, 79, 22);
-  FMainWindow := New(PWindow, Init(R, 'Laya — локальна консоль', 0));
+  Desktop^.GetExtent(ScreenRect);
+  ScreenWidth := ScreenRect.B.X - ScreenRect.A.X;
+  ScreenHeight := ScreenRect.B.Y - ScreenRect.A.Y;
+
+  // Use the available terminal area instead of a fixed 79x22 window.
+  R.Assign(ScreenRect.A.X + 1, ScreenRect.A.Y + 1,
+    ScreenRect.B.X - 1, ScreenRect.B.Y - 3);
+  WindowWidth := R.B.X - R.A.X;
+  WindowHeight := R.B.Y - R.A.Y;
+  ContentRight := WindowWidth - 3;
+  ContentBottom := WindowHeight - 1;
+  ButtonTop := ContentBottom - 2;
+
+  if (ScreenWidth < 76) or (ScreenHeight < 21) then
+  begin
+    // The normal Windows console minimum remains a usable fallback.
+    R.Assign(1, 1, 79, 22);
+    WindowWidth := 78;
+    WindowHeight := 21;
+    ContentRight := 75;
+    ContentBottom := 20;
+    ButtonTop := 18;
+  end;
+
+  FMainWindow := New(PWindow, Init(R, 'Vyshnia Terminal — Laya', 0));
   if FMainWindow = nil then
     Exit;
   Desktop^.Insert(FMainWindow);
 
-  R.Assign(2, 2, 34, 3);
-  FMainWindow^.Insert(New(PStaticText, Init(R, 'ПРОФІЛІ МОДЕЛІ')));
+  R.Assign(2, 2, 27, 3);
+  FMainWindow^.Insert(New(PStaticText, Init(R, 'ДОСТУПНІ МОДЕЛІ')));
 
-  R.Assign(34, 3, 35, 14);
-  Scroll := New(PScrollBar, Init(R));
-  R.Assign(2, 3, 34, 14);
-  FProfileList := New(PListBox, Init(R, 1, Scroll));
-  FMainWindow^.Insert(Scroll);
+  R.Assign(27, 3, 28, 8);
+  ProfileScroll := New(PScrollBar, Init(R));
+  R.Assign(2, 3, 27, 8);
+  FProfileList := New(PListBox, Init(R, 1, ProfileScroll));
+  FMainWindow^.Insert(ProfileScroll);
   FMainWindow^.Insert(FProfileList);
 
-  R.Assign(37, 2, 74, 3);
-  FMainWindow^.Insert(New(PStaticText, Init(R, 'СТАН І ВІДПОВІДЬ')));
+  R.Assign(30, 2, ContentRight, 3);
+  FMainWindow^.Insert(New(PStaticText, Init(R, 'СТАН BACKEND')));
 
-  R.Assign(37, 3, 75, 14);
+  R.Assign(30, 3, ContentRight, 8);
   FInfoView := New(PStaticText, Init(R, 'Backend ще не перевірено.'));
   FMainWindow^.Insert(FInfoView);
 
-  R.Assign(2, 15, 20, 17);
+  R.Assign(2, 8, ContentRight, 9);
+  FMainWindow^.Insert(New(PStaticText, Init(R, 'ОСТАННІЙ ЗАПИТ')));
+
+  R.Assign(ContentRight, 9, ContentRight + 1, 12);
+  PromptScroll := New(PScrollBar, Init(R));
+  R.Assign(2, 9, ContentRight, 12);
+  FPromptList := New(PListBox, Init(R, 1, PromptScroll));
+  FMainWindow^.Insert(PromptScroll);
+  FMainWindow^.Insert(FPromptList);
+  FPromptWrapWidth := ContentRight - 5;
+
+  R.Assign(2, 12, ContentRight, 13);
+  FMainWindow^.Insert(New(PStaticText, Init(R,
+    'ВІДПОВІДЬ МОДЕЛІ  |  F7 — копіювати  |  PgUp/PgDn — гортати')));
+
+  R.Assign(ContentRight, 13, ContentRight + 1, ButtonTop);
+  ResultScroll := New(PScrollBar, Init(R));
+  R.Assign(2, 13, ContentRight, ButtonTop);
+  FResultList := New(PListBox, Init(R, 1, ResultScroll));
+  FMainWindow^.Insert(ResultScroll);
+  FMainWindow^.Insert(FResultList);
+  FResultWrapWidth := ContentRight - 5;
+
+  ButtonWidth := (ContentRight - 2) div 5;
+  X := 2;
+  R.Assign(X, ButtonTop, X + ButtonWidth, ContentBottom);
+  FMainWindow^.Insert(New(PButton, Init(R, '~В~ибрати', cmLayaSelect, bfNormal)));
+  Inc(X, ButtonWidth);
+  R.Assign(X, ButtonTop, X + ButtonWidth, ContentBottom);
   FMainWindow^.Insert(New(PButton, Init(R, '~З~авантажити', cmLayaLoad, bfNormal)));
-  R.Assign(21, 15, 38, 17);
-  FMainWindow^.Insert(New(PButton, Init(R, '~П~оставити запит', cmLayaAsk, bfNormal)));
-  R.Assign(39, 15, 56, 17);
-  FMainWindow^.Insert(New(PButton, Init(R, '~В~ивантажити', cmLayaUnload, bfNormal)));
-  R.Assign(57, 15, 75, 17);
+  Inc(X, ButtonWidth);
+  R.Assign(X, ButtonTop, X + ButtonWidth, ContentBottom);
+  FMainWindow^.Insert(New(PButton, Init(R, '~З~апит', cmLayaAsk, bfNormal)));
+  Inc(X, ButtonWidth);
+  R.Assign(X, ButtonTop, X + ButtonWidth, ContentBottom);
+  FMainWindow^.Insert(New(PButton, Init(R, '~К~опіювати', cmLayaCopy, bfNormal)));
+  Inc(X, ButtonWidth);
+  R.Assign(X, ButtonTop, ContentRight, ContentBottom);
   FMainWindow^.Insert(New(PButton, Init(R, '~О~новити', cmLayaRefresh, bfNormal)));
 
-  R.Assign(2, 18, 75, 19);
-  FMainWindow^.Insert(New(PStaticText, Init(R,
-    'Порада: вибери профіль зі списку, завантаж його та натисни «Поставити запит».')));
+  UpdateQueryView;
+  UpdateResultView;
   RebuildProfileList;
 end;
+
 
 procedure TLayaApp.RebuildProfileList;
 var
@@ -322,58 +509,166 @@ begin
   for I := 0 to FProfiles.Count - 1 do
   begin
     DisplayName := UnicodeString(FProfiles[I]);
-    if ContainsName(FLoaded, DisplayName) then
+    if DisplayName = FSelectedProfile then
+      DisplayName := DisplayName + '  [ОБРАНО]';
+    if ContainsName(FLoaded, UnicodeString(FProfiles[I])) then
       DisplayName := DisplayName + '  [завантажено]';
     List^.AtInsert(I, DisplayName);
   end;
 
   FProfileList^.NewList(List);
+  I := FProfiles.IndexOf(UTF8Encode(FSelectedProfile));
+  if I >= 0 then
+    FProfileList^.FocusItemNum(I);
   UpdateInfo;
 end;
 
 function TLayaApp.SelectedProfile: UnicodeString;
-var
-  Index: Integer;
 begin
-  Result := '';
-  if FProfileList = nil then
-    Exit;
-  Index := FProfileList^.Focused;
-  if (Index >= 0) and (Index < FProfiles.Count) then
-    Result := UnicodeString(FProfiles[Index]);
+  Result := FSelectedProfile;
 end;
 
 procedure TLayaApp.UpdateInfo;
 var
   S: UnicodeString;
-  I: Integer;
 begin
   S := 'API: ' + UnicodeString(ApiUrl) + #13#10;
   if FOnline then
-  begin
-    S := S + 'Стан: ONLINE' + #13#10;
-    S := S + 'Пристрій: ' + FDevice + #13#10;
-  end
+    S := S + 'Стан: ONLINE  |  GPU/CPU: ' + FDevice + #13#10
   else
     S := S + 'Стан: OFFLINE' + #13#10;
 
-  S := S + 'Завантажено: ';
-  if FLoaded.Count = 0 then
-    S := S + 'немає'
+  if FSelectedProfile = '' then
+    S := S + 'Модель: не вибрана' + #13#10
   else
-    for I := 0 to FLoaded.Count - 1 do
-    begin
-      if I > 0 then
-        S := S + ', ';
-      S := S + UnicodeString(FLoaded[I]);
-    end;
+  begin
+    S := S + 'Модель: ' + FSelectedProfile;
+    if ContainsName(FLoaded, FSelectedProfile) then
+      S := S + ' [завантажена]'
+    else
+      S := S + ' [не завантажена]';
+    S := S + #13#10;
+  end;
 
-  S := S + #13#10#13#10 + 'Остання дія:' + #13#10 + FLastStatus;
+  S := S + 'Статус: ' + FLastStatus;
+
   if FInfoView <> nil then
   begin
     FInfoView^.Text := S;
     FInfoView^.DrawView;
   end;
+  UpdateQueryView;
+  UpdateResultView;
+end;
+
+procedure TLayaApp.UpdateQueryView;
+var
+  Items: PUnicodeStringCollection;
+  TextValue, Paragraph: UnicodeString;
+  I, StartAt, ItemCount: Integer;
+begin
+  if FPromptList = nil then
+    Exit;
+
+  Items := New(PUnicodeStringCollection, Init(8, 4));
+  if Items = nil then
+    Exit;
+
+  ItemCount := 0;
+  TextValue := FLastQuery;
+  if TextValue = '' then
+    AppendWrappedLine(Items, ItemCount,
+      'Тут відображатиметься останній надісланий запит.',
+      FPromptWrapWidth)
+  else
+  begin
+    StartAt := 1;
+    I := 1;
+    while I <= Length(TextValue) do
+    begin
+      if (TextValue[I] = #10) or (TextValue[I] = #13) then
+      begin
+        Paragraph := Copy(TextValue, StartAt, I - StartAt);
+        AppendWrappedLine(Items, ItemCount, Paragraph, FPromptWrapWidth);
+        if (TextValue[I] = #13) and (I < Length(TextValue)) and
+          (TextValue[I + 1] = #10) then
+          Inc(I);
+        StartAt := I + 1;
+      end;
+      Inc(I);
+    end;
+    Paragraph := Copy(TextValue, StartAt, Length(TextValue) - StartAt + 1);
+    AppendWrappedLine(Items, ItemCount, Paragraph, FPromptWrapWidth);
+  end;
+
+  FPromptList^.NewList(Items);
+  FPromptList^.FocusItemNum(0);
+  FPromptList^.DrawView;
+end;
+
+procedure TLayaApp.UpdateResultView;
+var
+  Items: PUnicodeStringCollection;
+  TextValue, Paragraph: UnicodeString;
+  I, StartAt, ItemCount: Integer;
+begin
+  if FResultList = nil then
+    Exit;
+
+  Items := New(PUnicodeStringCollection, Init(16, 8));
+  if Items = nil then
+    Exit;
+
+  ItemCount := 0;
+  TextValue := FResultText;
+  if TextValue = '' then
+    AppendWrappedLine(Items, ItemCount,
+      'Відповідь моделі з’явиться тут після виконання запиту.',
+      FResultWrapWidth)
+  else
+  begin
+    StartAt := 1;
+    I := 1;
+    while I <= Length(TextValue) do
+    begin
+      if (TextValue[I] = #10) or (TextValue[I] = #13) then
+      begin
+        Paragraph := Copy(TextValue, StartAt, I - StartAt);
+        AppendWrappedLine(Items, ItemCount, Paragraph, FResultWrapWidth);
+        if (TextValue[I] = #13) and (I < Length(TextValue)) and
+          (TextValue[I + 1] = #10) then
+          Inc(I);
+        StartAt := I + 1;
+      end;
+      Inc(I);
+    end;
+    Paragraph := Copy(TextValue, StartAt, Length(TextValue) - StartAt + 1);
+    AppendWrappedLine(Items, ItemCount, Paragraph, FResultWrapWidth);
+  end;
+
+  FResultList^.NewList(Items);
+  FResultList^.FocusItemNum(0);
+  FResultList^.DrawView;
+end;
+
+procedure TLayaApp.CopyAnswer;
+begin
+  if FResultText = '' then
+  begin
+    FLastStatus := 'Ще немає відповіді для копіювання.';
+    UpdateInfo;
+    Exit;
+  end;
+
+  {$IFDEF MSWINDOWS}
+  if CopyUnicodeToClipboard(FResultText) then
+    FLastStatus := 'Відповідь скопійовано в буфер обміну Windows.'
+  else
+    FLastStatus := 'Не вдалося записати відповідь у буфер обміну Windows.';
+  {$ELSE}
+  FLastStatus := 'Копіювання в буфер обміну доступне у Windows-збірці.';
+  {$ENDIF}
+  UpdateInfo;
 end;
 
 procedure TLayaApp.RefreshBackend;
@@ -399,8 +694,20 @@ begin
           FLoaded.Add(TJSONArray(Items).Items[I].AsString);
 
       FDevice := JsonText(Data, 'device', 'невідомо');
+      FDefaultProfile := JsonText(Data, 'default_profile', '');
+      FStartupLoadError := JsonText(Data, 'load_error', '');
       FOnline := True;
-      FLastStatus := 'Зв’язок із локальним backend встановлено.';
+      if FStartupLoadError <> '' then
+        FLastStatus := 'Автозавантаження ' + FDefaultProfile +
+          ' не вдалося. Натисни F5 для повтору: ' + FStartupLoadError
+      else if FLoaded.Count > 0 then
+        FLastStatus := 'Backend готовий; автоматично завантажено ' +
+          UnicodeString(FLoaded[0]) + '.'
+      else if FDefaultProfile <> '' then
+        FLastStatus := 'Backend готовий; модель ' + FDefaultProfile +
+          ' ще не завантажена. Натисни F5.'
+      else
+        FLastStatus := 'Зв’язок із локальним backend встановлено.';
     finally
       Data.Free;
     end;
@@ -412,8 +719,101 @@ begin
     end;
   end;
 
+  if (FSelectedProfile = '') or not ContainsName(FProfiles, FSelectedProfile) then
+  begin
+    FSelectedProfile := '';
+    if FLoaded.Count > 0 then
+      FSelectedProfile := UnicodeString(FLoaded[0]);
+    if (FSelectedProfile = '') and (FDefaultProfile <> '') and
+      ContainsName(FProfiles, FDefaultProfile) then
+      FSelectedProfile := FDefaultProfile;
+    if (FSelectedProfile = '') and (FProfiles.Count > 0) then
+      FSelectedProfile := UnicodeString(FProfiles[0]);
+  end;
+
   RebuildProfileList;
   UpdateInfo;
+end;
+
+procedure TLayaApp.SelectProfile;
+var
+  R: Objects.TRect;
+  Dialog: PDialog;
+  Scroll: PScrollBar;
+  ListBox: PListBox;
+  List: PUnicodeStringCollection;
+  I, SelectedIndex: Integer;
+  DisplayName: UnicodeString;
+  DialogResult: Word;
+begin
+  if not FOnline then
+  begin
+    FLastStatus := 'Backend недоступний. Натисни F2 після запуску сервера.';
+    UpdateInfo;
+    Exit;
+  end;
+
+  if FProfiles.Count = 0 then
+  begin
+    FLastStatus := 'Backend не повідомив жодної доступної моделі.';
+    UpdateInfo;
+    Exit;
+  end;
+
+  R.Assign(8, 3, 72, 19);
+  Dialog := New(PDialog, Init(R, 'Вибір моделі Laya'));
+  if Dialog = nil then
+    Exit;
+
+  R.Assign(3, 2, 59, 3);
+  Dialog^.Insert(New(PStaticText, Init(R,
+    'Вибери модель стрілками або мишкою, потім натисни Enter.')));
+
+  R.Assign(60, 3, 61, 14);
+  Scroll := New(PScrollBar, Init(R));
+  R.Assign(3, 3, 60, 14);
+  ListBox := New(PListBox, Init(R, 1, Scroll));
+  Dialog^.Insert(Scroll);
+  Dialog^.Insert(ListBox);
+
+  List := New(PUnicodeStringCollection, Init(FProfiles.Count + 1, 4));
+  if List <> nil then
+  begin
+    for I := 0 to FProfiles.Count - 1 do
+    begin
+      DisplayName := UnicodeString(FProfiles[I]);
+      if ContainsName(FLoaded, DisplayName) then
+        DisplayName := DisplayName + '  [завантажено]';
+      List^.AtInsert(I, DisplayName);
+    end;
+    ListBox^.NewList(List);
+  end;
+
+  SelectedIndex := FProfiles.IndexOf(UTF8Encode(FSelectedProfile));
+  if (SelectedIndex < 0) and (FProfiles.Count > 0) then
+    SelectedIndex := 0;
+  if SelectedIndex >= 0 then
+    ListBox^.FocusItemNum(SelectedIndex);
+
+  R.Assign(17, 13, 31, 15);
+  Dialog^.Insert(New(PButton, Init(R, '~О~брати', cmOK, bfDefault)));
+  R.Assign(33, 13, 47, 15);
+  Dialog^.Insert(New(PButton, Init(R, '~С~касувати', cmCancel, bfNormal)));
+
+  DialogResult := Desktop^.ExecView(Dialog);
+  if (DialogResult = cmOK) and (ListBox <> nil) then
+  begin
+    SelectedIndex := ListBox^.Focused;
+    if (SelectedIndex >= 0) and (SelectedIndex < FProfiles.Count) then
+    begin
+      FSelectedProfile := UnicodeString(FProfiles[SelectedIndex]);
+      FResultText := '';
+      FLastStatus := 'Вибрано модель: ' + FSelectedProfile +
+        '. Натисни F5, щоб завантажити її.';
+    end;
+  end;
+  Dispose(Dialog, Done);
+  RebuildProfileList;
 end;
 
 procedure TLayaApp.LoadSelectedProfile;
@@ -431,7 +831,7 @@ begin
   Profile := SelectedProfile;
   if Profile = '' then
   begin
-    FLastStatus := 'Немає вибраного профілю.';
+    FLastStatus := 'Спочатку натисни F4 і вибери модель.';
     UpdateInfo;
     Exit;
   end;
@@ -505,6 +905,7 @@ var
   SchemaResponse, Questions, ResponseData, Answers, Routing: TJSONData;
   Request: TJSONObject;
   Raw: UTF8String;
+  Stage: UnicodeString;
 begin
   if not FOnline then
   begin
@@ -516,20 +917,20 @@ begin
   Profile := SelectedProfile;
   if Profile = '' then
   begin
-    FLastStatus := 'Спочатку вибери профіль.';
+    FLastStatus := 'Спочатку натисни F4 і вибери модель.';
     UpdateInfo;
     Exit;
   end;
 
   if not ContainsName(FLoaded, Profile) then
   begin
-    FLastStatus := 'Спочатку завантаж вибраний профіль клавішею Enter або F5.';
+    FLastStatus := 'Модель ' + Profile + ' ще не завантажена. Натисни F5.';
     UpdateInfo;
-    MessageBox(FLastStatus, nil, mfWarning or mfOKButton);
     Exit;
   end;
 
   Query := '';
+  FResultText := '';
   R.Assign(5, 5, 75, 13);
   Dialog := New(PDialog, Init(R, 'Запит до Laya'));
   if Dialog = nil then
@@ -561,21 +962,39 @@ begin
     Exit;
   end;
 
+  FLastQuery := Query;
+  UpdateQueryView;
+  FResultText := '';
+  UpdateResultView;
+
+  Stage := 'підготовка запиту';
   try
     FLastStatus := 'Отримую canonical schema та виконую прогноз...';
     UpdateInfo;
 
+    Stage := 'HTTP GET /schema';
     SchemaResponse := ParseJson(HttpGet('/schema'));
     try
+      Stage := 'перевірка questions schema';
+      if SchemaResponse = nil then
+        raise Exception.Create('Backend повернув порожню schema-відповідь');
+      if SchemaResponse.JSONType <> jtObject then
+        raise Exception.Create('Schema-відповідь має бути JSON-об’єктом');
+
       Questions := FindData(SchemaResponse, 'questions');
       if Questions = nil then
         raise Exception.Create('Backend не повернув canonical questions schema');
+      if Questions.JSONType <> jtObject then
+        raise Exception.Create('Поле questions має неочікуваний формат');
 
+      Stage := 'формування JSON запиту';
       Request := TJSONObject.Create;
       try
         Request.Add('profile', UTF8Encode(Profile));
         Request.Add('state', UTF8Encode(Query));
         Request.Add('questions', ParseJson(UTF8String(Questions.AsJSON)));
+
+        Stage := 'HTTP POST /predict';
         Raw := HttpPost('/predict', UTF8String(UTF8Encode(Request.AsJSON)));
       finally
         Request.Free;
@@ -584,41 +1003,63 @@ begin
       SchemaResponse.Free;
     end;
 
+    Stage := 'розбір JSON-відповіді';
     ResponseData := ParseJson(Raw);
     try
+      if ResponseData = nil then
+        raise Exception.Create('Backend повернув порожню відповідь');
+      if ResponseData.JSONType <> jtObject then
+        raise Exception.Create('Відповідь прогнозу має бути JSON-об’єктом');
+
+      Stage := 'читання answers';
       Answers := FindData(ResponseData, 'answers');
+      if Answers = nil then
+        raise Exception.Create('У відповіді відсутнє поле answers');
+      if Answers.JSONType <> jtObject then
+        raise Exception.Create('Поле answers має неочікуваний формат');
       Routing := FindData(ResponseData, 'routing');
+
+      Stage := 'формування результату: domain';
       ResultText := 'Профіль: ' + Profile + #13#10 +
         'Маршрут: ' + JsonText(Routing, 'model', '—') + #13#10#13#10 +
-        TaskSummary('ПІДСИСТЕМА', FindData(Answers, 'domain')) + #13#10#13#10 +
+        TaskSummary('ПІДСИСТЕМА', FindData(Answers, 'domain'));
+
+      Stage := 'формування результату: failure';
+      ResultText := ResultText + #13#10#13#10 +
         TaskSummary('МЕХАНІЗМ ЗБОЮ', FindData(Answers, 'failure')) + #13#10#13#10 +
         'Це прогноз моделі, а не підтверджений діагноз.';
     finally
+      Stage := 'звільнення JSON-відповіді';
       ResponseData.Free;
     end;
 
+    Stage := 'оновлення стану TUI';
     FLastStatus := 'Прогноз завершено.';
+    FResultText := ResultText;
     UpdateInfo;
-    MessageBox(ResultText, nil, mfInformation or mfOKButton);
+    if FResultList <> nil then
+      FResultList^.Select;
   except
     on E: Exception do
     begin
-      FLastStatus := 'Помилка прогнозу: ' + UnicodeString(E.Message);
+      FResultText := '';
+      FLastStatus := 'Помилка прогнозу [' + Stage + ']: ' +
+        UnicodeString(E.ClassName) + ': ' + UnicodeString(E.Message);
       UpdateInfo;
-      MessageBox(FLastStatus, nil, mfError or mfOKButton);
     end;
   end;
 end;
 
 procedure TLayaApp.ShowAbout;
 begin
-  MessageBox(
-    'Laya — локальна консоль моделей' + #13#10 +
-    'Інтерфейс: Free Vision Unicode / Free Pascal' + #13#10 +
+  FResultText := '';
+  FLastStatus :=
+    'Vyshnia Terminal — локальна консоль Laya' + #13#10 +
+    'Інтерфейс: Vyshnia / Free Vision Unicode / Free Pascal' + #13#10 +
     'Backend: локальний Python/Laya API' + #13#10 +
     'Адреса: ' + UnicodeString(ApiUrl) + #13#10#13#10 +
-    'Інтерфейс не тренує модель і не змінює ваги.',
-    nil, mfInformation or mfOKButton);
+    'Інтерфейс не тренує модель і не змінює ваги.';
+  UpdateInfo;
 end;
 
 procedure TLayaApp.HandleEvent(var Event: TEvent);
@@ -628,10 +1069,12 @@ begin
   begin
     case Event.Command of
       cmLayaRefresh: RefreshBackend;
+      cmLayaSelect: SelectProfile;
       cmLayaLoad: LoadSelectedProfile;
       cmLayaUnload: UnloadSelectedProfile;
       cmLayaAsk: AskModel;
       cmLayaAbout: ShowAbout;
+      cmLayaCopy: CopyAnswer;
       else
         Exit;
     end;

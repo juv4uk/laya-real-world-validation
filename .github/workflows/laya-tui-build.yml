@@ -65,6 +65,11 @@ jobs:
             -otui-laya tui/laya-tui.pas 2>&1 | tee "$RUNNER_TEMP/fpc-build.log"
           grep -q "UDrivers" "$RUNNER_TEMP/fpc-build.log"
 
+          mkdir -p "$RUNNER_TEMP/tui-view-units"
+          fpc -B -Fu./tui -FE"$RUNNER_TEMP" -FU"$RUNNER_TEMP/tui-view-units" \
+            -o"$RUNNER_TEMP/tui-view-tests" tui/test_tui_views.pas
+          "$RUNNER_TEMP/tui-view-tests"
+
   # Use the official Win64-native compiler snapshot on a hosted Windows runner.
   # The archive contains fpc.exe and ppcx64.exe under bin/x86_64-win64.
   build-win64:
@@ -137,6 +142,19 @@ jobs:
             throw "The Win64 TUI executable failed its --help smoke test."
           }
           Write-Host ($Help -join "`n")
+
+          $FixtureUnits = Join-Path $env:RUNNER_TEMP "tui-view-units"
+          New-Item -ItemType Directory -Force -Path $FixtureUnits | Out-Null
+          $Fixture = Join-Path $PWD "tui\test_tui_views.pas"
+          $TestExe = Join-Path $env:RUNNER_TEMP "tui-view-tests.exe"
+          & $env:FPC_WIN64_COMPILER "-Fu$(Join-Path $PWD 'tui')" "-FE$env:RUNNER_TEMP" "-FU$FixtureUnits" "-o$TestExe" $Fixture
+          if ($LASTEXITCODE -ne 0) {
+            throw "The Win64 TUI status/schema fixture did not compile."
+          }
+          & $TestExe
+          if ($LASTEXITCODE -ne 0) {
+            throw "The Win64 TUI status/schema fixture failed."
+          }
 
       - name: Run canonical TUI in offline Windows console
         shell: pwsh

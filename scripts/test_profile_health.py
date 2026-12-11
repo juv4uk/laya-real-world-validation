@@ -34,7 +34,8 @@ def test_profile_details_expose_yaml_fields_for_enabled_and_disabled_profiles():
 
 def test_profile_details_do_not_invent_missing_source_metadata():
     result = SERVER._profile_details({"minimal": {"source": "multilingual"}})
-    assert result == {"minimal": {"source": "multilingual", "enabled": True}}
+    assert result == {"minimal": {"source": "multilingual"}}
+    assert "enabled" not in result["minimal"], "missing YAML keys must not be fabricated"
 
 
 def test_auto_task_detection_is_read_from_router_config():

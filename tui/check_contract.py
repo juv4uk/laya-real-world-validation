@@ -179,7 +179,7 @@ assert "status.AsciiOnly" in tui and "schema_view.AsciiOnly" in tui, (
 )
 
 # 11. The complete details are reachable from real menu shortcuts and scroll.
-for key in ("kbF8", "kbF9", "kbF10"):
+for key in ("kbF8", "kbF9", "kbF12"):
     assert key in menu, f"{key} must open a full inspection view"
 for command in ("cmLayaSchema", "cmLayaRawJson", "cmLayaStatus"):
     assert command in tui, f"{command} must be wired to a command handler"
@@ -191,7 +191,7 @@ assert "ShowLinesDialog" in tui and "New(PScrollBar" in tui and "New(PListBox" i
 assert "JsonText(Entry, 'source'" in status_src, "profile source is not displayed"
 assert "JsonText(Entry, 'role'" in status_src
 assert "JsonText(Entry, 'description'" in status_src
-assert "JsonBool(Entry, 'enabled'" in status_src
+assert "JsonFieldText(Entry, 'enabled'" in status_src
 
 # 13. The last prediction marks both task labels, not only domain.
 assert "FLastFailureLabel" in tui
@@ -206,7 +206,27 @@ assert "self.profile_specs = profiles" in health_src
 assert "def record_http_response" in health_src
 assert "service.record_http_response(code, started_at)" in health_src
 
-# 16. Each push must get its own build; do not add a cancelling concurrency group.
+# 16. After a prediction, refresh /health so the diagnostics panel includes
+#     the completed /predict request and its server-side response time.
+_ask_model = tui.split("procedure TLayaApp.AskModel;", 1)[1].split(
+    "procedure TLayaApp.ShowAbout;", 1
+)[0]
+assert _ask_model.index("RefreshBackend;") < _ask_model.index(
+    "FLastStatus := 'Прогноз завершено.'"
+), "server diagnostics must refresh after /predict"
+
+# 17. Each push must get its own build; do not add a cancelling concurrency group.
 assert "concurrency:" not in workflow
 
 print("TUI completeness contract: OK")
+
+
+# No defaults are invented for absent configuration keys and diagnostics.
+assert "if key in spec" in health_src
+assert 'bool(spec.get("enabled", True))' not in health_src
+assert "with self.stats_lock:" in health_src
+assert "self.last_response_ms = round(elapsed_ms, 2)" in health_src
+assert "FLastDomainLabel := JsonText(FindData(Answers, 'domain'), 'choice', '')" in tui
+assert "FLastFailureLabel := JsonText(FindData(Answers, 'failure'), 'choice', '')" in tui
+assert "kbF12" in menu
+assert "tui/test_status_views.pas" in workflow

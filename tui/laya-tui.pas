@@ -276,7 +276,7 @@ begin
       NewStatusKey('~F4~ Модель', kbF4, cmLayaSelect,
       NewStatusKey('~F5~ Завантажити', kbF5, cmLayaLoad,
       NewStatusKey('~F6~ Вивантажити', kbF6, cmLayaUnload,
-      NewStatusKey('~Alt-X~ Вихід', kbAltX, cmQuit, nil))))),
+      NewStatusKey('~Alt-X~ Вихід', kbAltX, cmQuit, nil)))))),
       nil)));
 end;
 

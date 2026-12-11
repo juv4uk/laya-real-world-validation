@@ -210,6 +210,7 @@ var
   Lines: PUnicodeStringCollection;
   Count: Integer;
   DialogWidth, DialogHeight, MaxWidth: Integer;
+  Value: TJSONData;
 begin
   if Health = nil then Exit;
   Desktop^.GetExtent(ScreenRect);

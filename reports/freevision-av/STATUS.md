@@ -1,58 +1,46 @@
-# FreeVision TUI Access Violation — Project Status
+# Free Vision Unicode TUI — current verified status
 
-## Branch
-`fix/freevision-win64-av` (local, push to GitHub completed)
+Last coordinator verification: 2026-12-11
 
-## Current Commit
-`483564b` — "TUI guard test report run #2"
+## Current fix
 
-## Problem Summary
-Free Vision TUI `LayaTui.exe` crashes with Access Violation on startup during `RefreshBackend` → `HttpGet` → `ParseJson`.
+**Startup Access Violation: fixed and reproduced as resolved in Win64 CI.**
 
-## What Works
-- ✅ TUI initializes and displays main window (deferred RefreshBackend)
-- ✅ Backend HTTP endpoints `/health` and `/schema` working
-- ✅ Prediction via POST /load, /predict, /unload working
-- ✅ CUDA inference verified with `.venv-cu126` + `nvidia-smi`
-- ✅ Real incidents (5) in `intake.jsonl`, schema-validated
-- ✅ Splits (train/validation/calibration/locked_test) with manifest
-- ✅ Git branch `fix/freevision-win64-av` pushed to GitHub
+Root cause: `TLayaApp.Init` created `FProfiles` and `FLoaded` before calling `inherited Init`. The instrumented Win64 run proved that `FProfiles` held a valid pointer before the inherited constructor and was nil immediately after it. The field was then dereferenced in `RebuildProfileList`.
 
-## What's Blocked
-- ❌ Access Violation still occurs — just deferred by ~2 seconds instead of immediate
-- ❌ Crash at line 316 of `tui/laya-tui.pas` — `PUnicodeStringCollection` with empty `FProfiles.Count`
-- ❌ Full Pascal debugger not available in this environment
-- ❌ TUI requires F2 press to refresh backend before profile list builds
+Correction: call `inherited Init` first, then initialize TLayaApp-owned fields and create the `TStringList` instances.
 
-## Key Modifications
-- `tui/laya-tui.pas` — Constructor change: moved `RefreshBackend` after `BuildWorkspace`, added comment deferring it to F2 menu
-- `reports/freevision-av/STATUS.md` — Project status file (updated per each session)
-- `reports/freevision-av/runs/1-initial-diagnosis.md` — Initial diagnosis report
-- `reports/freevision-av/runs/2-guard-test.md` — Guard test report (this session)
+## Verified source and CI
 
-## Git Workflow
-- **Branch:** `fix/freevision-win64-av` — never push to master directly
-- **Commit:** Each meaningful change gets a descriptive commit
-- **Push:** `git push origin fix/freevision-win64-av` (completed)
-- **Issue:** Comment on #4 after each push with report link, SHA, results, blockers, next action
+- Fix commit: `507691898b6fd5d6fb715ede5aae7144ba3559b4`.
+- Canonical source blob after fix: `c981121ec131eccd85cb2946db224db6c5e8633d`.
+- Workflow commit with temporary pointer instrumentation: `4a3a65d0481422418c4f714709e7757f06752982`.
+- Latest merged diagnostic branch head at report update: `c3871b376d18b0d6e6ad83477c02cd01806cd031`.
+- FPC: 3.3.1 Win64.
+- Linux FPC 3.3.1 Unicode Free Vision compilation: PASS.
+- Win64 canonical build: PASS.
+- Win64 source-instrumented runtime with backend offline: PASS; process remained alive for 10 seconds. The markers show a non-nil `FProfiles` pointer, successful `PListBox.NewList`, and successful `FInfoView.DrawView`.
+- Actions run: [48737253401](https://github.com/juv4uk/laya-real-world-validation/actions/runs/48737253401).
 
-## Report Timeline
-- Run #1: `reports/freevision-av/runs/1-initial-diagnosis.md` — complete (deferred RefreshBackend, crash at line 316)
-- Run #2: `reports/freevision-av/runs/2-guard-test.md` — complete (guard attempt failed due to edit environment; TUI still crashes at line 316)
-- Run #3: Pending — after Pascal IDE guard test
+## Remaining validation
 
-## Next Steps
-1. **Use Pascal IDE (Delphi/FPC debugger)** to add guard `if FProfiles.Count > 0 then RebuildProfileList` in `BuildWorkspace` procedure
-2. **Or:** Add guard inside `RebuildProfileList` procedure at the start (`if FProfiles.Count = 0 then Exit;`)
-3. **Test TUI with guard:** press F2 to refresh backend, verify profile list populates without crash
-4. **If guard eliminates crash:** test full flow — load profile → submit request → view result with Ukrainian text
-5. **If crash persists:** investigate `PUnicodeStringCollection` memory allocation — requires Pascal debugger step-through
-6. **Write report run #3** with findings and updated STATUS.md
+The 10-second offline startup test confirms the startup crash is resolved for this scenario. It is not yet a full manual acceptance test. Still to check:
+- interactive keyboard and mouse paths in a real Windows Terminal session;
+- resize behavior;
+- backend-online refresh and profile selection;
+- `/load → /predict → /unload` from the TUI;
+- standalone Unicode Free Vision sample and isolated JSON parser test as independent controls.
 
-## Report Links
-- Run #1: `reports/freevision-av/runs/1-initial-diagnosis.md`
-- Run #2: `reports/freevision-av/runs/2-guard-test.md`
-- STATUS.md: `reports/freevision-av/STATUS.md`
+## Repository hygiene
 
-## Issue #4 Comment Status
-Comment prepared per owner instructions — contains report link, SHA, test results, blockers, next action. Awaiting reviewer inspection.
+The diagnostic branch still requires cleanup before opening a TUI fix PR. Remove generated/one-off files only:
+- `tui/LayaTui_guard`, `tui/laya-tui.o`;
+- `find_guard.py`;
+- stale generated `issue4_comment*.md` files;
+- obsolete `FINAL_TUI_REPORT.md`.
+
+Do not remove Run #1–#4 history. Earlier AV hypotheses in those reports are superseded by the pointer probe and constructor-order fix; Run #4 contains the measured correction. Do not alter `master` or force-push.
+
+## Current decision
+
+The minimal source correction is in the diagnostic branch and has a green Win64 startup-liveness CI. Keep it on the branch until the generated files are removed, the final diff is reviewed, and the fix PR is ready.

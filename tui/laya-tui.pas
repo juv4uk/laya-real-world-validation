@@ -30,11 +30,18 @@ var
   UseUnicodeMark: Boolean = True;
 
 type
+  { Dedicated red/inverse alert row for a non-empty backend load_error. }
+  TErrorStaticText = object(TStaticText)
+    function GetPalette: PPalette; virtual;
+  end;
+  PErrorStaticText = ^TErrorStaticText;
+
   TLayaApp = object(TApplication)
     FProfiles: TStringList;
     FLoaded: TStringList;
     FProfileList: PListBox;
     FInfoView: PStaticText;
+    FErrorView: PErrorStaticText;
     FPromptList: PListBox;
     FResultList: PListBox;
     FPromptWrapWidth: Integer;
@@ -122,6 +129,15 @@ begin
   if Value.JSONType <> jtNumber then
     Exit(DefaultValue);
   Result := Value.AsFloat;
+end;
+
+function TErrorStaticText.GetPalette: PPalette;
+const
+  { DOS attribute $4F: white foreground on a red background. This is a
+    native Free Vision palette entry; it adds no terminal or UI dependency. }
+  ErrorPalette: String[1] = #79;
+begin
+  Result := PPalette(@ErrorPalette);
 end;
 
 function HttpGet(const Path: string): UTF8String;
@@ -473,9 +489,14 @@ begin
   R.Assign(30, 2, ContentRight, 3);
   FMainWindow^.Insert(New(PStaticText, Init(R, 'СТАН BACKEND')));
 
-  R.Assign(30, 3, ContentRight, 8);
+  R.Assign(30, 3, ContentRight, 7);
   FInfoView := New(PStaticText, Init(R, 'Backend ще не перевірено.'));
   FMainWindow^.Insert(FInfoView);
+
+  R.Assign(30, 7, ContentRight, 8);
+  FErrorView := New(PErrorStaticText, Init(R, ''));
+  FMainWindow^.Insert(FErrorView);
+  FErrorView^.Hide;
 
   R.Assign(2, 8, ContentRight, 9);
   FMainWindow^.Insert(New(PStaticText, Init(R, 'ОСТАННІЙ ЗАПИТ')));
@@ -582,16 +603,28 @@ begin
     S := S + #13#10;
   end;
 
-  { Помилка не залежить від короткого статусного повідомлення: вона
-    лишається у верхній панелі, доки backend не очистить load_error. }
-  if FHealthHasError then
-    S := S + '!!! ПОМИЛКА ЗАВАНТАЖЕННЯ: ' + FLoadError + #13#10;
+  { Помилка має власний рядок із червоним/інверсним атрибутом; він
+    лишається видимим, доки backend не очистить load_error. }
   S := S + 'Статус: ' + FLastStatus;
 
   if FInfoView <> nil then
   begin
     FInfoView^.Text := S;
     FInfoView^.DrawView;
+  end;
+  if FErrorView <> nil then
+  begin
+    if FHealthHasError then
+    begin
+      FErrorView^.Text := '!!! ПОМИЛКА ЗАВАНТАЖЕННЯ: ' + FLoadError;
+      FErrorView^.Show;
+      FErrorView^.DrawView;
+    end
+    else
+    begin
+      FErrorView^.Text := '';
+      FErrorView^.Hide;
+    end;
   end;
   UpdateQueryView;
   UpdateResultView;

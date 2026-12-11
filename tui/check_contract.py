@@ -110,15 +110,23 @@ assert "[ВИБІР]" in schema_view
 questions = runpy.run_path(str(ROOT / "scripts" / "schema.py"))["QUESTIONS"]
 assert len(questions["domain"]["criteria"]) == 6, "domain must contain six canonical criteria"
 assert len(questions["failure"]["criteria"]) == 8, "failure must contain eight canonical criteria"
-production_pascal = tui + status + schema_view
-for task_name, task in questions.items():
-    for label, description in task["criteria"].items():
-        assert label not in production_pascal, (
-            f"schema label {label!r} from {task_name} must come only from GET /schema"
-        )
-        assert description not in production_pascal, (
-            f"schema description for {label!r} from {task_name} must come only from GET /schema"
-        )
+pascal_units = sorted((ROOT / "tui").glob("*.pas"))
+for unit_path in pascal_units:
+    unit_source = unit_path.read_text(encoding="utf-8")
+    for task_name, task in questions.items():
+        for label, description in task["criteria"].items():
+            assert label not in unit_source, (
+                f"{unit_path.name}: schema label {label!r} from {task_name} "
+                "must come only from GET /schema"
+            )
+            assert description not in unit_source, (
+                f"{unit_path.name}: schema description for {label!r} from {task_name} "
+                "must come only from GET /schema"
+            )
+    # The current UI uses text markers only, so it does not depend on block glyphs.
+    assert not any(chr(0x2580) <= char <= chr(0x259F) for char in unit_source), (
+        f"{unit_path.name}: use text/ASCII markers rather than block glyphs"
+    )
 
 assert "GetTickCount64" in tui
 assert "FLastAnswerMillis := GetTickCount64 - PredictStarted" in tui

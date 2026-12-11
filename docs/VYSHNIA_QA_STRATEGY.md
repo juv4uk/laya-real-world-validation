@@ -29,6 +29,32 @@ Existing CI workflow `.github/workflows/laya-tui-build.yml` already includes Lin
 | Linux UTF-8 terminal with Braille font | Same four-cell mark | Linux CI compiles only; actual visual run is not implied |
 | Narrow terminal | Header still fits; submenu remains keyboard-accessible | Check static label width and manual run at 80/100/120 columns |
 
+## CI evidence for code/test commit
+
+Code/test commit: `fa806a8725b77e5a236569d6999210749a63d3d4`.
+
+| Workflow/job | Result |
+|---|---|
+| Push: Linux FPC 3.3.1 compile + source contract + `--brand-selftest` | PASS |
+| Push: Windows Win64 FPC 3.3.1 build + `--help` + `--brand-selftest` + 10-second offline startup + artifact upload | PASS |
+| Push: validation scaffold self-test | PASS |
+| Pull request: Linux FPC 3.3.1 compile + source contract + `--brand-selftest` | PASS |
+| Pull request: Windows Win64 FPC 3.3.1 build + `--help` + `--brand-selftest` + 10-second offline startup + artifact upload | PASS |
+| Pull request: validation scaffold self-test | PASS |
+
+Runtime brand-width self-test output on both Linux and Windows:
+`PASS: Braille mark is 4 terminal cells; ASCII fallback is 3 cells.`
+
+Push-triggered runs:
+- TUI build: https://github.com/juv4uk/laya-real-world-validation/actions/runs/48761063283
+- Validation scaffold self-test: https://github.com/juv4uk/laya-real-world-validation/actions/runs/48761063336
+
+Pull-request runs:
+- TUI build: https://github.com/juv4uk/laya-real-world-validation/actions/runs/48761071422
+- Validation scaffold self-test: https://github.com/juv4uk/laya-real-world-validation/actions/runs/48761071477
+
+The first runtime-test integration run caught a stale source-contract assertion after the shared caption helper was extracted. The assertion was updated in commit `fa806a8`; the final push and PR runs above pass. No prior workflow run was canceled or replaced.
+
 ## Manual acceptance before closing the issue
 
 - Launch under user's Windows Terminal and inspect normal/highlighted states for the brand item.

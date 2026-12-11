@@ -188,10 +188,11 @@ assert "status.AsciiOnly" in tui and "schema_view.AsciiOnly" in tui, (
 )
 
 # 11. The complete details are reachable from real menu shortcuts and scroll.
-for key in ("kbF8", "kbF9", "kbF10"):
+for key in ("kbF8", "kbF9", "kbF12"):
     assert key in menu, f"{key} must open a full inspection view"
 for command in ("cmLayaSchema", "cmLayaRawJson", "cmLayaStatus"):
     assert command in tui, f"{command} must be wired to a command handler"
+assert "kbF10" not in menu, "F10 remains available for Free Vision menu activation"
 assert "ShowLinesDialog" in tui and "New(PScrollBar" in tui and "New(PListBox" in tui, (
     "schema, status and raw JSON viewers must be scrollable"
 )
@@ -205,6 +206,8 @@ assert "[NOT_VERIFIED]" in status_src and "enabled: NOT_VERIFIED" in status_src
 
 # 13. The last prediction marks both task labels, not only domain.
 assert "FLastFailureLabel" in tui
+assert "FLastDomainLabel := JsonText(FindData(Answers, 'domain'), 'choice', '')" in tui
+assert "FLastFailureLabel := JsonText(FindData(Answers, 'failure'), 'choice', '')" in tui
 assert "SchemaPanel(Data, FLastDomainLabel, FLastFailureLabel)" in tui
 
 # 14. load_error is pinned to the main view until /health clears it.

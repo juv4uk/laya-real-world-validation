@@ -1188,14 +1188,18 @@ end;
 
   Підписи міток НЕ дублюються в Pascal: усе приходить із /schema, чиє
   джерело істини — scripts/schema.py. Якщо схема зміниться, UI покаже нову
-  без перезбирання. }
+  без перезбирання.
+
+  Доступ до JSON — індексний (Names[i], Items[i]), а не через енумератори:
+  у fpjson TJSONObject і TJSONArray віддають різні типи елементів, і
+  змішувати їх у циклі for-in не можна. }
 procedure TLayaApp.ShowSchema;
 var
   Raw: UTF8String;
-  Data, Questions, Question, Labels, Label_: TJSONData;
-  Names: TJSONEnum;
+  Data, Questions, Question, Labels: TJSONData;
   S: UnicodeString;
-  Count: Integer;
+  I, J, LabelCount: Integer;
+  QuestionName: string;
 begin
   if not FOnline then
   begin
@@ -1223,33 +1227,39 @@ begin
         'Джерело істини: scripts/schema.py через /schema' + #13#10 +
         'Підписи в UI не дублюються.' + #13#10#13#10;
 
-      for Names in TJSONObject(Questions) do
+      for I := 0 to TJSONObject(Questions).Count - 1 do
       begin
-        Question := Names.Value;
-        S := S + '=== ' + UnicodeString(Names.Key) + ' ===' + #13#10;
+        QuestionName := TJSONObject(Questions).Names[I];
+        Question := TJSONObject(Questions).Items[I];
+
+        S := S + '=== ' + UnicodeString(QuestionName) + ' ===' + #13#10;
 
         if Question.JSONType = jtObject then
         begin
           S := S + 'тип: ' + JsonText(Question, 'type', '—') + #13#10;
 
+          // Мітки можуть бути масивом рядків або об'єктом «ключ → опис».
           Labels := FindData(Question, 'labels');
           if (Labels <> nil) and (Labels.JSONType = jtArray) then
           begin
-            Count := TJSONArray(Labels).Count;
-            S := S + 'міток: ' + IntToStr(Count) + #13#10;
-            for Label_ in TJSONArray(Labels) do
-              S := S + '  · ' + UnicodeString(Label_.AsString) + #13#10;
+            LabelCount := TJSONArray(Labels).Count;
+            S := S + 'міток: ' + IntToStr(LabelCount) + #13#10;
+            for J := 0 to LabelCount - 1 do
+              S := S + '  · ' + UnicodeString(TJSONArray(Labels).Items[J].AsString) + #13#10;
           end
           else
           begin
             Labels := FindData(Question, 'options');
             if (Labels <> nil) and (Labels.JSONType = jtObject) then
             begin
-              Count := TJSONObject(Labels).Count;
-              S := S + 'міток: ' + IntToStr(Count) + #13#10;
-              for Names in TJSONObject(Labels) do
-                S := S + '  · ' + UnicodeString(Names.Key) + #13#10;
-            end;
+              LabelCount := TJSONObject(Labels).Count;
+              S := S + 'міток: ' + IntToStr(LabelCount) + #13#10;
+              for J := 0 to LabelCount - 1 do
+                S := S + '  · ' +
+                  UnicodeString(TJSONObject(Labels).Names[J]) + #13#10;
+            end
+            else
+              S := S + 'міток: 0 (немає ні labels, ні options)' + #13#10;
           end;
 
           S := S + #13#10;

@@ -21,6 +21,8 @@ const
   cmLayaSelect = 1106;
   cmLayaCopy = 1107;
   cmLayaRawJson = 1108;
+  cmLayaHealth = 1109;
+  cmLayaSchema = 1110;
 
 var
   { False — усі панелі й знак показуються без не-ASCII гліфів.
@@ -33,6 +35,7 @@ type
     FLoaded: TStringList;
     FProfileList: PListBox;
     FInfoView: PStaticText;
+    FErrorView: PStaticText;
     FPromptList: PListBox;
     FResultList: PListBox;
     FPromptWrapWidth: Integer;
@@ -45,16 +48,15 @@ type
     FDefaultProfile: UnicodeString;
     FStartupLoadError: UnicodeString;
     FDevice: UnicodeString;
-    // Повні панелі, зібрані з відповідей /health і /schema.
-    FHealthPanel: UnicodeString;
-    FSchemaPanel: UnicodeString;
-    FHealthHasError: Boolean;
+    // Остання точна відповідь /health — джерело для прокручуваного діалогу.
+    FHealthJson: UTF8String;
     // Деталі останнього прогнозу.
     FLastProfile: UnicodeString;
     FLastElapsedMs: Int64;
     FLastResponseBytes: Integer;
     FLastRawJson: UnicodeString;
     FLastDomainLabel: UnicodeString;
+    FLastFailureLabel: UnicodeString;
     FOnline: Boolean;
     constructor Init;
     destructor Done; virtual;
@@ -63,7 +65,6 @@ type
     procedure HandleEvent(var Event: TEvent); virtual;
     procedure BuildWorkspace;
     procedure RefreshBackend;
-    procedure RefreshSchema;
     procedure RebuildProfileList;
     procedure SelectProfile;
     procedure UpdateInfo;
@@ -71,6 +72,8 @@ type
     procedure UpdateResultView;
     procedure CopyAnswer;
     procedure ShowRawJson;
+    procedure ShowHealth;
+    procedure ShowSchema;
     function SelectedProfile: UnicodeString;
     procedure LoadSelectedProfile;
     procedure UnloadSelectedProfile;
@@ -340,6 +343,7 @@ begin
   FLoaded := TStringList.Create;
   FProfileList := nil;
   FInfoView := nil;
+  FErrorView := nil;
   FPromptList := nil;
   FResultList := nil;
   FPromptWrapWidth := 70;
@@ -351,11 +355,13 @@ begin
   FSelectedProfile := '';
   FDefaultProfile := '';
   FStartupLoadError := '';
+  FHealthJson := '';
+  FLastDomainLabel := '';
+  FLastFailureLabel := '';
   FDevice := '—';
   FOnline := False;
   BuildWorkspace;
   RefreshBackend;
-  RefreshSchema;
 end;
 
 destructor TLayaApp.Done;
@@ -378,19 +384,21 @@ begin
   Items := NewSubMenu('o-o ~V~yshnia', hcNoContext,
     NewMenu(
       NewItem('~П~ро Vyshnia Terminal', '', kbNoKey, cmLayaAbout, hcNoContext,
-      NewItem('~С~ирий JSON прогнозу', '', kbNoKey, cmLayaRawJson, hcNoContext,
+      NewItem('~С~ирий JSON прогнозу', '', kbF8, cmLayaRawJson, hcNoContext,
       NewItem('~В~ихід', '', kbAltX, cmQuit, hcNoContext, nil)))),
     NewSubMenu('~М~одель', hcNoContext,
       NewMenu(
         NewItem('~О~новити стан', '', kbF2, cmLayaRefresh, hcNoContext,
+        NewItem('Повний ~с~тан і діагностика', '', kbNoKey, cmLayaHealth, hcNoContext,
         NewItem('~В~ибрати модель', '', kbF4, cmLayaSelect, hcNoContext,
         NewItem('~З~авантажити профіль', '', kbF5, cmLayaLoad, hcNoContext,
         NewItem('~В~ивантажити профіль', '', kbF6, cmLayaUnload, hcNoContext,
-        nil))))),
+        nil)))))),
       NewSubMenu('~З~апит', hcNoContext,
         NewMenu(
+          NewItem('Огляд ~с~хеми', '', kbNoKey, cmLayaSchema, hcNoContext,
           NewItem('~П~оставити запит', '', kbF3, cmLayaAsk, hcNoContext,
-          NewItem('~К~опіювати відповідь', '', kbF7, cmLayaCopy, hcNoContext, nil))),
+          NewItem('~К~опіювати відповідь', '', kbF7, cmLayaCopy, hcNoContext, nil)))),
         nil)));
 
   MenuBar := New(PMenuBar, Init(R, NewMenu(Items)));
@@ -462,9 +470,13 @@ begin
   R.Assign(30, 2, ContentRight, 3);
   FMainWindow^.Insert(New(PStaticText, Init(R, 'СТАН BACKEND')));
 
-  R.Assign(30, 3, ContentRight, 8);
+  R.Assign(30, 3, ContentRight, 6);
   FInfoView := New(PStaticText, Init(R, 'Backend ще не перевірено.'));
   FMainWindow^.Insert(FInfoView);
+
+  R.Assign(30, 6, ContentRight, 8);
+  FErrorView := New(PStaticText, Init(R, ''));
+  FMainWindow^.Insert(FErrorView);
 
   R.Assign(2, 8, ContentRight, 9);
   FMainWindow^.Insert(New(PStaticText, Init(R, 'ОСТАННІЙ ЗАПИТ')));
@@ -553,11 +565,10 @@ procedure TLayaApp.UpdateInfo;
 var
   S: UnicodeString;
 begin
-  S := 'API: ' + UnicodeString(ApiUrl) + #13#10;
   if FOnline then
-    S := S + 'Стан: ONLINE  |  GPU/CPU: ' + FDevice + #13#10
+    S := 'Стан: ONLINE  |  Пристрій: ' + FDevice + #13#10
   else
-    S := S + 'Стан: OFFLINE' + #13#10;
+    S := 'Стан: OFFLINE' + #13#10;
 
   if FSelectedProfile = '' then
     S := S + 'Модель: не вибрана' + #13#10
@@ -570,18 +581,24 @@ begin
       S := S + ' [не завантажена]';
     S := S + #13#10;
   end;
-
-  S := S + 'Статус: ' + FLastStatus + #13#10 + #13#10;
-  if FHealthPanel <> '' then
-    S := S + FHealthPanel;
-  if FSchemaPanel <> '' then
-    S := S + #13#10 + FSchemaPanel;
+  S := S + 'Статус: ' + FLastStatus;
 
   if FInfoView <> nil then
   begin
     FInfoView^.Text := S;
     FInfoView^.DrawView;
   end;
+
+  { Постійний рядок помилки не залежить від FLastStatus і не затирається діями. }
+  if FErrorView <> nil then
+  begin
+    if FStartupLoadError <> '' then
+      FErrorView^.Text := '!!! load_error: ' + FStartupLoadError
+    else
+      FErrorView^.Text := '';
+    FErrorView^.DrawView;
+  end;
+
   UpdateQueryView;
   UpdateResultView;
 end;
@@ -734,7 +751,8 @@ begin
   FLoaded.Clear;
 
   try
-    Data := ParseJson(HttpGet('/health'));
+    FHealthJson := HttpGet('/health');
+    Data := ParseJson(FHealthJson);
     try
       Items := FindData(Data, 'profiles');
       if (Items <> nil) and (Items.JSONType = jtArray) then
@@ -749,9 +767,6 @@ begin
       FDevice := JsonText(Data, 'device', 'невідомо');
       FDefaultProfile := JsonText(Data, 'default_profile', '');
       FStartupLoadError := JsonText(Data, 'load_error', '');
-      // Уся панель стану збирається ТУТ, поки JSON ще живий.
-      FHealthPanel := HealthPanel(Data) + #13#10 + DiagnosticsPanel(Data);
-      FHealthHasError := HealthHasError(Data);
       FOnline := True;
       if FStartupLoadError <> '' then
         FLastStatus := 'Автозавантаження ' + FDefaultProfile +
@@ -770,9 +785,9 @@ begin
   except
     on E: Exception do
     begin
+      FHealthJson := '';
+      FStartupLoadError := '';
       FDevice := '—';
-      FHealthPanel := 'Backend недоступний: ' + UnicodeString(E.Message) + #13#10;
-      FHealthHasError := False;
       FLastStatus := 'Backend недоступний: ' + UnicodeString(E.Message);
     end;
   end;
@@ -791,25 +806,6 @@ begin
 
   RebuildProfileList;
   UpdateInfo;
-end;
-
-procedure TLayaApp.RefreshSchema;
-var
-  Data: TJSONData;
-begin
-  { Схема береться лише з /schema. У Pascal немає жодного задубльованого
-    підпису мітки: якщо бекенд не віддав схему, панель так і скаже. }
-  try
-    Data := ParseJson(HttpGet('/schema'));
-    try
-      FSchemaPanel := SchemaPanel(Data, FLastDomainLabel);
-    finally
-      Data.Free;
-    end;
-  except
-    on E: Exception do
-      FSchemaPanel := 'Схема недоступна: ' + UnicodeString(E.Message) + #13#10;
-  end;
 end;
 
 procedure TLayaApp.SelectProfile;
@@ -927,6 +923,9 @@ begin
   except
     on E: Exception do
     begin
+      { /load може повернути HTTP-помилку з деталлю у /health.load_error.
+        Перечитуємо /health одразу, щоб причина стала постійно видимою. }
+      RefreshBackend;
       FLastStatus := 'Помилка завантаження: ' + UnicodeString(E.Message);
       UpdateInfo;
     end;
@@ -1108,7 +1107,8 @@ begin
       FLastElapsedMs := Int64(ElapsedMs);
       FLastResponseBytes := ResponseBytes;
       FLastRawJson := UnicodeString(UTF8Decode(Raw));
-      FLastDomainLabel := JsonText(FindData(Answers, 'domain'), 'label', '');
+      FLastDomainLabel := JsonText(FindData(Answers, 'domain'), 'choice', '');
+      FLastFailureLabel := JsonText(FindData(Answers, 'failure'), 'choice', '');
       ResultText := 'Профіль: ' + Profile + #13#10 +
         'Маршрут: ' + JsonText(Routing, 'model', '—') + #13#10 +
         'Час: ' + IntToStr(Int64(ElapsedMs)) + ' мс' + #13#10 +
@@ -1141,6 +1141,70 @@ begin
   end;
 end;
 
+procedure TLayaApp.ShowHealth;
+var
+  HealthData: TJSONData;
+  Dialog: PDialog;
+begin
+  if FHealthJson = '' then
+    RefreshBackend;
+  if FHealthJson = '' then
+  begin
+    FLastStatus := 'GET /health недоступний.';
+    UpdateInfo;
+    Exit;
+  end;
+
+  try
+    HealthData := ParseJson(FHealthJson);
+    try
+      Dialog := CreateHealthDialog(HealthData);
+      if Dialog <> nil then
+      begin
+        Desktop^.ExecView(Dialog);
+        Dispose(Dialog, Done);
+      end;
+    finally
+      HealthData.Free;
+    end;
+  except
+    on E: Exception do
+      FLastStatus := 'Не вдалося показати /health: ' + UnicodeString(E.Message);
+  end;
+  UpdateInfo;
+end;
+
+procedure TLayaApp.ShowSchema;
+var
+  SchemaData: TJSONData;
+  Dialog: PDialog;
+begin
+  if not FOnline then
+  begin
+    FLastStatus := 'Backend недоступний: неможливо отримати /schema.';
+    UpdateInfo;
+    Exit;
+  end;
+
+  try
+    SchemaData := ParseJson(HttpGet('/schema'));
+    try
+      Dialog := CreateSchemaDialog(SchemaData, FLastDomainLabel, FLastFailureLabel);
+      if Dialog <> nil then
+      begin
+        Desktop^.ExecView(Dialog);
+        Dispose(Dialog, Done);
+      end;
+    finally
+      SchemaData.Free;
+    end;
+  except
+    on E: Exception do
+      FLastStatus := 'Не вдалося показати /schema: ' + UnicodeString(E.Message);
+  end;
+  UpdateInfo;
+end;
+
 procedure TLayaApp.ShowAbout;
 begin
   FResultText := '';
@@ -1167,6 +1231,8 @@ begin
       cmLayaAbout: ShowAbout;
       cmLayaCopy: CopyAnswer;
       cmLayaRawJson: ShowRawJson;
+      cmLayaHealth: ShowHealth;
+      cmLayaSchema: ShowSchema;
       else
         Exit;
     end;

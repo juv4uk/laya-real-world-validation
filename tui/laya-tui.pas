@@ -12,6 +12,11 @@ uses
 const
   DEFAULT_API_URL = 'http://127.0.0.1:8765';
 
+  // Four Unicode Braille cells form an 8x4 monochrome pixel mark.
+  // Every Braille scalar is one terminal column in Unicode-aware terminals.
+  VYSHNIA_MENU_CAPTION_ASCII = 'o-o ~V~yshnia';
+  VYSHNIA_MENU_CAPTION_BRAILLE = '⢀⣴⢻⣄ ~V~yshnia';
+
   cmLayaRefresh = 1101;
   cmLayaLoad = 1102;
   cmLayaUnload = 1103;
@@ -345,6 +350,52 @@ begin
   FProfiles.Free;
 end;
 
+function IsTruthyEnvironmentVariable(const Name: string): Boolean;
+var
+  Value: string;
+begin
+  Value := LowerCase(Trim(GetEnvironmentVariable(Name)));
+  Result := (Value = '1') or (Value = 'true') or (Value = 'yes') or
+    (Value = 'on');
+end;
+
+function UseBrailleBrandMark: Boolean;
+{$IFNDEF MSWINDOWS}
+var
+  LocaleName, TermName: string;
+{$ENDIF}
+begin
+  // Font coverage cannot be queried portably from a terminal application.
+  // This override lets users force the safe ASCII mark on any terminal.
+  if IsTruthyEnvironmentVariable('VYSHNIA_ASCII_BRAND') then
+    Exit(False);
+
+  {$IFDEF MSWINDOWS}
+  // run.ps1 sets the console output code page to UTF-8 before launching TUI.
+  Result := GetConsoleOutputCP = 65001;
+  {$ELSE}
+  LocaleName := GetEnvironmentVariable('LC_ALL');
+  if LocaleName = '' then
+    LocaleName := GetEnvironmentVariable('LC_CTYPE');
+  if LocaleName = '' then
+    LocaleName := GetEnvironmentVariable('LANG');
+
+  TermName := LowerCase(GetEnvironmentVariable('TERM'));
+  Result := (Pos('UTF-8', UpperCase(LocaleName)) > 0) or
+    (Pos('UTF8', UpperCase(LocaleName)) > 0);
+  if TermName = 'dumb' then
+    Result := False;
+  {$ENDIF}
+end;
+
+function VyshniaMenuCaption: UnicodeString;
+begin
+  if UseBrailleBrandMark then
+    Result := VYSHNIA_MENU_CAPTION_BRAILLE
+  else
+    Result := VYSHNIA_MENU_CAPTION_ASCII;
+end;
+
 procedure TLayaApp.InitMenuBar;
 var
   R: Objects.TRect;
@@ -353,9 +404,9 @@ begin
   GetExtent(R);
   R.B.Y := R.A.Y + 1;
 
-  // The brand menu is the leftmost item, like the Apple menu in macOS.
-  // Keep the mark ASCII-only so it remains readable in Windows Terminal.
-  Items := NewSubMenu('o-o ~V~yshnia', hcNoContext,
+  // The brand stays first; Braille cells are single-column Unicode pixels.
+  // Non-UTF-8 terminals use the ASCII caption without changing menu behavior.
+  Items := NewSubMenu(VyshniaMenuCaption, hcNoContext,
     NewMenu(
       NewItem('~П~ро Vyshnia Terminal', '', kbNoKey, cmLayaAbout, hcNoContext,
       NewItem('~В~ихід', '', kbAltX, cmQuit, hcNoContext, nil))),

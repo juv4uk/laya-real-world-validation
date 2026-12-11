@@ -73,6 +73,14 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
+      - name: Set up Python for source-contract checks
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Check TUI/backend and brand contract
+        run: python tui/check_contract.py
+
       - name: Download and configure official FPC 3.3.1 Win64 snapshot
         shell: pwsh
         run: |

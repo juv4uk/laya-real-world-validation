@@ -29,6 +29,15 @@ assert "auto_load_default: true" in profiles, "the configured default must load 
 assert "multilingual:" in profiles, "stock multilingual remains available as manual fallback"
 
 tui = (ROOT / "tui" / "laya-tui.pas").read_text(encoding="utf-8")
+menu = tui.split("procedure TLayaApp.InitMenuBar;", 1)[1].split(
+    "procedure TLayaApp.InitStatusLine;", 1
+)[0]
+assert "NewSubMenu('o-o ~V~yshnia'" in menu, "Vyshnia must be the leftmost brand menu"
+assert menu.index("NewSubMenu('o-o ~V~yshnia'") < menu.index(
+    "NewSubMenu('~М~одель'"
+) < menu.index("NewSubMenu('~З~апит'"), "brand menu must precede application menus"
+assert "NewItem('~П~ро Vyshnia Terminal'" in menu
+assert "Vyshnia Terminal — Laya" in tui
 http_get = tui.split("function HttpGet(const Path: string): UTF8String;", 1)[1].split(
     "function HttpPost(const Path: string; const Body: UTF8String): UTF8String;", 1
 )[0]

@@ -592,6 +592,24 @@ begin
   Result := FSelectedProfile;
 end;
 
+procedure SplitLines(const Text: UnicodeString; Lines: TStrings);
+var
+  Rest: UnicodeString;
+  P: Integer;
+begin
+  Rest := Text;
+  repeat
+    P := Pos(#13#10, Rest);
+    if P = 0 then
+    begin
+      Lines.Add(Rest);
+      Break;
+    end;
+    Lines.Add(Copy(Rest, 1, P - 1));
+    Rest := Copy(Rest, P + 2, Length(Rest));
+  until False;
+end;
+
 procedure TLayaApp.UpdateInfo;
 var
   S: UnicodeString;
@@ -1199,24 +1217,6 @@ begin
 end;
 
 // Розбиває довгий рядок на частини, щоб він умістився у список діалогу.
-procedure SplitLines(const Text: UnicodeString; Lines: TStrings);
-var
-  Rest: UnicodeString;
-  P: Integer;
-begin
-  Rest := Text;
-  repeat
-    P := Pos(#13#10, Rest);
-    if P = 0 then
-    begin
-      Lines.Add(Rest);
-      Break;
-    end;
-    Lines.Add(Copy(Rest, 1, P - 1));
-    Rest := Copy(Rest, P + 2, Length(Rest));
-  until False;
-end;
-
 procedure WrapInto(Lines: TStrings; const Text: UnicodeString;
   Width: Integer; const Prefix: UnicodeString);
 var

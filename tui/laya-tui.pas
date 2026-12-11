@@ -53,6 +53,7 @@ type
     FOnline: Boolean;
     constructor Init;
     destructor Done; virtual;
+    procedure ShowScrollableLines(const ATitle: string; ALines: TStrings);
     procedure ShowBackendStatus;
     procedure ShowSchema;
     procedure ShowRawJson;
@@ -389,7 +390,7 @@ begin
   end;
 end;
 
-procedure ShowScrollableLines(const ATitle: string; ALines: TStrings);
+procedure TLayaApp.ShowScrollableLines(const ATitle: string; ALines: TStrings);
 var
   Dialog: PDialog;
   R: Objects.TRect;

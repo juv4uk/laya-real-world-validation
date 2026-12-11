@@ -64,6 +64,9 @@ jobs:
           fpc -va -B -FE"$RUNNER_TEMP" -FU"$RUNNER_TEMP/fpc-units" \
             -otui-laya tui/laya-tui.pas 2>&1 | tee "$RUNNER_TEMP/fpc-build.log"
           grep -q "UDrivers" "$RUNNER_TEMP/fpc-build.log"
+          fpc -B -Fu./tui -FE"$RUNNER_TEMP" -FU"$RUNNER_TEMP/fpc-units" \
+            -o"$RUNNER_TEMP/test-status-views" tui/test_status_views.pas
+          "$RUNNER_TEMP/test-status-views"
 
   # Use the official Win64-native compiler snapshot on a hosted Windows runner.
   # The archive contains fpc.exe and ppcx64.exe under bin/x86_64-win64.
@@ -137,6 +140,22 @@ jobs:
             throw "The Win64 TUI executable failed its --help smoke test."
           }
           Write-Host ($Help -join "`n")
+
+      - name: Compile and run the health/schema formatter tests
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $TestUnits = Join-Path $env:RUNNER_TEMP "fpc-view-test-units"
+          $TestExe = Join-Path $env:RUNNER_TEMP "test-status-views.exe"
+          New-Item -ItemType Directory -Force -Path $TestUnits | Out-Null
+          & $env:FPC_WIN64_COMPILER -B -Fu".\tui" "-FE$env:RUNNER_TEMP" "-FU$TestUnits" "-o$TestExe" ".\tui\test_status_views.pas"
+          if ($LASTEXITCODE -ne 0 -or -not (Test-Path $TestExe)) {
+            throw "The Win64 health/schema formatter test did not compile."
+          }
+          & $TestExe
+          if ($LASTEXITCODE -ne 0) {
+            throw "The Win64 health/schema formatter test failed."
+          }
 
       - name: Run canonical TUI in offline Windows console
         shell: pwsh

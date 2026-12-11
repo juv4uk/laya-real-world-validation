@@ -8,6 +8,12 @@ interface
 uses
   Classes, SysUtils, fpjson;
 
+function BuildHealthSummary(Health: TJSONData; Online: Boolean): UnicodeString;
+function BuildHealthDetails(Health: TJSONData; const ApiUrl,
+  SelectedProfile, LastStatus: UnicodeString; Online: Boolean): TStringList;
+
+implementation
+
 procedure AppendWrappedLine(Lines: TStrings; const Value: string;
   MaxWidth: Integer);
 var
@@ -51,12 +57,6 @@ begin
     FirstLine := False;
   end;
 end;
-
-function BuildHealthSummary(Health: TJSONData; Online: Boolean): UnicodeString;
-function BuildHealthDetails(Health: TJSONData; const ApiUrl,
-  SelectedProfile, LastStatus: UnicodeString; Online: Boolean): TStringList;
-
-implementation
 
 function FindData(Parent: TJSONData; const Key: string): TJSONData;
 begin

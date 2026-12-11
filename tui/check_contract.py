@@ -88,6 +88,15 @@ for field in ("profile_details", "auto_task_detection"):
     assert f'"{field}"' in health_src, f"/health must expose {field}"
 for key in ('"role"', '"description"', '"enabled"', '"source"'):
     assert key in health_src, f"profile_details must carry {key}"
+assert '"enabled": spec.get("enabled")' in health_src, (
+    "profile_details must preserve the YAML enabled value"
+)
+assert 'bool(spec.get("enabled", True))' not in health_src, (
+    "profile_details must not infer enabled=true when the YAML key is absent"
+)
+assert "test_missing_enabled_metadata_is_not_invented" in (
+    ROOT / "scripts" / "test_health_details.py"
+).read_text(encoding="utf-8")
 
 # 2. Кожне з 8 полів /health видно в TUI — або в панелі стану, або в списках.
 #    profiles і loaded уже мають окремі віджети, тому шукаємо по обох файлах.
@@ -191,7 +200,8 @@ assert "ShowLinesDialog" in tui and "New(PScrollBar" in tui and "New(PListBox" i
 assert "JsonText(Entry, 'source'" in status_src, "profile source is not displayed"
 assert "JsonText(Entry, 'role'" in status_src
 assert "JsonText(Entry, 'description'" in status_src
-assert "JsonBool(Entry, 'enabled'" in status_src
+assert "EnabledValue.JSONType <> jtBoolean" in status_src
+assert "[NOT_VERIFIED]" in status_src and "enabled: NOT_VERIFIED" in status_src
 
 # 13. The last prediction marks both task labels, not only domain.
 assert "FLastFailureLabel" in tui

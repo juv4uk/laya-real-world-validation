@@ -35,6 +35,8 @@ type
     FLastQuery: UnicodeString;
     FResultText: UnicodeString;
     FSelectedProfile: UnicodeString;
+    FDefaultProfile: UnicodeString;
+    FStartupLoadError: UnicodeString;
     FDevice: UnicodeString;
     FOnline: Boolean;
     constructor Init;
@@ -328,6 +330,8 @@ begin
   FLastQuery := '';
   FResultText := '';
   FSelectedProfile := '';
+  FDefaultProfile := '';
+  FStartupLoadError := '';
   FDevice := '—';
   FOnline := False;
   BuildWorkspace;
@@ -688,8 +692,20 @@ begin
           FLoaded.Add(TJSONArray(Items).Items[I].AsString);
 
       FDevice := JsonText(Data, 'device', 'невідомо');
+      FDefaultProfile := JsonText(Data, 'default_profile', '');
+      FStartupLoadError := JsonText(Data, 'load_error', '');
       FOnline := True;
-      FLastStatus := 'Зв’язок із локальним backend встановлено.';
+      if FStartupLoadError <> '' then
+        FLastStatus := 'Автозавантаження ' + FDefaultProfile +
+          ' не вдалося. Натисни F5 для повтору: ' + FStartupLoadError
+      else if FLoaded.Count > 0 then
+        FLastStatus := 'Backend готовий; автоматично завантажено ' +
+          UnicodeString(FLoaded[0]) + '.'
+      else if FDefaultProfile <> '' then
+        FLastStatus := 'Backend готовий; модель ' + FDefaultProfile +
+          ' ще не завантажена. Натисни F5.'
+      else
+        FLastStatus := 'Зв’язок із локальним backend встановлено.';
     finally
       Data.Free;
     end;
@@ -706,6 +722,9 @@ begin
     FSelectedProfile := '';
     if FLoaded.Count > 0 then
       FSelectedProfile := UnicodeString(FLoaded[0]);
+    if (FSelectedProfile = '') and (FDefaultProfile <> '') and
+      ContainsName(FProfiles, FDefaultProfile) then
+      FSelectedProfile := FDefaultProfile;
     if (FSelectedProfile = '') and (FProfiles.Count > 0) then
       FSelectedProfile := UnicodeString(FProfiles[0]);
   end;

@@ -61,6 +61,10 @@ assert "source" in status_view and "role" in status_view
 assert "description" in status_view and "enabled" in status_view
 
 schema_view = (ROOT / "tui" / "schema_view.pas").read_text(encoding="utf-8")
+for source_text in (status_view, schema_view):
+    assert not any(0x2580 <= ord(char) <= 0x259F for char in source_text), (
+        "status/schema views must not depend on block-drawing glyphs"
+    )
 assert "GET /schema" in schema_view
 assert "criteria" in schema_view and "instructions" in schema_view and "type" in schema_view
 assert "ОБРАНО МОДЕЛЛЮ" in schema_view

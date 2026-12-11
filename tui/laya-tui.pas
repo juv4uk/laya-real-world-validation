@@ -1190,8 +1190,8 @@ begin
       Routing := FindData(ResponseData, 'routing');
 
       Stage := 'формування результату: domain';
-      FLastDomainLabel := JsonText(FindData(Answers, 'domain'), 'label', '');
-      FLastFailureLabel := JsonText(FindData(Answers, 'failure'), 'label', '');
+      FLastDomainLabel := JsonText(FindData(Answers, 'domain'), 'choice', '');
+      FLastFailureLabel := JsonText(FindData(Answers, 'failure'), 'choice', '');
       RefreshSchema;
       ResultText := 'Профіль: ' + Profile + #13#10 +
         'Маршрут: ' + JsonText(Routing, 'model', '—') + #13#10 +

@@ -206,6 +206,8 @@ assert "[NOT_VERIFIED]" in status_src and "enabled: NOT_VERIFIED" in status_src
 # 13. The last prediction marks both task labels, not only domain.
 assert "FLastFailureLabel" in tui
 assert "SchemaPanel(Data, FLastDomainLabel, FLastFailureLabel)" in tui
+assert "FLastDomainLabel := JsonText(FindData(Answers, 'domain'), 'choice', '')" in tui
+assert "FLastFailureLabel := JsonText(FindData(Answers, 'failure'), 'choice', '')" in tui
 
 # 14. load_error is pinned to the main view until /health clears it.
 assert "if FHealthHasError then" in tui and "FLoadError" in tui

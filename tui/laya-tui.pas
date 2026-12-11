@@ -22,7 +22,7 @@ const
   cmLayaCopy = 1107;
   cmLayaRawJson = 1108;
   cmLayaSchema = 1109;
-  cmLayaStatus = 1110;
+  cmLayaHealth = 1110;
 
 var
   { False — усі панелі й знак показуються без не-ASCII гліфів.
@@ -58,7 +58,6 @@ type
     FLastRawJson: UnicodeString;
     FLastDomainLabel: UnicodeString;
     FLastFailureLabel: UnicodeString;
-    FLoadError: UnicodeString;
     FOnline: Boolean;
     constructor Init;
     destructor Done; virtual;
@@ -74,10 +73,10 @@ type
     procedure UpdateQueryView;
     procedure UpdateResultView;
     procedure CopyAnswer;
-    procedure ShowLinesDialog(const Title, Content: UnicodeString);
+    procedure ShowScrollableText(const Title, TextValue: UnicodeString);
     procedure ShowRawJson;
     procedure ShowSchema;
-    procedure ShowFullStatus;
+    procedure ShowHealthDetails;
     function SelectedProfile: UnicodeString;
     procedure LoadSelectedProfile;
     procedure UnloadSelectedProfile;
@@ -359,8 +358,6 @@ begin
   FDefaultProfile := '';
   FStartupLoadError := '';
   FDevice := '—';
-  FLoadError := '';
-  FLastFailureLabel := '';
   FOnline := False;
   BuildWorkspace;
   RefreshBackend;
@@ -387,21 +384,20 @@ begin
   Items := NewSubMenu('o-o ~V~yshnia', hcNoContext,
     NewMenu(
       NewItem('~П~ро Vyshnia Terminal', '', kbNoKey, cmLayaAbout, hcNoContext,
-      NewItem('~В~ихід', '', kbAltX, cmQuit, hcNoContext, nil))),
+      NewItem('~С~ирий JSON прогнозу (F8)', '', kbF8, cmLayaRawJson, hcNoContext,
+      NewItem('~В~ихід', '', kbAltX, cmQuit, hcNoContext, nil)))),
     NewSubMenu('~М~одель', hcNoContext,
       NewMenu(
-        NewItem('Повний стан', '', kbF10, cmLayaStatus, hcNoContext,
         NewItem('~О~новити стан', '', kbF2, cmLayaRefresh, hcNoContext,
         NewItem('~В~ибрати модель', '', kbF4, cmLayaSelect, hcNoContext,
         NewItem('~З~авантажити профіль', '', kbF5, cmLayaLoad, hcNoContext,
         NewItem('~В~ивантажити профіль', '', kbF6, cmLayaUnload, hcNoContext,
-        nil)))))),
+        NewItem('Детальний стан backend (F11)', '', kbF11, cmLayaHealth, hcNoContext, nil)))))),
       NewSubMenu('~З~апит', hcNoContext,
         NewMenu(
           NewItem('~П~оставити запит', '', kbF3, cmLayaAsk, hcNoContext,
-          NewItem('Схема Laya', '', kbF8, cmLayaSchema, hcNoContext,
-          NewItem('Сирий JSON', '', kbF9, cmLayaRawJson, hcNoContext,
-          NewItem('~К~опіювати відповідь', '', kbF7, cmLayaCopy, hcNoContext, nil))))),
+          NewItem('Огляд схеми (F9)', '', kbF9, cmLayaSchema, hcNoContext,
+          NewItem('~К~опіювати відповідь', '', kbF7, cmLayaCopy, hcNoContext, nil)))),
         nil)));
 
   MenuBar := New(PMenuBar, Init(R, NewMenu(Items)));
@@ -564,9 +560,15 @@ procedure TLayaApp.UpdateInfo;
 var
   S: UnicodeString;
 begin
-  S := 'API: ' + UnicodeString(ApiUrl) + #13#10;
+  { Pin the latest backend load error at the first visible row; the full
+    payload remains available from the scrollable F11 status inspector. }
+  if FStartupLoadError <> '' then
+    S := '!!! ПОМИЛКА ЗАВАНТАЖЕННЯ: ' + FStartupLoadError + #13#10
+  else
+    S := 'load_error: -' + #13#10;
+  S := S + 'API: ' + UnicodeString(ApiUrl) + #13#10;
   if FOnline then
-    S := S + 'Стан: ONLINE | GPU/CPU: ' + FDevice + #13#10
+    S := S + 'Стан: ONLINE  |  GPU/CPU: ' + FDevice + #13#10
   else
     S := S + 'Стан: OFFLINE' + #13#10;
 
@@ -582,11 +584,11 @@ begin
     S := S + #13#10;
   end;
 
-  { Помилка не залежить від короткого статусного повідомлення: вона
-    лишається у верхній панелі, доки backend не очистить load_error. }
-  if FHealthHasError then
-    S := S + '!!! ПОМИЛКА ЗАВАНТАЖЕННЯ: ' + FLoadError + #13#10;
-  S := S + 'Статус: ' + FLastStatus;
+  S := S + 'Статус: ' + FLastStatus + #13#10 + #13#10;
+  if FHealthPanel <> '' then
+    S := S + FHealthPanel;
+  if FSchemaPanel <> '' then
+    S := S + #13#10 + FSchemaPanel;
 
   if FInfoView <> nil then
   begin
@@ -707,71 +709,94 @@ begin
   UpdateInfo;
 end;
 
-procedure TLayaApp.ShowLinesDialog(const Title, Content: UnicodeString);
+procedure TLayaApp.ShowScrollableText(const Title, TextValue: UnicodeString);
 var
   ScreenRect, R: Objects.TRect;
   Dialog: PDialog;
   Scroll: PScrollBar;
   ListBox: PListBox;
   Items: PUnicodeStringCollection;
-  Lines: TStringList;
-  ScreenWidth, ScreenHeight, WindowWidth, WindowHeight: Integer;
-  I, ItemCount, WrapWidth: Integer;
+  ScreenWidth, ScreenHeight, DialogWidth, DialogHeight: Integer;
+  MaxWidth, ItemCount, I, StartAt: Integer;
+  Paragraph: UnicodeString;
 begin
-  Lines := TStringList.Create;
-  try
-    Lines.Text := UTF8Encode(Content);
-    if Lines.Count = 0 then
-      Lines.Add('Немає даних для відображення.');
-
-    Desktop^.GetExtent(ScreenRect);
-    ScreenWidth := ScreenRect.B.X - ScreenRect.A.X;
-    ScreenHeight := ScreenRect.B.Y - ScreenRect.A.Y;
-    WindowWidth := ScreenWidth - 2;
-    WindowHeight := ScreenHeight - 2;
-    if WindowWidth > 90 then
-      WindowWidth := 90;
-    if WindowHeight > 24 then
-      WindowHeight := 24;
-    if WindowWidth < 42 then
-      WindowWidth := 42;
-    if WindowHeight < 12 then
-      WindowHeight := 12;
-
-    R.Assign((ScreenWidth - WindowWidth) div 2,
-      (ScreenHeight - WindowHeight) div 2,
-      (ScreenWidth + WindowWidth) div 2,
-      (ScreenHeight + WindowHeight) div 2);
-    Dialog := New(PDialog, Init(R, UTF8Encode(Title)));
-    if Dialog = nil then
-      Exit;
-
-    R.Assign(WindowWidth - 4, 2, WindowWidth - 3, WindowHeight - 4);
-    Scroll := New(PScrollBar, Init(R));
-    R.Assign(2, 2, WindowWidth - 4, WindowHeight - 4);
-    ListBox := New(PListBox, Init(R, 1, Scroll));
-    Dialog^.Insert(Scroll);
-    Dialog^.Insert(ListBox);
-
-    Items := New(PUnicodeStringCollection, Init(Lines.Count + 1, 8));
-    ItemCount := 0;
-    WrapWidth := WindowWidth - 8;
-    if Items <> nil then
-    begin
-      for I := 0 to Lines.Count - 1 do
-        AppendWrappedLine(Items, ItemCount,
-          UnicodeString(UTF8Decode(UTF8String(Lines[I]))), WrapWidth);
-      ListBox^.NewList(Items);
-    end;
-
-    R.Assign((WindowWidth div 2) - 7, WindowHeight - 3,
-      (WindowWidth div 2) + 7, WindowHeight - 1);
-    Dialog^.Insert(New(PButton, Init(R, '~З~акрити', cmCancel, bfDefault)));
-    Desktop^.ExecView(Dialog);
-    Dispose(Dialog, Done);
-  finally
-    Lines.Free;
+  if TextValue = '' then
+  begin
+    FLastStatus := 'Немає даних для перегляду.';
+    UpdateInfo;
+    Exit;
   end;
+
+  Desktop^.GetExtent(ScreenRect);
+  ScreenWidth := ScreenRect.B.X - ScreenRect.A.X;
+  ScreenHeight := ScreenRect.B.Y - ScreenRect.A.Y;
+  if (ScreenWidth < 48) or (ScreenHeight < 14) then
+  begin
+    FLastStatus := 'Термінал замалий для прокручуваного перегляду; збільш розмір вікна.';
+    UpdateInfo;
+    Exit;
+  end;
+
+  DialogWidth := ScreenWidth - 4;
+  if DialogWidth > 108 then
+    DialogWidth := 108;
+  DialogHeight := ScreenHeight - 4;
+  if DialogHeight > 30 then
+    DialogHeight := 30;
+  MaxWidth := DialogWidth - 10;
+
+  R.Assign(ScreenRect.A.X + 2, ScreenRect.A.Y + 1,
+    ScreenRect.B.X - 2, ScreenRect.B.Y - 2);
+  Dialog := New(PDialog, Init(R, Title));
+  if Dialog = nil then
+    Exit;
+
+  Items := New(PUnicodeStringCollection, Init(64, 16));
+  if Items = nil then
+  begin
+    Dispose(Dialog, Done);
+    Exit;
+  end;
+
+  ItemCount := 0;
+  StartAt := 1;
+  I := 1;
+  while I <= Length(TextValue) do
+  begin
+    if (TextValue[I] = #10) or (TextValue[I] = #13) then
+    begin
+      Paragraph := Copy(TextValue, StartAt, I - StartAt);
+      AppendWrappedLine(Items, ItemCount, Paragraph, MaxWidth);
+      if (TextValue[I] = #13) and (I < Length(TextValue)) and
+        (TextValue[I + 1] = #10) then
+        Inc(I);
+      StartAt := I + 1;
+    end;
+    Inc(I);
+  end;
+  if StartAt <= Length(TextValue) then
+  begin
+    Paragraph := Copy(TextValue, StartAt, Length(TextValue) - StartAt + 1);
+    AppendWrappedLine(Items, ItemCount, Paragraph, MaxWidth);
+  end;
+  if ItemCount = 0 then
+    AppendWrappedLine(Items, ItemCount, TextValue, MaxWidth);
+
+  R.Assign(DialogWidth - 4, 2, DialogWidth - 3, DialogHeight - 4);
+  Scroll := New(PScrollBar, Init(R));
+  R.Assign(2, 2, DialogWidth - 5, DialogHeight - 4);
+  ListBox := New(PListBox, Init(R, 1, Scroll));
+  Dialog^.Insert(Scroll);
+  Dialog^.Insert(ListBox);
+  ListBox^.NewList(Items);
+  ListBox^.FocusItemNum(0);
+
+  R.Assign((DialogWidth - 16) div 2, DialogHeight - 3,
+    (DialogWidth - 16) div 2 + 16, DialogHeight - 1);
+  Dialog^.Insert(New(PButton, Init(R, '~З~акрити', cmOK, bfDefault)));
+
+  Desktop^.ExecView(Dialog);
+  Dispose(Dialog, Done);
 end;
 
 procedure TLayaApp.ShowRawJson;
@@ -782,23 +807,18 @@ begin
     UpdateInfo;
     Exit;
   end;
-  ShowLinesDialog('Сирий JSON останнього прогнозу', FLastRawJson);
+  ShowScrollableText('Сирий JSON останнього прогнозу', FLastRawJson);
 end;
 
 procedure TLayaApp.ShowSchema;
 begin
-  if FSchemaPanel = '' then
-    RefreshSchema;
-  ShowLinesDialog('Повна схема Laya з GET /schema', FSchemaPanel);
+  RefreshSchema;
+  ShowScrollableText('Канонічна схема Laya — GET /schema', FSchemaPanel);
 end;
 
-procedure TLayaApp.ShowFullStatus;
-var
-  Content: UnicodeString;
+procedure TLayaApp.ShowHealthDetails;
 begin
-  Content := 'GET /health та діагностика backend' + #13#10 +
-    'Останній статус TUI: ' + FLastStatus + #13#10#13#10 + FHealthPanel;
-  ShowLinesDialog('Повний стан Laya', Content);
+  ShowScrollableText('Повний стан Laya — GET /health', FHealthPanel);
 end;
 
 procedure TLayaApp.RefreshBackend;
@@ -826,7 +846,6 @@ begin
       FDevice := JsonText(Data, 'device', 'невідомо');
       FDefaultProfile := JsonText(Data, 'default_profile', '');
       FStartupLoadError := JsonText(Data, 'load_error', '');
-      FLoadError := FStartupLoadError;
       // Уся панель стану збирається ТУТ, поки JSON ще живий.
       FHealthPanel := HealthPanel(Data) + #13#10 + DiagnosticsPanel(Data);
       FHealthHasError := HealthHasError(Data);
@@ -849,7 +868,7 @@ begin
     on E: Exception do
     begin
       FDevice := '—';
-      FLoadError := '';
+      FStartupLoadError := '';
       FHealthPanel := 'Backend недоступний: ' + UnicodeString(E.Message) + #13#10;
       FHealthHasError := False;
       FLastStatus := 'Backend недоступний: ' + UnicodeString(E.Message);
@@ -1006,6 +1025,8 @@ begin
   except
     on E: Exception do
     begin
+      { /load stores the exact failure in GET /health. Refresh immediately so
+        the pinned error row reflects the backend's persisted reason. }
       RefreshBackend;
       FLastStatus := 'Помилка завантаження: ' + UnicodeString(E.Message);
       UpdateInfo;
@@ -1160,12 +1181,6 @@ begin
         Raw := HttpPost('/predict', UTF8String(UTF8Encode(Request.AsJSON)));
         ElapsedMs := GetTickCount64 - StartedAt;
         ResponseBytes := Length(Raw);
-        { Зберігаємо точну HTTP-відповідь, навіть якщо її подальший JSON-розбір
-          завершиться помилкою: F9 лишається доступним для діагностики. }
-        FLastProfile := Profile;
-        FLastElapsedMs := Int64(ElapsedMs);
-        FLastResponseBytes := ResponseBytes;
-        FLastRawJson := UnicodeString(UTF8Decode(Raw));
       finally
         Request.Free;
       end;
@@ -1190,8 +1205,12 @@ begin
       Routing := FindData(ResponseData, 'routing');
 
       Stage := 'формування результату: domain';
-      FLastDomainLabel := JsonText(FindData(Answers, 'domain'), 'label', '');
-      FLastFailureLabel := JsonText(FindData(Answers, 'failure'), 'label', '');
+      FLastProfile := Profile;
+      FLastElapsedMs := Int64(ElapsedMs);
+      FLastResponseBytes := ResponseBytes;
+      FLastRawJson := UnicodeString(UTF8Decode(Raw));
+      FLastDomainLabel := JsonText(FindData(Answers, 'domain'), 'choice', '');
+      FLastFailureLabel := JsonText(FindData(Answers, 'failure'), 'choice', '');
       RefreshSchema;
       ResultText := 'Профіль: ' + Profile + #13#10 +
         'Маршрут: ' + JsonText(Routing, 'model', '—') + #13#10 +
@@ -1209,10 +1228,7 @@ begin
     end;
 
     Stage := 'оновлення стану TUI';
-    { /predict вже враховано в серверних лічильниках. Оновлюємо /health
-      після відповіді, щоб F10 показував актуальні requests_total,
-      requests_failed та last_response_ms, а не попередній кеш. }
-    RefreshBackend;
+    RefreshBackend; // include this /predict in server diagnostics
     FLastStatus := 'Прогноз завершено.';
     FResultText := ResultText;
     UpdateInfo;
@@ -1256,7 +1272,7 @@ begin
       cmLayaCopy: CopyAnswer;
       cmLayaRawJson: ShowRawJson;
       cmLayaSchema: ShowSchema;
-      cmLayaStatus: ShowFullStatus;
+      cmLayaHealth: ShowHealthDetails;
       else
         Exit;
     end;

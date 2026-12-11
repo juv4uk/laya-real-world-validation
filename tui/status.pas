@@ -83,49 +83,6 @@ begin
   Result := Value.AsInteger;
 end;
 
-function JsonValueText(Value: TJSONData;
-  const DefaultValue: UnicodeString): UnicodeString;
-var
-  I: Integer;
-  Part: UnicodeString;
-begin
-  if (Value = nil) or (Value.JSONType = jtNull) then
-    Exit(DefaultValue);
-
-  case Value.JSONType of
-    jtArray:
-      begin
-        Result := '';
-        for I := 0 to TJSONArray(Value).Count - 1 do
-        begin
-          Part := UnicodeString(TJSONArray(Value).Items[I].AsString);
-          if Result <> '' then
-            Result := Result + ', ';
-          Result := Result + Part;
-        end;
-        if Result = '' then
-          Result := DefaultValue;
-      end;
-    jtObject:
-      Result := UnicodeString(Value.AsJSON);
-    jtBoolean:
-      if Value.AsBoolean then
-        Result := 'так'
-      else
-        Result := 'ні';
-  else
-    Result := UnicodeString(Value.AsString);
-    if Result = '' then
-      Result := DefaultValue;
-  end;
-end;
-
-function JsonFieldText(Parent: TJSONData; const Key: string;
-  const DefaultValue: UnicodeString): UnicodeString;
-begin
-  Result := JsonValueText(FindData(Parent, Key), DefaultValue);
-end;
-
 function JsonBool(const Parent: TJSONData; const Key: string;
   DefaultValue: Boolean): Boolean;
 var
@@ -185,7 +142,7 @@ var
   Details: TJSONData;
   Names: TStringList;
   I: Integer;
-  Entry, EnabledValue: TJSONData;
+  Entry: TJSONData;
   ErrorText: UnicodeString;
 begin
   if Data = nil then
@@ -194,26 +151,25 @@ begin
   MaxLoaded := JsonInt(Data, 'max_loaded', 1);
   Loaded := JsonArrayCount(Data, 'loaded');
 
-  S := FactLine('Пристрій', JsonText(Data, 'device', DashText));
-  S := S + FactLine('У пам''яті',
-    IntToStr(Loaded) + ' / ' + IntToStr(MaxLoaded) + ': ' +
-    JsonFieldText(Data, 'loaded', DashText));
-  S := S + FactLine('Типовий',
-    JsonText(Data, 'default_profile', DashText));
-  S := S + FactLine('Автозавантаж.',
-    YesNo(JsonBool(Data, 'auto_load_default', False)));
-  S := S + FactLine('Зареєстровано',
-    JsonFieldText(Data, 'registered', DashText));
-  S := S + FactLine('Профілі',
-    JsonFieldText(Data, 'profiles', DashText));
-  S := S + FactLine('Автовизнач. задачі',
-    YesNo(JsonBool(Data, 'auto_task_detection', False)));
-
+  { Помилка завжди перша: основна панель має обмежену висоту, але
+    причина невдалого завантаження повинна залишатися в її видимій частині. }
   ErrorText := HealthErrorText(Data);
   if ErrorText = '' then
-    S := S + FactLine('Помилка', DashText)
+    S := FactLine('Помилка', DashText)
   else
-    S := S + FactLine('Помилка', ErrorText);
+    S := FactLine('!!! Помилка', ErrorText);
+
+  S := S + FactLine('Пристрій', JsonText(Data, 'device', 'NOT_VERIFIED'));
+  S := S + FactLine('У пам''яті',
+    IntToStr(Loaded) + ' / ' + IntToStr(MaxLoaded));
+  S := S + FactLine('Типовий',
+    JsonText(Data, 'default_profile', 'NOT_VERIFIED'));
+  S := S + FactLine('Автозавантаж.',
+    JsonText(Data, 'auto_load_default', 'NOT_VERIFIED'));
+  S := S + FactLine('Зареєстровано',
+    IntToStr(JsonArrayCount(Data, 'registered')));
+  S := S + FactLine('Автовизнач. задачі',
+    JsonText(Data, 'auto_task_detection', 'NOT_VERIFIED'));
 
   { Метадані профілів із profiles.yaml через /health. }
   Details := FindData(Data, 'profile_details');
@@ -231,20 +187,11 @@ begin
         begin
           Entry := TJSONObject(Details).Find(Names[I]);
           S := S + '  ' + UnicodeString(Names[I]);
-          EnabledValue := FindData(Entry, 'enabled');
-          if (EnabledValue = nil) or (EnabledValue.JSONType <> jtBoolean) then
-            S := S + ' [NOT_VERIFIED]'
-          else if EnabledValue.AsBoolean then
-            S := S + ' [увімкнено]'
-          else
-            S := S + ' [вимкнено]';
+          S := S + ' [enabled=' +
+            JsonText(Entry, 'enabled', 'NOT_VERIFIED') + ']';
           S := S + #13#10;
-          S := S + '      source: ' + JsonText(Entry, 'source', DashText) + #13#10;
-          S := S + '      role: ' + JsonText(Entry, 'role', DashText) + #13#10;
-          if (EnabledValue = nil) or (EnabledValue.JSONType <> jtBoolean) then
-            S := S + '      enabled: NOT_VERIFIED' + #13#10
-          else
-            S := S + '      enabled: ' + YesNo(EnabledValue.AsBoolean) + #13#10;
+          S := S + '      роль: ' + JsonText(Entry, 'role', DashText) + #13#10;
+          S := S + '      source: ' + JsonText(Entry, 'source', 'NOT_VERIFIED') + #13#10;
           S := S + '      ' + JsonText(Entry, 'description', DashText) + #13#10;
         end;
       end;

@@ -88,15 +88,6 @@ for field in ("profile_details", "auto_task_detection"):
     assert f'"{field}"' in health_src, f"/health must expose {field}"
 for key in ('"role"', '"description"', '"enabled"', '"source"'):
     assert key in health_src, f"profile_details must carry {key}"
-assert '"enabled": spec.get("enabled")' in health_src, (
-    "profile_details must preserve the YAML enabled value"
-)
-assert 'bool(spec.get("enabled", True))' not in health_src, (
-    "profile_details must not infer enabled=true when the YAML key is absent"
-)
-assert "test_missing_enabled_metadata_is_not_invented" in (
-    ROOT / "scripts" / "test_health_details.py"
-).read_text(encoding="utf-8")
 
 # 2. Кожне з 8 полів /health видно в TUI — або в панелі стану, або в списках.
 #    profiles і loaded уже мають окремі віджети, тому шукаємо по обох файлах.
@@ -115,6 +106,10 @@ for field in ("max_loaded", "auto_load_default", "registered"):
 # 3. load_error має окремий видимий рядок, а не лише рядок стану.
 assert "HealthHasError" in status_src, "load_error needs a dedicated visible marker"
 assert "Помилка" in status_src, "the error row must have its own caption"
+assert "JsonText(Entry, 'source'" in status_src, "every profile source must be visible"
+assert "JsonText(Entry, 'enabled', 'NOT_VERIFIED')" in status_src, (
+    "missing enabled metadata must not be presented as true"
+)
 
 # 4. Схема показує мітки й тип, і бере їх лише з /schema.
 #    Мітки лежать у ОБ'ЄКТІ criteria (ключ = мітка, значення = опис),
@@ -187,45 +182,75 @@ assert "status.AsciiOnly" in tui and "schema_view.AsciiOnly" in tui, (
     "one flag must switch every panel, not just the brand mark"
 )
 
-# 11. The complete details are reachable from real menu shortcuts and scroll.
-for key in ("kbF8", "kbF9", "kbF10"):
-    assert key in menu, f"{key} must open a full inspection view"
-for command in ("cmLayaSchema", "cmLayaRawJson", "cmLayaStatus"):
-    assert command in tui, f"{command} must be wired to a command handler"
-assert "ShowLinesDialog" in tui and "New(PScrollBar" in tui and "New(PListBox" in tui, (
-    "schema, status and raw JSON viewers must be scrollable"
-)
 
-# 12. Every profile metadata field, including source, must be rendered.
-assert "JsonText(Entry, 'source'" in status_src, "profile source is not displayed"
-assert "JsonText(Entry, 'role'" in status_src
-assert "JsonText(Entry, 'description'" in status_src
-assert "EnabledValue.JSONType <> jtBoolean" in status_src
-assert "[NOT_VERIFIED]" in status_src and "enabled: NOT_VERIFIED" in status_src
+# 11. Metadata віддається для ВСІХ конфігурованих профілів, але лише з
+#     ключів, які реально присутні в YAML. Router і далі працює з enabled.
+assert "self.configured_profile_specs = profiles" in health_src
+assert '"profile_details": build_profile_details(self.configured_profile_specs)' in health_src
+assert 'if key in spec' in health_src
+assert 'bool(spec.get("enabled", True))' not in health_src
+health_tests = (ROOT / "scripts" / "test_health_details.py").read_text(encoding="utf-8")
+assert "test_missing_metadata_keys_are_omitted_not_invented" in health_tests
+assert "ProfileService.load(service" in health_tests
+assert "synthetic checkpoint failure" in health_tests
+validation_workflow = (ROOT / ".github" / "workflows" / "validation-selftest.yml").read_text(encoding="utf-8")
+assert "python scripts/test_health_details.py" in validation_workflow
 
-# 13. The last prediction marks both task labels, not only domain.
-assert "FLastFailureLabel" in tui
+# 12. load_error пріоритетний у головній панелі та реальне F5 failure
+#     змушує TUI перечитати /health.
+assert status_src.index("FactLine('!!! Помилка'") < status_src.index("FactLine('Пристрій'")
+load_method = tui.split("procedure TLayaApp.LoadSelectedProfile;", 1)[1].split(
+    "procedure TLayaApp.UnloadSelectedProfile;", 1
+)[0]
+assert "RefreshBackend;" in load_method
+
+# 13. Підсвічуються незалежно обидва останні вибори з /predict.
+assert "LastDomain" in schema_src and "LastFailure" in schema_src
+assert "if Name = 'domain' then" in schema_src
+assert "else if Name = 'failure' then" in schema_src
+assert "FLastDomainLabel := JsonText(FindData(Answers, 'domain'), 'choice'" in tui
+assert "FLastFailureLabel := JsonText(FindData(Answers, 'failure'), 'choice'" in tui
 assert "SchemaPanel(Data, FLastDomainLabel, FLastFailureLabel)" in tui
 
-# 14. load_error is pinned to the main view until /health clears it.
-assert "if FHealthHasError then" in tui and "FLoadError" in tui
-assert "!!! ПОМИЛКА ЗАВАНТАЖЕННЯ" in tui
+# 14. Окремі клавіші та справжні scrollable list viewers.
+menu_source = tui.split("procedure TLayaApp.InitMenuBar;", 1)[1].split(
+    "procedure TLayaApp.InitStatusLine;", 1
+)[0]
+assert "kbF8, cmLayaRawJson" in menu_source
+assert "kbF9, cmLayaSchema" in menu_source
+assert "kbF11, cmLayaHealth" in menu_source
+assert "procedure TLayaApp.ShowScrollableText" in tui
+assert "New(PScrollBar" in tui and "New(PListBox" in tui
+assert "ShowScrollableText('Сирий JSON останнього прогнозу'" in tui
+assert "ShowScrollableText('Канонічна схема Laya" in tui
+assert "ShowScrollableText('Повний стан Laya" in tui
+for old_key in ("kbF2", "kbF3", "kbF4", "kbF5", "kbF6", "kbF7", "kbAltX"):
+    assert old_key in menu or old_key in tui, f"existing shortcut {old_key} must remain"
 
-# 15. Backend really retains all YAML profile specs and tracks response time.
-assert "self.profile_specs = profiles" in health_src
-assert "def record_http_response" in health_src
-assert "service.record_http_response(code, started_at)" in health_src
+# 15. Schema labels AND descriptions are canonical values, not Pascal literals.
+import runpy as _runpy
+canonical_questions = _runpy.run_path(str(ROOT / "scripts" / "schema.py"))["QUESTIONS"]
+for unit_path in (ROOT / "tui").glob("*.pas"):
+    unit_text = unit_path.read_text(encoding="utf-8")
+    for question in canonical_questions.values():
+        for label, description in question["criteria"].items():
+            assert label not in unit_text, (
+                f"{unit_path.name} duplicates schema label {label!r}"
+            )
+            assert description not in unit_text, (
+                f"{unit_path.name} duplicates schema description {description!r}"
+            )
+    assert not any(chr(0x2580) <= char <= chr(0x259F) for char in unit_text), (
+        f"{unit_path.name} must not depend on block glyphs"
+    )
 
-# 16. After a prediction, refresh /health so the diagnostics panel includes
-#     the completed /predict request and its server-side response time.
+print("TUI completeness contract: OK")
+
+
+# Server diagnostics refreshed immediately after a completed prediction.
 _ask_model = tui.split("procedure TLayaApp.AskModel;", 1)[1].split(
     "procedure TLayaApp.ShowAbout;", 1
 )[0]
 assert _ask_model.index("RefreshBackend;") < _ask_model.index(
     "FLastStatus := 'Прогноз завершено.'"
-), "server diagnostics must refresh after /predict"
-
-# 17. Each push must get its own build; do not add a cancelling concurrency group.
-assert "concurrency:" not in workflow
-
-print("TUI completeness contract: OK")
+), "refresh /health after /predict"

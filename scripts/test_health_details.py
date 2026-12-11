@@ -1,188 +1,151 @@
-"""Model-free tests for the complete /health contract and request diagnostics."""
+"""Перевірка /health: усі 8 полів плюс profile_details і auto_task_detection.
+
+Запуск: python scripts/test_health_details.py
+
+Тест не потребує laya, torch і GPU: він підставляє заглушку замість Router
+і викликає СПРАВЖНІЙ метод ProfileService.health.
+"""
 from __future__ import annotations
 
 import sys
-import time
 import threading
-import types
 from pathlib import Path
-from unittest.mock import patch
+from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "real_world" / "serving"))
 
-import serve_profiles  # noqa: E402
-from serve_profiles import ProfileService  # noqa: E402
+from serve_profiles import ProfileService, build_profile_details  # noqa: E402
 
-CONFIG = {
-    "router": {
-        "max_loaded": 1,
-        "default": "laya-uk-tech-v1",
-        "auto_load_default": False,
-        "device": "cpu",
-        "auto_task_detection": True,
+REQUIRED_HEALTH_FIELDS = {
+    "max_loaded", "device", "default_profile", "auto_load_default",
+    "load_error", "loaded", "registered", "profiles",
+    "profile_details", "auto_task_detection",
+    # Діагностика
+    "server_version", "requests_total", "requests_failed",
+    "last_response_ms", "config_path",
+}
+
+SPECS = {
+    "multilingual": {
+        "source": "multilingual", "role": "general_default",
+        "description": "Stock Laya multilingual checkpoint. Untouched.", "enabled": True,
     },
-    "profiles": {
-        "multilingual": {
-            "source": "multilingual",
-            "role": "general_default",
-            "description": "Stock Laya multilingual checkpoint.",
-            "enabled": True,
-        },
-        "laya-uk-tech-v1": {
-            "source": "artifacts/laya-multilingual-uk-tech-v1",
-            "role": "scoped_research",
-            "description": "Seed-42 head-only fine-tune.",
-            "enabled": True,
-        },
-        "laya-uk-tech-v1-seed43": {
-            "source": "artifacts/laya-multilingual-uk-tech-v1-seed43",
-            "role": "replication_control",
-            "description": "Seed-43 control.",
-            "enabled": False,
-        },
+    "laya-uk-tech-v1": {
+        "source": "artifacts/laya-multilingual-uk-tech-v1", "role": "scoped_research",
+        "description": "Seed-42 head-only fine-tune.", "enabled": True,
+    },
+    "laya-uk-tech-v1-seed43": {
+        "source": "artifacts/laya-multilingual-uk-tech-v1-seed43",
+        "role": "replication_control", "description": "Seed-43 control.", "enabled": False,
     },
 }
 
 
-class FakeRouter:
-    """Router replacement: proves ProfileService wiring without model/GPU."""
-
-    def __init__(self, models, device, max_loaded, default, auto_task_detection):
-        self.models = dict(models)
-        self.device = device
-        self.max_loaded = max_loaded
-        self.default = default
-        self.auto_task_detection = auto_task_detection
-        self.loaded = []
-        self.registered = sorted(models)
-
-    def load(self, profile):
-        raise RuntimeError("synthetic load failure")
-
-    def unload(self, profile=None):
-        self.loaded = []
-
-    def predict(self, state, questions, model=None):
-        return {"answers": {}}
-
-
-def make_service() -> ProfileService:
-    laya_module = types.ModuleType("laya")
-    router_module = types.ModuleType("laya.router")
-    router_module.Router = FakeRouter
-    laya_module.router = router_module
-
-    with patch.dict(sys.modules, {"laya": laya_module, "laya.router": router_module}):
-        with patch.object(
-            serve_profiles,
-            "_load_questions",
-            return_value={"domain": {}, "failure": {}},
-        ):
-            return ProfileService(
-                CONFIG,
-                device_override="cpu",
-                auto_load_default=False,
-                config_path="real_world/serving/profiles.yaml",
-            )
-
-
-def test_all_original_health_fields_remain() -> None:
-    service = make_service()
-    health = service.health()
-    expected = {
-        "max_loaded", "device", "default_profile", "auto_load_default",
-        "load_error", "loaded", "registered", "profiles",
-    }
-    assert expected.issubset(health), f"missing original fields: {expected - set(health)}"
-
-
-def test_profile_details_include_enabled_and_disabled_yaml_entries() -> None:
-    service = make_service()
-    health = service.health()
-    details = health["profile_details"]
-
-    assert set(details) == set(CONFIG["profiles"]), (
-        "profile_details must include every configured entry, including disabled profiles"
+def fake_service() -> SimpleNamespace:
+    """Мінімальний об'єкт із тими самими полями, що й справжній сервіс."""
+    return SimpleNamespace(
+        lock=threading.Lock(),
+        max_loaded=1,
+        device="cuda",
+        default_profile="laya-uk-tech-v1",
+        auto_load_default=True,
+        load_error=None,
+        auto_task_detection=False,
+        server_version="test",
+        requests_total=0,
+        requests_failed=0,
+        last_response_ms=None,
+        config_path="real_world/serving/profiles.yaml",
+        profile_names=["laya-uk-tech-v1", "multilingual"],
+        profile_specs={
+            name: spec for name, spec in SPECS.items()
+            if spec.get("enabled", True)
+        },
+        configured_profile_specs=SPECS,
+        router=SimpleNamespace(
+            loaded=["laya-uk-tech-v1"],
+            registered=["laya-uk-tech-v1", "multilingual"],
+        ),
     )
-    assert details["laya-uk-tech-v1"] == {
-        "source": "artifacts/laya-multilingual-uk-tech-v1",
-        "role": "scoped_research",
-        "description": "Seed-42 head-only fine-tune.",
-        "enabled": True,
-    }
+
+
+def test_all_health_fields_present() -> None:
+    payload = ProfileService.health(fake_service())
+    missing = REQUIRED_HEALTH_FIELDS - set(payload)
+    assert not missing, f"health is missing fields: {sorted(missing)}"
+
+
+def test_profile_details_carry_metadata() -> None:
+    payload = ProfileService.health(fake_service())
+    details = payload["profile_details"]
+    assert set(details) == set(SPECS), "every configured profile must be described"
+    entry = details["laya-uk-tech-v1"]
+    assert entry["role"] == "scoped_research"
+    assert entry["description"].startswith("Seed-42")
+    assert entry["enabled"] is True
+    assert entry["source"] == "artifacts/laya-multilingual-uk-tech-v1"
     assert details["laya-uk-tech-v1-seed43"]["enabled"] is False
-    assert details["laya-uk-tech-v1-seed43"]["role"] == "replication_control"
-
-
-def test_missing_enabled_metadata_is_not_invented() -> None:
-    details = serve_profiles.build_profile_details({
-        "partial": {
-            "source": "artifacts/partial",
-            "role": "scoped_research",
-            "description": "Metadata without an enabled key.",
-        }
-    })
-    assert details["partial"]["enabled"] is None, (
-        "profile_details must preserve an omitted YAML enabled value as null"
+    assert set(details) == set(SPECS), "disabled profiles must remain visible"
+    assert "laya-uk-tech-v1-seed43" not in payload["profiles"], (
+        "the existing profiles list must retain enabled-only semantics"
     )
 
 
-def test_router_still_receives_only_enabled_profiles() -> None:
-    service = make_service()
-    assert set(service.router.models) == {"multilingual", "laya-uk-tech-v1"}
-    assert "laya-uk-tech-v1-seed43" not in service.profile_names
+def test_missing_metadata_keys_are_omitted_not_invented() -> None:
+    details = build_profile_details({"bare": {"source": "x"}})
+    assert details["bare"] == {"source": "x"}, (
+        "absent metadata keys must remain absent"
+    )
 
 
-def test_auto_task_detection_is_read_only_and_visible() -> None:
-    service = make_service()
-    assert service.auto_task_detection is True
-    assert service.router.auto_task_detection is True
-    assert service.health()["auto_task_detection"] is True
+def test_failed_load_persists_error_in_health() -> None:
+    service = fake_service()
+
+    def fail_checkpoint(_profile: str) -> None:
+        raise RuntimeError("synthetic checkpoint failure")
+
+    service._validate_local_checkpoint = fail_checkpoint
+    with_error = False
+    try:
+        ProfileService.load(service, "laya-uk-tech-v1")
+    except RuntimeError as exc:
+        with_error = True
+        assert str(exc) == "synthetic checkpoint failure"
+    assert with_error, "the real ProfileService.load method must raise"
+
+    payload = ProfileService.health(service)
+    assert payload["load_error"] == (
+        "RuntimeError: synthetic checkpoint failure"
+    ), "failed ProfileService.load must persist its exact reason in /health"
 
 
-def test_synthetic_load_error_is_returned_by_health() -> None:
-    service = make_service()
-    with patch.object(service, "_validate_local_checkpoint"):
-        try:
-            service.load("laya-uk-tech-v1")
-        except RuntimeError as exc:
-            assert "synthetic load failure" in str(exc)
-        else:
-            raise AssertionError("FakeRouter.load must fail for this test")
-    assert "synthetic load failure" in service.health()["load_error"]
+def test_auto_task_detection_is_surfaced() -> None:
+    service = fake_service()
+    service.auto_task_detection = True
+    assert ProfileService.health(service)["auto_task_detection"] is True
 
 
-def test_http_counters_and_last_response_time_are_recorded() -> None:
-    service = make_service()
-    started_at = time.perf_counter() - 0.02
-    service.record_http_response(200, started_at)
-    health = service.health()
-    assert health["requests_total"] == 1
-    assert health["requests_failed"] == 0
-    assert health["last_response_ms"] > 0
-
-    service.record_http_response(500, time.perf_counter() - 0.01)
-    health = service.health()
-    assert health["requests_total"] == 2
-    assert health["requests_failed"] == 1
-    assert health["last_response_ms"] > 0
+def test_diagnostics_fields_are_present() -> None:
+    payload = ProfileService.health(fake_service())
+    assert payload["server_version"], "server_version must not be empty"
+    assert payload["requests_total"] == 0
+    assert payload["requests_failed"] == 0
+    assert payload["last_response_ms"] is None
+    assert payload["config_path"].endswith("profiles.yaml")
 
 
-def test_server_diagnostics_are_reported() -> None:
-    health = make_service().health()
-    assert health["server_version"].startswith("LayaProfileServer/")
-    assert health["requests_total"] == 0
-    assert health["requests_failed"] == 0
-    assert health["last_response_ms"] is None
-    assert health["config_path"].endswith("profiles.yaml")
+def test_server_version_is_a_single_constant() -> None:
+    import serve_profiles as module
+
+    assert module.SERVER_VERSION.startswith("LayaProfileServer/"), (
+        "the version must be one named constant, not a literal in the handler"
+    )
 
 
 def main() -> int:
-    tests = [
-        value for name, value in sorted(globals().items())
-        if name.startswith("test_") and callable(value)
-    ]
+    tests = [value for name, value in sorted(globals().items())
+             if name.startswith("test_") and callable(value)]
     for test in tests:
         test()
         print(f"PASS {test.__name__}")

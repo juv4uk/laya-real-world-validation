@@ -114,31 +114,31 @@ Backend має використовувати те саме Python-середо�
 | Поле API | Де в TUI | Файл |
 |---|---|---|
 | `GET /health` → `device` | панель стану, рядок «Пристрій» | `tui/status.pas` |
-| `max_loaded` + `loaded` | «У пам'яті: N / M» | `tui/status.pas` |
+| `max_loaded` + `loaded` | «У пам'яті: N / M: завантажені profile names» | `tui/status.pas` |
 | `default_profile` | «Типовий» | `tui/status.pas` |
 | `auto_load_default` | «Автозавантаж.» | `tui/status.pas` |
-| `registered` | «Зареєстровано: N» | `tui/status.pas` |
+| `registered` | повний список зареєстрованих профілів | `tui/status.pas` |
 | `auto_task_detection` | «Автовизнач. задачі» | `tui/status.pas` |
 | `load_error` | «Помилка» — **окремий рядок, видно завжди** | `tui/status.pas` |
 | `profiles` | список профілів (віджет) | `tui/laya-tui.pas` |
 | `profile_details` → `source`, `role`, `description`, `enabled` | повні метадані кожного профілю, включно з вимкненими | `tui/status.pas` |
-| `GET /schema` → `questions`, `type`, `instructions`, `labels` | панель схеми | `tui/schema_view.pas` |
+| `GET /schema` → `questions`, `type`, `instructions`, `criteria` (мітка → опис) | прокручуваний огляд схеми | `tui/schema_view.pas` |
 | `POST /predict` → `answers` | результат | `tui/laya-tui.pas` |
 | час і розмір відповіді | рядок «Час / Розмір» | `tui/laya-tui.pas` |
 | сирий JSON | меню Vyshnia → «Сирий JSON прогнозу» | `tui/laya-tui.pas` |
 | `server_version` | блок «Діагностика» | `tui/status.pas` |
 | `requests_total` / `requests_failed` | «Запитів: N (збоїв: M)» | `tui/status.pas` |
-| `last_response_ms` | «Остання відповідь» | `tui/status.pas` |
+| `last_response_ms` | точний час останньої серверної відповіді з десятою мілісекунди | `tui/status.pas` |
 | `config_path` | «Конфігурація» | `tui/status.pas` |
 
-Після успішного прогнозу TUI повторно читає `/health`, тому F10 відразу показує
+Після успішного прогнозу TUI повторно читає `/health`, тому F12 відразу показує
 оновлені серверні лічильники й час обробки саме щойно завершеного `/predict`.
 
 ### Чому `load_error` — окремий рядок
 
 Раніше причина збою потрапляла лише в рядок стану, де її затирала наступна
 подія. Тепер вона має окремий постійний рядок на головному екрані з білим текстом
-на червоному тлі (Free Vision palette `$4F`) і маркером `!!!`; у F10 —
+на червоному тлі (Free Vision palette `$4F`) і маркером `!!!`; у F12 —
 повний текст помилки разом з іншими полями. Рядок показується тільки доки
 backend повертає непорожній `load_error`.
 
@@ -206,6 +206,12 @@ set LAYATUI_ASCII=1
 | `tui/status.pas` | повний стан, усі поля та метадані профілів, діагностика |
 | `tui/schema_view.pas` | огляд `/schema`, обидві останні мітки |
 | `scripts/test_health_details.py` | model-free тести реального `ProfileService`, метаданих і лічильників |
+| `tui/test_status_views.pas` | модельно-незалежна перевірка форматування всіх полів стану й обох схемових виборів |
 
-Обидва модулі навмисно не залежать від віконного шару: їх можна
-перевірити окремо, і вони не тягнуть нових залежностей.
+Панель показує відсутні API-поля як `NOT_VERIFIED`, а не підставляє
+`false`, `0` чи інше припущення. Дробовий `last_response_ms` зберігає
+десяткову частину замість обрізання до цілого числа.
+
+`tui/test_status_views.pas` запускається у build-linux та build-win64 з FPC
+3.3.1. Це тест лише форматерів: він не завантажує Laya, ваги або GPU й не
+додає runtime-залежностей.

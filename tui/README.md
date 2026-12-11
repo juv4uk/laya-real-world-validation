@@ -102,3 +102,92 @@ Backend має використовувати те саме Python-середо�
 ## Ліцензія
 
 Власний код і документація цього зрізу підпадають під кореневу ліцензію ВОЛЬНІСТЬ. Free Vision, Laya, PyTorch і модельні ваги зберігають власні upstream-умови; Free Vision надається окремим пакетом FPC.
+
+
+## Що показує TUI і звідки береться кожне поле
+
+Джерело істини — бекенд. TUI нічого не вигадує і не дублює підписів.
+
+| Поле API | Де в TUI | Файл |
+|---|---|---|
+| `GET /health` → `device` | панель стану, рядок «Пристрій» | `tui/status.pas` |
+| `max_loaded` + `loaded` | «У пам'яті: N / M» | `tui/status.pas` |
+| `default_profile` | «Типовий» | `tui/status.pas` |
+| `auto_load_default` | «Автозавантаж.» | `tui/status.pas` |
+| `registered` | «Зареєстровано: N» | `tui/status.pas` |
+| `auto_task_detection` | «Автовизнач. задачі» | `tui/status.pas` |
+| `load_error` | «Помилка» — **окремий рядок, видно завжди** | `tui/status.pas` |
+| `profiles` | список профілів (віджет) | `tui/laya-tui.pas` |
+| `profile_details` → `role`, `description`, `enabled` | блок «Профілі:» під панеллю | `tui/status.pas` |
+| `GET /schema` → `questions`, `type`, `instructions`, `labels` | панель схеми | `tui/schema_view.pas` |
+| `POST /predict` → `answers` | результат | `tui/laya-tui.pas` |
+| час і розмір відповіді | рядок «Час / Розмір» | `tui/laya-tui.pas` |
+| сирий JSON | меню Vyshnia → «Сирий JSON прогнозу» | `tui/laya-tui.pas` |
+| `server_version` | блок «Діагностика» | `tui/status.pas` |
+| `requests_total` / `requests_failed` | «Запитів: N (збоїв: M)» | `tui/status.pas` |
+| `last_response_ms` | «Остання відповідь» | `tui/status.pas` |
+| `config_path` | «Конфігурація» | `tui/status.pas` |
+
+### Чому `load_error` — окремий рядок
+
+Раніше причина збою потрапляла лише в рядок стану, де її затирала наступна
+подія. Тепер вона має власний рядок «Помилка» і показується щоразу, коли
+бекенд її надіслав.
+
+### Структура `/schema` — перевірено за джерелом
+
+`scripts/schema.py` віддає:
+
+```json
+{"questions": {
+  "domain":  {"type": "choice", "instructions": "...", "criteria": {...}},
+  "failure": {"type": "choice", "instructions": "...", "criteria": {...}}
+}}
+```
+
+**Мітки — це ключі об'єкта `criteria`**, а значення — описи. Полів
+`labels`, `options` чи `choices` у схемі немає. `tui/check_contract.py`
+падає, якщо `schema_view.pas` почне їх читати.
+
+Кількість: `domain` — 6, `failure` — 8. Контракт звіряє це з
+`DOMAIN_LABELS` і `FAILURE_LABELS` у `scripts/schema.py`.
+
+### Відкат на ASCII
+
+Один прапорець вимикає **всі** не-ASCII гліфи — і знак Vyshnia, і тире
+в панелях:
+
+```bash
+LayaTui --ascii
+set LAYATUI_ASCII=1
+```
+
+`status.AsciiOnly` і `schema_view.AsciiOnly` виставляються в
+`ParseArguments`. Відкат повний, не частковий.
+
+### Чому підписи міток не в Pascal
+
+`domain` (6 міток) і `failure` (8 міток) живуть у `scripts/schema.py`.
+Копія в Pascal розійшлася б із джерелом при першій же зміні. Модуль
+`schema_view.pas` лише читає `/schema`; `tui/check_contract.py` перевіряє,
+що жодна назва мітки не з'явилась у `.pas`-файлах.
+
+### Діагностика
+
+Лічильники `requests_total` і `requests_failed` збільшуються в єдиній
+точці відповіді (`_send`), тому не залежать від маршруту. Вони **не
+впливають на inference** — це лише лічильники.
+
+`last_response_ms` — час останнього прогнозу, виміряний **у TUI** навколо
+`HttpPost`, а не взятий із бекенда: так видно те, що відчуває користувач.
+
+### Нові файли
+
+| Файл | Призначення |
+|---|---|
+| `tui/status.pas` | панель стану з `/health` — лише рядки, без Free Vision |
+| `tui/schema_view.pas` | огляд `/schema` — лише рядки, без Free Vision |
+| `scripts/test_health_details.py` | тести розширеного `/health` |
+
+Обидва модулі навмисно не залежать від віконного шару: їх можна
+перевірити окремо, і вони не тягнуть нових залежностей.

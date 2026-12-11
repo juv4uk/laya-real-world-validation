@@ -170,3 +170,17 @@ emitted = len(re.findall(r"S := S \+ ", update_info)) + 1
 assert emitted > panel_rows, (
     f"the panel emits {emitted} lines into {panel_rows} rows — it must stay scrollable"
 )
+
+
+# --- helper declaration order ----------------------------------------------
+# Pascal needs a routine declared before it is called. Standalone helpers are
+# easy to add below their first caller, which fails to compile rather than
+# failing a test, so guard the two that the panels rely on.
+for helper, first_caller in [
+    ("procedure SplitLines(", "procedure TLayaApp.UpdateInfo;"),
+    ("procedure WrapInto(", "procedure TLayaApp.ShowSchema;"),
+]:
+    assert helper in tui, f"{helper} must exist"
+    assert tui.index(helper) < tui.index(first_caller), (
+        f"{helper} is declared after {first_caller}; Pascal needs it declared first"
+    )

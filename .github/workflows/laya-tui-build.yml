@@ -148,8 +148,53 @@ jobs:
           New-Item -ItemType Directory -Force -Path $DebugDir, $UnitsDir | Out-Null
 
           $FreeVisionSource = Join-Path $env:FPC_WIN64_ROOT "packages\fv\src"
-          $DebugExe = Join-Path $DebugDir "LayaTui-debug.exe"
           $Source = Join-Path $TuiDir "laya-tui.pas"
+          $DiagnosticSource = Join-Path $DebugDir "laya-tui-diagnostic.pas"
+          $DebugExe = Join-Path $DebugDir "LayaTui-debug.exe"
+
+          # Instrument a temporary copy only. The tracked canonical source is not edited.
+          $SourceText = [System.IO.File]::ReadAllText($Source, [System.Text.Encoding]::UTF8)
+          $Patches = @(
+            @{
+              Old = "  FProfiles := TStringList.Create;"
+              New = "  FProfiles := TStringList.Create;`r`n  WriteLn(ErrOutput, 'AVTRACE after FProfiles.Create ptr=', PtrUInt(FProfiles));"
+            },
+            @{
+              Old = "  inherited Init;"
+              New = "  WriteLn(ErrOutput, 'AVTRACE before inherited Init ptr=', PtrUInt(FProfiles));`r`n  inherited Init;`r`n  WriteLn(ErrOutput, 'AVTRACE after inherited Init ptr=', PtrUInt(FProfiles));"
+            },
+            @{
+              Old = "  if FProfiles.Count = 0 then"
+              New = "  WriteLn(ErrOutput, 'AVTRACE RebuildProfileList FProfiles ptr=', PtrUInt(FProfiles), ' FProfileList ptr=', PtrUInt(FProfileList));`r`n  WriteLn(ErrOutput, 'AVTRACE immediately before FProfiles.Count');`r`n  if FProfiles.Count = 0 then"
+            },
+            @{
+              Old = "  List := New(PUnicodeStringCollection, Init(FProfiles.Count + 1, 4));"
+              New = "  WriteLn(ErrOutput, 'AVTRACE after empty-list guard');`r`n  List := New(PUnicodeStringCollection, Init(FProfiles.Count + 1, 4));"
+            },
+            @{
+              Old = "  FProfileList^.NewList(List);"
+              New = "  WriteLn(ErrOutput, 'AVTRACE before PListBox.NewList');`r`n  FProfileList^.NewList(List);`r`n  WriteLn(ErrOutput, 'AVTRACE after PListBox.NewList');"
+            },
+            @{
+              Old = "    FInfoView^.DrawView;"
+              New = "    WriteLn(ErrOutput, 'AVTRACE before FInfoView.DrawView; ptr=', PtrUInt(FInfoView));`r`n    FInfoView^.DrawView;`r`n    WriteLn(ErrOutput, 'AVTRACE after FInfoView.DrawView');"
+            }
+          )
+          foreach ($Patch in $Patches) {
+            if (-not $SourceText.Contains($Patch.Old)) {
+              throw "AV_TRACE instrumentation anchor not found: $($Patch.Old)"
+            }
+            $SourceText = $SourceText.Replace($Patch.Old, $Patch.New)
+          }
+          [System.IO.File]::WriteAllText($DiagnosticSource, $SourceText, [System.Text.UTF8Encoding]::new($false))
+
+          $CanonicalSha = (Get-FileHash -Algorithm SHA256 $Source).Hash
+          $DiagnosticSha = (Get-FileHash -Algorithm SHA256 $DiagnosticSource).Hash
+          Write-Host "Canonical source path: $Source"
+          Write-Host "Canonical Git blob recorded separately; file SHA256: $CanonicalSha"
+          Write-Host "Diagnostic copy path: $DiagnosticSource"
+          Write-Host "Diagnostic copy SHA256: $DiagnosticSha"
+
           $CompilerArgs = @(
             "-gl", "-gw3", "-gh", "-O-", "-Cr", "-Co", "-Ct",
             "-FE$DebugDir",
@@ -158,11 +203,10 @@ jobs:
             "-Fu$FreeVisionSource",
             "-Fi$FreeVisionSource",
             "-o$DebugExe",
-            $Source
+            $DiagnosticSource
           )
 
-          Write-Host "Compiling canonical source with line info and runtime checks:"
-          Write-Host $Source
+          Write-Host "Compiling instrumented diagnostic copy with line info and runtime checks:"
           & $env:FPC_WIN64_COMPILER @CompilerArgs
           if ($LASTEXITCODE -ne 0) {
             throw "Source-level diagnostic build failed with exit code $LASTEXITCODE."

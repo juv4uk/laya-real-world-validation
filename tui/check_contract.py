@@ -42,7 +42,7 @@ assert "Vyshnia Terminal — Laya" in tui
 status_src = (ROOT / "tui" / "status.pas").read_text(encoding="utf-8")
 schema_src = (ROOT / "tui" / "schema_view.pas").read_text(encoding="utf-8")
 
-assert "StatusView" in tui and "SchemaView" in tui, (
+assert "StatusView in 'status.pas'" in tui and "SchemaView in 'schema_view.pas'" in tui, (
     "the status and schema units must be wired into the TUI"
 )
 
@@ -108,8 +108,22 @@ assert "FLastLabel" in tui, "the TUI must record which label the prediction chos
 
 # Prediction details: profile, elapsed time and response size.
 assert "BuildPredictionLines" in status_src, "prediction details must exist"
+assert "BuildPredictionLines(" in tui, "the TUI must call the prediction detail renderer"
+assert "GetTickCount64" in tui, "prediction elapsed time must be measured around /predict"
+assert "StartTick := GetTickCount64" in tui and "ElapsedMs := GetTickCount64 - StartTick" in tui
+assert "Length(Raw)" in tui, "response size must count the exact UTF-8 response bytes"
 for part in ("Профіль:", "Час відповіді:", "Розмір:"):
     assert part in status_src, f"prediction details must show {part!r}"
+
+# A raw-JSON action must show the original HTTP response, not the formatted answer.
+assert "FLastRawJson := UnicodeString(Raw)" in tui
+raw_view = tui.split("procedure TLayaApp.ShowRawJson;", 1)[1].split("procedure TLayaApp.InitMenuBar;", 1)[0]
+assert "UTF8Encode(FLastRawJson)" in raw_view and "FResultText" not in raw_view
+assert "kbF8, cmLayaRawJson" in tui, "raw JSON must have its own keyboard shortcut"
+
+# load_error must refresh from the authoritative API after a failed manual load.
+load_proc = tui.split("procedure TLayaApp.LoadSelectedProfile;", 1)[1].split("procedure TLayaApp.UnloadSelectedProfile;", 1)[0]
+assert "RefreshBackend;" in load_proc, "failed load must refresh /health to expose backend load_error"
 
 http_get = tui.split("function HttpGet(const Path: string): UTF8String;", 1)[1].split(
     "function HttpPost(const Path: string; const Body: UTF8String): UTF8String;", 1

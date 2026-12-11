@@ -78,6 +78,9 @@ assert "VYSHNIA_BRAND_MARK: UnicodeString = '⢀⣼⢹⣄';" in tui
 assert "GetEnvironmentVariable('VYSHNIA_BRAND_TEXT')" in tui
 assert "GetEnvironmentVariable('WT_SESSION')" in tui
 assert "GetConsoleOutputCP = 65001" in tui
+assert "LocaleValue := GetEnvironmentVariable('LC_ALL');" in tui
+assert "LocaleValue := GetEnvironmentVariable('LC_CTYPE');" in tui
+assert "LocaleValue := GetEnvironmentVariable('LANG');" in tui
 assert "Pos('UTF-8', LocaleValue)" in tui
 for preserved_key in ("kbF2", "kbF3", "kbF4", "kbF5", "kbF6", "kbF7", "kbAltX"):
     assert preserved_key in menu, f"preserved menu shortcut missing: {preserved_key}"

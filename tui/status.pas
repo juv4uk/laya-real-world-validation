@@ -6,12 +6,138 @@ unit status;
 interface
 
 uses
-  UViews, UDialogs, UApp, Classes, SysUtils, fpjson;
+  Objects, UViews, UDialogs, UApp, Classes, SysUtils, fpjson;
 
 function BuildHealthSummary(Health: TJSONData): UnicodeString;
 procedure ShowProfileDetails(Health: TJSONData; const ProfileName: UnicodeString);
+
+implementation
+
+function FindField(Parent: TJSONData; const Key: string): TJSONData;
+begin
+  Result := nil;
+  if (Parent <> nil) and (Parent.JSONType = jtObject) then
+    Result := TJSONObject(Parent).Find(Key);
+end;
+
+function FieldText(Parent: TJSONData; const Key: string;
+  const DefaultValue: UnicodeString): UnicodeString;
 var
-  Details, ProfileData, Value: TJSONData;
+  Value: TJSONData;
+begin
+  Value := FindField(Parent, Key);
+  if (Value = nil) or (Value.JSONType = jtNull) then
+    Exit(DefaultValue);
+  case Value.JSONType of
+    jtString: Result := UnicodeString(Value.AsString);
+    jtBoolean:
+      if Value.AsBoolean then Result := 'так' else Result := 'ні';
+    jtNumber: Result := UnicodeString(Value.AsString);
+    else Result := UnicodeString(Value.AsJSON);
+  end;
+end;
+
+function ArrayNames(Value: TJSONData): UnicodeString;
+var
+  I: Integer;
+begin
+  Result := '';
+  if Value = nil then Exit;
+  if Value.JSONType = jtArray then
+    for I := 0 to TJSONArray(Value).Count - 1 do
+    begin
+      if Result <> '' then Result := Result + ', ';
+      Result := Result + UnicodeString(TJSONArray(Value).Items[I].AsString);
+    end
+  else if Value.JSONType = jtObject then
+    for I := 0 to TJSONObject(Value).Count - 1 do
+    begin
+      if Result <> '' then Result := Result + ', ';
+      Result := Result + UnicodeString(TJSONObject(Value).Names[I]);
+    end;
+end;
+
+function ItemCount(Value: TJSONData): Integer;
+begin
+  Result := 0;
+  if Value = nil then Exit;
+  if Value.JSONType = jtArray then
+    Result := TJSONArray(Value).Count
+  else if Value.JSONType = jtObject then
+    Result := TJSONObject(Value).Count;
+end;
+
+function BuildHealthSummary(Health: TJSONData): UnicodeString;
+var
+  Loaded, Registered, Profiles: TJSONData;
+  RegisteredCount, ProfileCount: Integer;
+  ErrorText: UnicodeString;
+begin
+  if (Health = nil) or (Health.JSONType <> jtObject) then
+    Exit('Стан backend: NOT_VERIFIED (немає /health)');
+
+  Loaded := FindField(Health, 'loaded');
+  Registered := FindField(Health, 'registered');
+  Profiles := FindField(Health, 'profiles');
+  RegisteredCount := ItemCount(Registered);
+  ProfileCount := ItemCount(Profiles);
+
+  Result :=
+    'Пристрій: ' + FieldText(Health, 'device', 'NOT_VERIFIED') +
+    ' | у пам''яті: ' + IntToStr(ItemCount(Loaded)) + '/' +
+    FieldText(Health, 'max_loaded', 'NOT_VERIFIED') + #13#10 +
+    'Завантажено: ' + ArrayNames(Loaded) + #13#10 +
+    'Типовий: ' + FieldText(Health, 'default_profile', 'NOT_VERIFIED') +
+    ' | автозавантаження: ' + FieldText(Health, 'auto_load_default', 'NOT_VERIFIED') +
+    ' | auto_task_detection: ' + FieldText(Health, 'auto_task_detection', 'NOT_VERIFIED') + #13#10 +
+    'Зареєстровано (' + IntToStr(RegisteredCount) + '): ' + ArrayNames(Registered) +
+    ' | profiles: ' + IntToStr(ProfileCount) + #13#10;
+
+  ErrorText := FieldText(Health, 'load_error', '');
+  if ErrorText = '' then
+    Result := Result + 'load_error: —'
+  else
+    Result := Result + '!!! ПОМИЛКА ЗАВАНТАЖЕННЯ: ' + ErrorText + ' !!!';
+end;
+
+procedure AddLine(List: PUnicodeStringCollection; var Count: Integer;
+  const Value: UnicodeString);
+begin
+  List^.AtInsert(Count, Value);
+  Inc(Count);
+end;
+
+procedure AppendWrapped(List: PUnicodeStringCollection; var Count: Integer;
+  const Value: UnicodeString; MaxWidth: Integer);
+var
+  Remaining, Line: UnicodeString;
+  BreakAt: Integer;
+begin
+  Remaining := Value;
+  if MaxWidth < 12 then MaxWidth := 12;
+  if Remaining = '' then
+  begin
+    AddLine(List, Count, '');
+    Exit;
+  end;
+
+  while Length(Remaining) > MaxWidth do
+  begin
+    BreakAt := MaxWidth;
+    while (BreakAt > 1) and (Remaining[BreakAt] <> ' ') do
+      Dec(BreakAt);
+    if BreakAt <= 1 then BreakAt := MaxWidth;
+    Line := Trim(Copy(Remaining, 1, BreakAt));
+    AddLine(List, Count, Line);
+    Delete(Remaining, 1, BreakAt);
+    Remaining := TrimLeft(Remaining);
+  end;
+  AddLine(List, Count, Remaining);
+end;
+
+procedure ShowProfileDetails(Health: TJSONData; const ProfileName: UnicodeString);
+var
+  Details, ProfileData: TJSONData;
   R: Objects.TRect;
   Dialog: PDialog;
   Scroll: PScrollBar;

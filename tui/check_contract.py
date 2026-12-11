@@ -74,6 +74,36 @@ assert MARK[0] == MARK[2], "the two cherries must use the same glyph"
 assert "'--ascii-logo'" in tui, "--ascii-logo must exist"
 assert "LAYA_TUI_ASCII" in tui, "LAYA_TUI_ASCII must exist"
 assert "BrandMark := BRAND_MARK_ASCII" in tui, "the fallback must actually be applied"
+
+# --- Vyshnia palette --------------------------------------------------------
+# Turbo Vision indexes the TApplication palette from 1. Entries 2..7 are the
+# menu bar and status line; 5 is the selected item and 7 its shortcut. The
+# brand palette must touch exactly those two and leave the rest authentic.
+assert "function GetPalette: PPalette; virtual;" in tui, (
+    "GetPalette must be declared virtual inside TLayaApp"
+)
+assert "function TLayaApp.GetPalette: PPalette;" in tui, (
+    "GetPalette must be implemented to supply the brand palette"
+)
+assert "BrandPalette := CAppColor;" in tui, (
+    "the brand palette must start from the stock Turbo Vision palette"
+)
+assert "BrandPalette[5] := #$4F;" in tui, "entry 5 (selected item) must be re-tinted"
+assert "BrandPalette[7] := #$4E;" in tui, "entry 7 (selected shortcut) must be re-tinted"
+
+# Only entries 5 and 7 may be patched: anything else would silently repaint
+# windows, dialogs or the desktop, which is not this change's business.
+patched = set(re.findall(r"BrandPalette\[(\d+)\]\s*:=", tui))
+assert patched == {"5", "7"}, f"unexpected palette entries patched: {sorted(patched)}"
+
+# NO_COLOR must be honoured, and it must be applied after TApplication.Init,
+# which auto-detects the display and would otherwise overwrite the choice.
+assert "NO_COLOR" in tui, "NO_COLOR must be honoured"
+assert "AppPalette := apBlackWhite;" in tui, "NO_COLOR must switch to the B&W palette"
+assert "InitBrandPalette;" in tui, "InitBrandPalette must be called before MyApp.Init"
+assert tui.index("InitBrandPalette;") < tui.index("MyApp.Init;"), (
+    "the palette must be prepared before the application initialises"
+)
 assert "Vyshnia Terminal — Laya" in tui
 http_get = tui.split("function HttpGet(const Path: string): UTF8String;", 1)[1].split(
     "function HttpPost(const Path: string; const Body: UTF8String): UTF8String;", 1

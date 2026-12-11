@@ -46,6 +46,24 @@ def _load_questions() -> Dict[str, Any]:
     return questions
 
 
+def _profile_details(config: Mapping[str, Any]) -> Dict[str, Any]:
+    """Expose profile metadata already present in profiles.yaml, without inference."""
+    configured = config.get("profiles", {})
+    if not isinstance(configured, Mapping):
+        return {}
+    result: Dict[str, Any] = {}
+    for name, spec in sorted(configured.items(), key=lambda item: str(item[0])):
+        if not isinstance(spec, Mapping):
+            continue
+        metadata = {
+            field: _jsonable(spec[field])
+            for field in ("source", "role", "description", "enabled")
+            if field in spec
+        }
+        result[str(name)] = metadata
+    return result
+
+
 def _jsonable(value: Any) -> Any:
     if isinstance(value, dict):
         return {str(k): _jsonable(v) for k, v in value.items()}
@@ -82,13 +100,17 @@ class ProfileService:
         self.device = str(device_override or router_cfg.get("device", "cuda"))
         self.profile_names = sorted(enabled)
         self.profile_specs = enabled
+        # Metadata is read directly from the same parsed YAML mapping. Disabled
+        # profiles are included so the TUI can explain why a profile is unavailable.
+        self.profile_details = _profile_details(config)
+        self.auto_task_detection = bool(router_cfg.get("auto_task_detection", False))
         self.questions = _load_questions()
         self.router = Router(
             models={name: spec["source"] for name, spec in enabled.items()},
             device=self.device,
             max_loaded=self.max_loaded,
             default=default,
-            auto_task_detection=bool(router_cfg.get("auto_task_detection", False)),
+            auto_task_detection=self.auto_task_detection,
         )
         self.lock = threading.Lock()
         self._laya = laya
@@ -118,6 +140,8 @@ class ProfileService:
                 "loaded": list(self.router.loaded),
                 "registered": self.router.registered,
                 "profiles": self.profile_names,
+                "profile_details": self.profile_details,
+                "auto_task_detection": self.auto_task_detection,
             }
 
     def schema(self) -> Dict[str, Any]:

@@ -30,6 +30,9 @@ jobs:
       - name: Check TUI/backend contract
         run: python tui/check_contract.py
 
+      - name: Test read-only health metadata API
+        run: python scripts/test_health_metadata.py
+
       - name: Download official FPC 3.3.1 snapshot
         shell: bash
         run: |
@@ -72,6 +75,17 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+
+      - name: Set up Python for source-contract checks
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Check TUI/backend contract
+        run: python tui/check_contract.py
+
+      - name: Test read-only health metadata API
+        run: python scripts/test_health_metadata.py
 
       - name: Download and configure official FPC 3.3.1 Win64 snapshot
         shell: pwsh

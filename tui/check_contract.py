@@ -38,6 +38,44 @@ assert menu.index("NewSubMenu('o-o ~V~yshnia'") < menu.index(
 ) < menu.index("NewSubMenu('~З~апит'"), "brand menu must precede application menus"
 assert "NewItem('~П~ро Vyshnia Terminal'" in menu
 assert "Vyshnia Terminal — Laya" in tui
+# --- Повнота даних про модель ---------------------------------------------
+status_src = (ROOT / "tui" / "status.pas").read_text(encoding="utf-8")
+schema_src = (ROOT / "tui" / "schema_view.pas").read_text(encoding="utf-8")
+
+assert "StatusView" in tui and "SchemaView" in tui, (
+    "the status and schema units must be wired into the TUI"
+)
+
+# Every /health field must reach the screen. The list mirrors the API, so a
+# dropped field fails the build instead of silently disappearing again.
+for field in ("device", "max_loaded", "default_profile", "auto_load_default",
+              "registered", "load_error", "loaded", "profiles"):
+    assert field in tui or field in status_src, (
+        f"/health field {field!r} is fetched but never shown"
+    )
+
+# load_error must be rendered, not merely stored: it is the one field whose
+# absence leaves the user with an unexplained failure.
+assert "ПОМИЛКА ЗАВАНТАЖЕННЯ" in status_src, (
+    "load_error must be rendered visibly, not kept in a log"
+)
+assert "Помилка:" in status_src, "the status panel must always show an error row"
+
+# The schema view must not hardcode any label name: /schema is the only
+# source of truth. A Cyrillic or snake_case literal here would be a duplicate.
+import re as _re
+_label_literals = _re.findall(r"'([a-z_]{3,})'", schema_src)
+_known_ok = {"type", "description", "instructions", "criteria", "questions"}
+assert not (set(_label_literals) - _known_ok), (
+    f"schema_view.pas hardcodes label text {set(_label_literals) - _known_ok}; "
+    f"labels must come from /schema"
+)
+
+# Prediction details: profile, elapsed time and response size.
+assert "BuildPredictionLines" in status_src, "prediction details must exist"
+for part in ("Профіль:", "Час відповіді:", "Розмір:"):
+    assert part in status_src, f"prediction details must show {part!r}"
+
 http_get = tui.split("function HttpGet(const Path: string): UTF8String;", 1)[1].split(
     "function HttpPost(const Path: string; const Body: UTF8String): UTF8String;", 1
 )[0]

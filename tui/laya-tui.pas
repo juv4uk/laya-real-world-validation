@@ -7,7 +7,8 @@ uses
   {$IFDEF UNIX}fpwidestring,{$ENDIF}
   {$IFDEF MSWINDOWS}Windows,{$ENDIF}
   Objects, UDrivers, UViews, UMenus, UDialogs, UApp,
-  Classes, SysUtils, fphttpclient, fpjson, jsonparser;
+  Classes, SysUtils, fphttpclient, fpjson, jsonparser,
+  StatusView, SchemaView;
 
 const
   DEFAULT_API_URL = 'http://127.0.0.1:8765';
@@ -19,6 +20,9 @@ const
   cmLayaAbout = 1105;
   cmLayaSelect = 1106;
   cmLayaCopy = 1107;
+  cmLayaStatus = 1108;
+  cmLayaSchema = 1109;
+  cmLayaRawJson = 1110;
 
 type
   TLayaApp = object(TApplication)
@@ -38,9 +42,17 @@ type
     FDefaultProfile: UnicodeString;
     FStartupLoadError: UnicodeString;
     FDevice: UnicodeString;
+    FMaxLoaded: Integer;
+    FAutoLoad: Boolean;
+    FRegisteredCount: Integer;
+    FAutoTaskDetection: Boolean;
+    FProfileDetailsText: UnicodeString;
     FOnline: Boolean;
     constructor Init;
     destructor Done; virtual;
+    procedure ShowBackendStatus;
+    procedure ShowSchema;
+    procedure ShowRawJson;
     procedure InitMenuBar; virtual;
     procedure InitStatusLine; virtual;
     procedure HandleEvent(var Event: TEvent); virtual;
@@ -345,6 +357,133 @@ begin
   FProfiles.Free;
 end;
 
+// Показує прокручуваний список рядків. Паттерн той самий, що в діалозі
+// вибору моделі: PDialog + PScrollBar + PListBox + PUnicodeStringCollection.
+// Розгортає profile_details у текст. Підписи не дублюються: усе береться
+// з /health, який читає profiles.yaml.
+function ProfileDetailsText(Data: TJSONData): UnicodeString;
+var
+  Details, Entry: TJSONData;
+  I: Integer;
+  Name: string;
+begin
+  Result := '';
+  Details := FindData(Data, 'profile_details');
+  if (Details = nil) or (Details.JSONType <> jtObject) then
+    Exit;
+  for I := 0 to TJSONObject(Details).Count - 1 do
+  begin
+    Name := TJSONObject(Details).Names[I];
+    Entry := TJSONObject(Details).Items[I];
+    Result := Result + UnicodeString(Name) + #10;
+    Result := Result + '    роль: ' + UnicodeString(JsonText(Entry, 'role', '—')) + #10;
+    Result := Result + '    джерело: ' + UnicodeString(JsonText(Entry, 'source', '—')) + #10;
+    Result := Result + '    опис: ' + UnicodeString(JsonText(Entry, 'description', '—')) + #10;
+    Result := Result + '    увімкнено: ' + UnicodeString(JsonText(Entry, 'enabled', '—')) + #10;
+  end;
+end;
+
+procedure ShowScrollableLines(const ATitle: string; ALines: TStrings);
+var
+  Dialog: PDialog;
+  R: Objects.TRect;
+  Scroll: PScrollBar;
+  ListBox: PListBox;
+  List: PUnicodeStringCollection;
+  I: Integer;
+begin
+  if (ALines = nil) or (ALines.Count = 0) then
+    Exit;
+  R.Assign(2, 2, 76, 20);
+  Dialog := New(PDialog, Init(R, ATitle));
+  if Dialog = nil then
+    Exit;
+  R.Assign(71, 2, 72, 18);
+  Scroll := New(PScrollBar, Init(R));
+  Dialog^.Insert(Scroll);
+  R.Assign(3, 2, 71, 18);
+  ListBox := New(PListBox, Init(R, 1, Scroll));
+  Dialog^.Insert(ListBox);
+
+  List := New(PUnicodeStringCollection, Init(ALines.Count + 1, 4));
+  if List <> nil then
+  begin
+    for I := 0 to ALines.Count - 1 do
+      List^.AtInsert(I, UnicodeString(ALines[I]));
+    ListBox^.NewList(List);
+  end;
+
+  R.Assign(33, 18, 45, 20);
+  Dialog^.Insert(New(PButton, Init(R, '~З~акрити', cmOK, bfDefault)));
+  Desktop^.ExecView(Dialog);
+end;
+
+procedure TLayaApp.ShowBackendStatus;
+var
+  Lines, Details: TStringList;
+begin
+  Lines := BuildStatusLines(FOnline, FStartupLoadError <> '',
+    FStartupLoadError, FDevice, FDefaultProfile, FAutoLoad,
+    FMaxLoaded, FLoaded.Count, FRegisteredCount, FProfiles.Count,
+    FAutoTaskDetection);
+  try
+    if FProfileDetailsText <> '' then
+    begin
+      Lines.Add('');
+      Lines.Add('ПРОФІЛІ (з profiles.yaml через /health):');
+      Details := TStringList.Create;
+      try
+        Details.Text := UTF8Encode(FProfileDetailsText);
+        Lines.AddStrings(Details);
+      finally
+        Details.Free;
+      end;
+    end;
+    ShowScrollableLines('Стан бекенду', Lines);
+  finally
+    Lines.Free;
+  end;
+end;
+
+procedure TLayaApp.ShowSchema;
+var
+  Data: TJSONData;
+  Questions: TJSONObject;
+  Lines: TStringList;
+begin
+  Lines := nil;
+  try
+    Data := ParseJson(HttpGet('/schema'));
+    try
+      Questions := nil;
+      if (Data <> nil) and (Data.JSONType = jtObject) then
+        if FindData(Data, 'questions') <> nil then
+          Questions := TJSONObject(FindData(Data, 'questions'));
+      Lines := BuildSchemaLines(Questions, '', '');
+      ShowScrollableLines('Схема запитань (з /schema)', Lines);
+    finally
+      Data.Free;
+    end;
+  except
+    on E: Exception do
+      FLastStatus := 'Схема недоступна: ' + UnicodeString(E.Message);
+  end;
+  Lines.Free;
+end;
+
+procedure TLayaApp.ShowRawJson;
+var
+  Lines: TStringList;
+begin
+  Lines := TStringList.Create;
+  try
+    Lines.Text := UTF8Encode(FResultText);
+    ShowScrollableLines('Сирий JSON останньої відповіді', Lines);
+  finally
+    Lines.Free;
+  end;
+end;
+
 procedure TLayaApp.InitMenuBar;
 var
   R: Objects.TRect;
@@ -358,7 +497,10 @@ begin
   Items := NewSubMenu('o-o ~V~yshnia', hcNoContext,
     NewMenu(
       NewItem('~П~ро Vyshnia Terminal', '', kbNoKey, cmLayaAbout, hcNoContext,
-      NewItem('~В~ихід', '', kbAltX, cmQuit, hcNoContext, nil))),
+      NewItem('~С~тан бекенду', '', kbNoKey, cmLayaStatus, hcNoContext,
+      NewItem('С~х~ема запитань', '', kbNoKey, cmLayaSchema, hcNoContext,
+      NewItem('Сирий ~J~SON відповіді', '', kbNoKey, cmLayaRawJson, hcNoContext,
+      NewItem('~В~ихід', '', kbAltX, cmQuit, hcNoContext, nil)))))),
     NewSubMenu('~М~одель', hcNoContext,
       NewMenu(
         NewItem('~О~новити стан', '', kbF2, cmLayaRefresh, hcNoContext,
@@ -695,6 +837,21 @@ begin
 
       FDevice := JsonText(Data, 'device', 'невідомо');
       FDefaultProfile := JsonText(Data, 'default_profile', '');
+
+      // Поля, які раніше завантажувались і викидались.
+      Items := FindData(Data, 'max_loaded');
+      if (Items <> nil) and (Items.JSONType = jtNumber) then
+        FMaxLoaded := Items.AsInteger;
+      Items := FindData(Data, 'registered');
+      if (Items <> nil) and (Items.JSONType = jtArray) then
+        FRegisteredCount := TJSONArray(Items).Count;
+      Items := FindData(Data, 'auto_load_default');
+      if (Items <> nil) and (Items.JSONType = jtBoolean) then
+        FAutoLoad := Items.AsBoolean;
+      Items := FindData(Data, 'auto_task_detection');
+      if (Items <> nil) and (Items.JSONType = jtBoolean) then
+        FAutoTaskDetection := Items.AsBoolean;
+      FProfileDetailsText := ProfileDetailsText(Data);
       FStartupLoadError := JsonText(Data, 'load_error', '');
       FOnline := True;
       if FStartupLoadError <> '' then
@@ -1075,6 +1232,9 @@ begin
       cmLayaAsk: AskModel;
       cmLayaAbout: ShowAbout;
       cmLayaCopy: CopyAnswer;
+      cmLayaStatus: ShowBackendStatus;
+      cmLayaSchema: ShowSchema;
+      cmLayaRawJson: ShowRawJson;
       else
         Exit;
     end;

@@ -1209,6 +1209,10 @@ begin
     end;
 
     Stage := 'оновлення стану TUI';
+    { /predict вже враховано в серверних лічильниках. Оновлюємо /health
+      після відповіді, щоб F10 показував актуальні requests_total,
+      requests_failed та last_response_ms, а не попередній кеш. }
+    RefreshBackend;
     FLastStatus := 'Прогноз завершено.';
     FResultText := ResultText;
     UpdateInfo;

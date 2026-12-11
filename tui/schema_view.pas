@@ -6,7 +6,7 @@ unit schema_view;
 interface
 
 uses
-  UViews, UDialogs, UApp, Classes, SysUtils, fpjson;
+  Objects, UViews, UDialogs, UApp, Classes, SysUtils, fpjson;
 
 procedure ShowSchemaView(SchemaData, PredictionData: TJSONData);
 

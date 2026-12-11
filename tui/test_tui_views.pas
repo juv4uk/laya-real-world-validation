@@ -49,7 +49,7 @@ begin
       'auto_task_detection must be visible');
     Require(Pos('source: artifacts/alpha', HealthText) > 0,
       'profile source must be shown');
-    Require(Pos('role: scoped_research', HealthText) > 0,
+    Require(Pos('роль: scoped_research', HealthText) > 0,
       'profile role must be shown');
     Require(Pos('Alpha profile', HealthText) > 0,
       'profile description must be shown');

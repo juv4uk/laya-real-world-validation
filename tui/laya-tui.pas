@@ -998,6 +998,7 @@ begin
   except
     on E: Exception do
     begin
+      RefreshBackend;
       FLastStatus := 'Помилка завантаження: ' + UnicodeString(E.Message);
       UpdateInfo;
     end;

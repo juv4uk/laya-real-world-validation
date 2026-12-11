@@ -59,6 +59,9 @@ def _jsonable(value: Any) -> Any:
     return str(value)
 
 
+SERVER_VERSION = "LayaProfileServer/1.2"
+
+
 def build_profile_details(specs: Mapping[str, Mapping[str, Any]]
                           ) -> Dict[str, Dict[str, Any]]:
     """Метадані профілів із profiles.yaml, без обчислень.
@@ -79,7 +82,8 @@ def build_profile_details(specs: Mapping[str, Mapping[str, Any]]
 
 class ProfileService:
     def __init__(self, config: Mapping[str, Any], device_override: Optional[str] = None,
-                 auto_load_default: Optional[bool] = None):
+                 auto_load_default: Optional[bool] = None,
+                 config_path: str = ""):
         import laya
         from laya.router import Router
 
@@ -111,6 +115,11 @@ class ProfileService:
         )
         self.lock = threading.Lock()
         self._laya = laya
+        # Діагностика: лише лічильники, жодного впливу на inference.
+        self.requests_total = 0
+        self.requests_failed = 0
+        self.last_response_ms: Optional[float] = None
+        self.config_path = config_path
 
         # The stock multilingual model is a manual fallback. Load the local
         # technical profile before opening the HTTP listener so the TUI starts ready.
@@ -142,6 +151,13 @@ class ProfileService:
                 # ваги й Router не змінюються.
                 "profile_details": build_profile_details(self.profile_specs),
                 "auto_task_detection": self.auto_task_detection,
+                # Діагностика. Це стан сервера, а не моделі: лічильники
+                # рахують запити й не торкаються inference.
+                "server_version": SERVER_VERSION,
+                "requests_total": self.requests_total,
+                "requests_failed": self.requests_failed,
+                "last_response_ms": self.last_response_ms,
+                "config_path": self.config_path,
             }
 
     def schema(self) -> Dict[str, Any]:
@@ -205,12 +221,16 @@ class ProfileService:
 
 def make_handler(service: ProfileService):
     class Handler(BaseHTTPRequestHandler):
-        server_version = "LayaProfileServer/1.1"
 
         def log_message(self, fmt: str, *args: Any) -> None:
             sys.stderr.write("%s - %s\n" % (self.address_string(), fmt % args))
 
         def _send(self, code: int, payload: Mapping[str, Any]) -> None:
+            # Лічильники живуть тут, у єдиній точці відповіді, тому
+            # не залежать від того, який маршрут відпрацював.
+            service.requests_total += 1
+            if code >= 400:
+                service.requests_failed += 1
             body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
             self.send_response(code)
             self.send_header("Content-Type", "application/json; charset=utf-8")
@@ -278,7 +298,7 @@ def main() -> int:
             raise SystemExit("host must be localhost or a loopback IP address") from exc
 
     config = load_yaml(args.profiles)
-    service = ProfileService(config, device_override=args.device,
+    service = ProfileService(config, device_override=args.device, config_path=args.profiles,
                               auto_load_default=False if args.health_only else None)
     if args.health_only:
         print(json.dumps(service.health(), ensure_ascii=False, indent=2))

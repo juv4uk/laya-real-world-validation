@@ -30,6 +30,10 @@ function HealthHasError(Data: TJSONData): Boolean;
 { Текст помилки завантаження, або порожній рядок. }
 function HealthErrorText(Data: TJSONData): UnicodeString;
 
+{ Діагностика сервера: версія, лічильники запитів, останній час,
+  шлях до конфігурації. Це стан сервера, не моделі. }
+function DiagnosticsPanel(Data: TJSONData): UnicodeString;
+
 implementation
 
 const
@@ -182,6 +186,31 @@ begin
     end;
   end;
 
+  Result := S;
+end;
+
+function DiagnosticsPanel(Data: TJSONData): UnicodeString;
+var
+  S: UnicodeString;
+  Last: TJSONData;
+  LastText: UnicodeString;
+begin
+  if Data = nil then
+    Exit('Діагностика недоступна.' + #13#10);
+
+  Last := FindData(Data, 'last_response_ms');
+  if (Last = nil) or (Last.JSONType = jtNull) then
+    LastText := DASH
+  else
+    LastText := IntToStr(Last.AsInteger) + ' мс';
+
+  S := 'Діагностика' + #13#10;
+  S := S + StatusLine('Версія', JsonText(Data, 'server_version', DASH));
+  S := S + StatusLine('Запитів',
+    IntToStr(JsonInt(Data, 'requests_total', 0)) + ' (збоїв: ' +
+    IntToStr(JsonInt(Data, 'requests_failed', 0)) + ')');
+  S := S + StatusLine('Остання відповідь', LastText);
+  S := S + StatusLine('Конфігурація', JsonText(Data, 'config_path', DASH));
   Result := S;
 end;
 

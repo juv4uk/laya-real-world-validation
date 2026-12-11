@@ -21,6 +21,9 @@ REQUIRED_HEALTH_FIELDS = {
     "max_loaded", "device", "default_profile", "auto_load_default",
     "load_error", "loaded", "registered", "profiles",
     "profile_details", "auto_task_detection",
+    # Діагностика
+    "server_version", "requests_total", "requests_failed",
+    "last_response_ms", "config_path",
 }
 
 SPECS = {
@@ -49,6 +52,11 @@ def fake_service() -> SimpleNamespace:
         auto_load_default=True,
         load_error=None,
         auto_task_detection=False,
+        server_version="test",
+        requests_total=0,
+        requests_failed=0,
+        last_response_ms=None,
+        config_path="real_world/serving/profiles.yaml",
         profile_names=sorted(SPECS),
         profile_specs=SPECS,
         router=SimpleNamespace(loaded=["laya-uk-tech-v1"],
@@ -94,6 +102,23 @@ def test_auto_task_detection_is_surfaced() -> None:
     service = fake_service()
     service.auto_task_detection = True
     assert ProfileService.health(service)["auto_task_detection"] is True
+
+
+def test_diagnostics_fields_are_present() -> None:
+    payload = ProfileService.health(fake_service())
+    assert payload["server_version"], "server_version must not be empty"
+    assert payload["requests_total"] == 0
+    assert payload["requests_failed"] == 0
+    assert payload["last_response_ms"] is None
+    assert payload["config_path"].endswith("profiles.yaml")
+
+
+def test_server_version_is_a_single_constant() -> None:
+    import serve_profiles as module
+
+    assert module.SERVER_VERSION.startswith("LayaProfileServer/"), (
+        "the version must be one named constant, not a literal in the handler"
+    )
 
 
 def main() -> int:

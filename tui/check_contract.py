@@ -143,4 +143,11 @@ for cmd in ("cmLayaRefresh", "cmLayaSelect", "cmLayaLoad", "cmLayaUnload",
             "cmLayaAsk", "cmLayaCopy", "cmLayaAbout"):
     assert cmd in tui, f"{cmd} must remain wired"
 
+# 9. Діагностика: версія, лічильники, шлях до конфігурації.
+for field in ("server_version", "requests_total", "requests_failed",
+              "last_response_ms", "config_path"):
+    assert f'"{field}"' in health_src, f"/health must expose diagnostics field {field}"
+    assert f"'{field}'" in status_src, f"the diagnostics panel must show {field}"
+assert "DiagnosticsPanel" in tui, "the diagnostics panel must be wired into the TUI"
+
 print("TUI completeness contract: OK")

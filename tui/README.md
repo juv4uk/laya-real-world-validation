@@ -46,7 +46,7 @@ max_loaded=1 зберігається: одночасно резидентний
 CI встановлює офіційний FPC 3.3.1 snapshot і збирає з його Unicode Free Vision units. Для локального встановлення потрібен еквівалентний FPC trunk snapshot:
 
     fpc -iV
-    fpc -B -FEtui/bin -FUtui/build -otui-laya tui/laya-tui.pas
+    fpc -B -Fu./tui -FEtui/bin -FUtui/build -otui-laya tui/laya-tui.pas
 
 Не підмінюй Unicode Free Vision модулями Drivers/Views/Menus/Dialogs/App з FPC 3.2.2.
 

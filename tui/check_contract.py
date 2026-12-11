@@ -71,6 +71,7 @@ for required in (
 
 workflow = (ROOT / ".github" / "workflows" / "laya-tui-build.yml").read_text(encoding="utf-8")
 assert "fpc-3.3.1.x86_64-linux.tar.gz" in workflow, "CI must install the FPC 3.3.1 Unicode Free Vision toolchain"
+assert '-Fu./tui' in workflow, "Linux CI must search the directory containing owned TUI units"
 
 print("Free Vision TUI/backend source contract: PASS")
 

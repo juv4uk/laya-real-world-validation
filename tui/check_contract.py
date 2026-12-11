@@ -38,6 +38,7 @@ assert "self.router.registered()" not in SERVING
 for required in (
     "def _profile_details",
     "def _auto_task_detection",
+    "return router.get(\"auto_task_detection\", False)",
     '"profile_details": self.profile_details',
     '"auto_task_detection": self.auto_task_detection',
     '("source", "role", "description", "enabled")',

@@ -873,6 +873,8 @@ begin
     FLastStatus := 'Прогноз завершено.';
     FResultText := ResultText;
     UpdateInfo;
+    if FResultList <> nil then
+      FResultList^.Select;
   except
     on E: Exception do
     begin

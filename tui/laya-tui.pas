@@ -5,7 +5,7 @@ program LayaTui;
 
 uses
   {$IFDEF UNIX}fpwidestring,{$ENDIF}
-  Objects, UDrivers, UViews, UMenus, UDialogs, UApp, UMsgBox,
+  Objects, UDrivers, UViews, UMenus, UDialogs, UApp,
   Classes, SysUtils, fphttpclient, fpjson, jsonparser;
 
 const
@@ -16,6 +16,7 @@ const
   cmLayaUnload = 1103;
   cmLayaAsk = 1104;
   cmLayaAbout = 1105;
+  cmLayaSelect = 1106;
 
 type
   TLayaApp = object(TApplication)
@@ -25,6 +26,8 @@ type
     FInfoView: PStaticText;
     FMainWindow: PWindow;
     FLastStatus: UnicodeString;
+    FResultText: UnicodeString;
+    FSelectedProfile: UnicodeString;
     FDevice: UnicodeString;
     FOnline: Boolean;
     constructor Init;
@@ -35,12 +38,12 @@ type
     procedure BuildWorkspace;
     procedure RefreshBackend;
     procedure RebuildProfileList;
+    procedure SelectProfile;
     procedure UpdateInfo;
     function SelectedProfile: UnicodeString;
     procedure LoadSelectedProfile;
     procedure UnloadSelectedProfile;
     procedure AskModel;
-    procedure ShowTextDialog(const Title, TextValue: UnicodeString);
     procedure ShowAbout;
   end;
 
@@ -218,6 +221,8 @@ begin
   FInfoView := nil;
   FMainWindow := nil;
   FLastStatus := 'Початкове підключення до локального backend...';
+  FResultText := '';
+  FSelectedProfile := '';
   FDevice := '—';
   FOnline := False;
   BuildWorkspace;
@@ -242,9 +247,10 @@ begin
   Items := NewSubMenu('~М~одель', hcNoContext,
     NewMenu(
       NewItem('~О~новити стан', '', kbF2, cmLayaRefresh, hcNoContext,
+      NewItem('~В~ибрати модель', '', kbF4, cmLayaSelect, hcNoContext,
       NewItem('~З~авантажити профіль', '', kbF5, cmLayaLoad, hcNoContext,
       NewItem('~В~ивантажити профіль', '', kbF6, cmLayaUnload, hcNoContext,
-      nil)))),
+      nil))))),
     NewSubMenu('~З~апит', hcNoContext,
       NewMenu(
         NewItem('~П~оставити запит', '', kbF3, cmLayaAsk, hcNoContext, nil)),
@@ -267,6 +273,7 @@ begin
     NewStatusDef(0, $FFFF,
       NewStatusKey('~F2~ Оновити', kbF2, cmLayaRefresh,
       NewStatusKey('~F3~ Запит', kbF3, cmLayaAsk,
+      NewStatusKey('~F4~ Модель', kbF4, cmLayaSelect,
       NewStatusKey('~F5~ Завантажити', kbF5, cmLayaLoad,
       NewStatusKey('~F6~ Вивантажити', kbF6, cmLayaUnload,
       NewStatusKey('~Alt-X~ Вихід', kbAltX, cmQuit, nil))))),
@@ -286,30 +293,32 @@ begin
     Exit;
   Desktop^.Insert(FMainWindow);
 
-  R.Assign(2, 2, 34, 3);
-  FMainWindow^.Insert(New(PStaticText, Init(R, 'ПРОФІЛІ МОДЕЛІ')));
+  R.Assign(2, 2, 27, 3);
+  FMainWindow^.Insert(New(PStaticText, Init(R, 'ДОСТУПНІ МОДЕЛІ')));
 
-  R.Assign(34, 3, 35, 14);
+  R.Assign(27, 3, 28, 14);
   Scroll := New(PScrollBar, Init(R));
-  R.Assign(2, 3, 34, 14);
+  R.Assign(2, 3, 27, 14);
   FProfileList := New(PListBox, Init(R, 1, Scroll));
   FMainWindow^.Insert(Scroll);
   FMainWindow^.Insert(FProfileList);
 
-  R.Assign(37, 2, 74, 3);
-  FMainWindow^.Insert(New(PStaticText, Init(R, 'СТАН І ВІДПОВІДЬ')));
+  R.Assign(30, 2, 75, 3);
+  FMainWindow^.Insert(New(PStaticText, Init(R, 'СТАН І РЕЗУЛЬТАТ')));
 
-  R.Assign(37, 3, 75, 14);
+  R.Assign(30, 3, 75, 14);
   FInfoView := New(PStaticText, Init(R, 'Backend ще не перевірено.'));
   FMainWindow^.Insert(FInfoView);
 
-  R.Assign(2, 15, 20, 17);
+  R.Assign(2, 15, 16, 17);
+  FMainWindow^.Insert(New(PButton, Init(R, '~В~ибрати', cmLayaSelect, bfNormal)));
+  R.Assign(16, 15, 30, 17);
   FMainWindow^.Insert(New(PButton, Init(R, '~З~авантажити', cmLayaLoad, bfNormal)));
-  R.Assign(21, 15, 38, 17);
-  FMainWindow^.Insert(New(PButton, Init(R, '~П~оставити запит', cmLayaAsk, bfNormal)));
-  R.Assign(39, 15, 56, 17);
+  R.Assign(30, 15, 44, 17);
+  FMainWindow^.Insert(New(PButton, Init(R, '~З~апит', cmLayaAsk, bfNormal)));
+  R.Assign(44, 15, 60, 17);
   FMainWindow^.Insert(New(PButton, Init(R, '~В~ивантажити', cmLayaUnload, bfNormal)));
-  R.Assign(57, 15, 75, 17);
+  R.Assign(60, 15, 75, 17);
   FMainWindow^.Insert(New(PButton, Init(R, '~О~новити', cmLayaRefresh, bfNormal)));
 
   R.Assign(2, 18, 75, 19);
@@ -336,53 +345,51 @@ begin
   for I := 0 to FProfiles.Count - 1 do
   begin
     DisplayName := UnicodeString(FProfiles[I]);
-    if ContainsName(FLoaded, DisplayName) then
+    if DisplayName = FSelectedProfile then
+      DisplayName := DisplayName + '  [ОБРАНО]';
+    if ContainsName(FLoaded, UnicodeString(FProfiles[I])) then
       DisplayName := DisplayName + '  [завантажено]';
     List^.AtInsert(I, DisplayName);
   end;
 
   FProfileList^.NewList(List);
+  I := FProfiles.IndexOf(UTF8Encode(FSelectedProfile));
+  if I >= 0 then
+    FProfileList^.FocusItemNum(I);
   UpdateInfo;
 end;
 
 function TLayaApp.SelectedProfile: UnicodeString;
-var
-  Index: Integer;
 begin
-  Result := '';
-  if FProfileList = nil then
-    Exit;
-  Index := FProfileList^.Focused;
-  if (Index >= 0) and (Index < FProfiles.Count) then
-    Result := UnicodeString(FProfiles[Index]);
+  Result := FSelectedProfile;
 end;
 
 procedure TLayaApp.UpdateInfo;
 var
   S: UnicodeString;
-  I: Integer;
 begin
   S := 'API: ' + UnicodeString(ApiUrl) + #13#10;
   if FOnline then
-  begin
-    S := S + 'Стан: ONLINE' + #13#10;
-    S := S + 'Пристрій: ' + FDevice + #13#10;
-  end
+    S := S + 'Стан: ONLINE  |  GPU/CPU: ' + FDevice + #13#10
   else
     S := S + 'Стан: OFFLINE' + #13#10;
 
-  S := S + 'Завантажено: ';
-  if FLoaded.Count = 0 then
-    S := S + 'немає'
+  if FSelectedProfile = '' then
+    S := S + 'Модель: не вибрана' + #13#10
   else
-    for I := 0 to FLoaded.Count - 1 do
-    begin
-      if I > 0 then
-        S := S + ', ';
-      S := S + UnicodeString(FLoaded[I]);
-    end;
+  begin
+    S := S + 'Модель: ' + FSelectedProfile;
+    if ContainsName(FLoaded, FSelectedProfile) then
+      S := S + ' [завантажена]'
+    else
+      S := S + ' [не завантажена]';
+    S := S + #13#10;
+  end;
 
-  S := S + #13#10#13#10 + 'Остання дія:' + #13#10 + FLastStatus;
+  S := S + #13#10 + FLastStatus;
+  if FResultText <> '' then
+    S := S + #13#10#13#10 + FResultText;
+
   if FInfoView <> nil then
   begin
     FInfoView^.Text := S;
@@ -426,7 +433,97 @@ begin
     end;
   end;
 
+  if (FSelectedProfile = '') or not ContainsName(FProfiles, FSelectedProfile) then
+  begin
+    FSelectedProfile := '';
+    if FLoaded.Count > 0 then
+      FSelectedProfile := UnicodeString(FLoaded[0]);
+    if (FSelectedProfile = '') and (FProfiles.Count > 0) then
+      FSelectedProfile := UnicodeString(FProfiles[0]);
+  end;
+
   RebuildProfileList;
+  UpdateInfo;
+end;
+
+procedure TLayaApp.SelectProfile;
+var
+  R: Objects.TRect;
+  Dialog: PDialog;
+  Scroll: PScrollBar;
+  ListBox: PListBox;
+  List: PUnicodeStringCollection;
+  I, SelectedIndex: Integer;
+  DisplayName: UnicodeString;
+  DialogResult: Word;
+begin
+  if not FOnline then
+  begin
+    FLastStatus := 'Backend недоступний. Натисни F2 після запуску сервера.';
+    UpdateInfo;
+    Exit;
+  end;
+
+  if FProfiles.Count = 0 then
+  begin
+    FLastStatus := 'Backend не повідомив жодної доступної моделі.';
+    UpdateInfo;
+    Exit;
+  end;
+
+  R.Assign(8, 3, 72, 19);
+  Dialog := New(PDialog, Init(R, 'Вибір моделі Laya'));
+  if Dialog = nil then
+    Exit;
+
+  R.Assign(3, 2, 59, 3);
+  Dialog^.Insert(New(PStaticText, Init(R,
+    'Вибери модель стрілками або мишкою, потім натисни Enter.')));
+
+  R.Assign(60, 3, 61, 14);
+  Scroll := New(PScrollBar, Init(R));
+  R.Assign(3, 3, 60, 14);
+  ListBox := New(PListBox, Init(R, 1, Scroll));
+  Dialog^.Insert(Scroll);
+  Dialog^.Insert(ListBox);
+
+  List := New(PUnicodeStringCollection, Init(FProfiles.Count + 1, 4));
+  if List <> nil then
+  begin
+    for I := 0 to FProfiles.Count - 1 do
+    begin
+      DisplayName := UnicodeString(FProfiles[I]);
+      if ContainsName(FLoaded, DisplayName) then
+        DisplayName := DisplayName + '  [завантажено]';
+      List^.AtInsert(I, DisplayName);
+    end;
+    ListBox^.NewList(List);
+  end;
+
+  SelectedIndex := FProfiles.IndexOf(UTF8Encode(FSelectedProfile));
+  if (SelectedIndex < 0) and (FProfiles.Count > 0) then
+    SelectedIndex := 0;
+  if SelectedIndex >= 0 then
+    ListBox^.FocusItemNum(SelectedIndex);
+
+  R.Assign(17, 13, 31, 15);
+  Dialog^.Insert(New(PButton, Init(R, '~О~брати', cmOK, bfDefault)));
+  R.Assign(33, 13, 47, 15);
+  Dialog^.Insert(New(PButton, Init(R, '~С~касувати', cmCancel, bfNormal)));
+
+  DialogResult := Desktop^.ExecView(Dialog);
+  if (DialogResult = cmOK) and (ListBox <> nil) then
+  begin
+    SelectedIndex := ListBox^.Focused;
+    if (SelectedIndex >= 0) and (SelectedIndex < FProfiles.Count) then
+    begin
+      FSelectedProfile := UnicodeString(FProfiles[SelectedIndex]);
+      FResultText := '';
+      FLastStatus := 'Вибрано модель: ' + FSelectedProfile +
+        '. Натисни F5, щоб завантажити її.';
+    end;
+  end;
+  Dispose(Dialog, Done);
   UpdateInfo;
 end;
 
@@ -445,7 +542,7 @@ begin
   Profile := SelectedProfile;
   if Profile = '' then
   begin
-    FLastStatus := 'Немає вибраного профілю.';
+    FLastStatus := 'Спочатку натисни F4 і вибери модель.';
     UpdateInfo;
     Exit;
   end;
@@ -531,20 +628,20 @@ begin
   Profile := SelectedProfile;
   if Profile = '' then
   begin
-    FLastStatus := 'Спочатку вибери профіль.';
+    FLastStatus := 'Спочатку натисни F4 і вибери модель.';
     UpdateInfo;
     Exit;
   end;
 
   if not ContainsName(FLoaded, Profile) then
   begin
-    FLastStatus := 'Спочатку завантаж вибраний профіль клавішею Enter або F5.';
+    FLastStatus := 'Модель ' + Profile + ' ще не завантажена. Натисни F5.';
     UpdateInfo;
-    ShowTextDialog('Потрібне завантаження профілю', FLastStatus);
     Exit;
   end;
 
   Query := '';
+  FResultText := '';
   R.Assign(5, 5, 75, 13);
   Dialog := New(PDialog, Init(R, 'Запит до Laya'));
   if Dialog = nil then
@@ -644,67 +741,17 @@ begin
 
     Stage := 'оновлення стану TUI';
     FLastStatus := 'Прогноз завершено.';
+    FResultText := ResultText;
     UpdateInfo;
-
-    Stage := 'відображення результату';
-    ShowTextDialog('Результат прогнозу', ResultText);
   except
     on E: Exception do
     begin
+      FResultText := '';
       FLastStatus := 'Помилка прогнозу [' + Stage + ']: ' +
         UnicodeString(E.ClassName) + ': ' + UnicodeString(E.Message);
       UpdateInfo;
-      ShowTextDialog('Помилка прогнозу', FLastStatus);
     end;
   end;
-end;
-
-procedure TLayaApp.ShowTextDialog(const Title, TextValue: UnicodeString);
-var
-  Bounds, TextBounds, ButtonBounds: Objects.TRect;
-  Dialog: PDialog;
-  TextView: PStaticText;
-  OkButton: PButton;
-  DialogWidth, DialogHeight: Integer;
-begin
-  { Use a direct Free Vision dialog instead of UMsgBox.MessageBox.
-    UMsgBox.MessageBoxRectDlg unconditionally dereferences Params^, so
-    passing nil (as this client previously did) raises EAccessViolation.
-    The direct Unicode PStaticText path also preserves literal '%' values. }
-  DialogWidth := Desktop^.Size.X - 4;
-  if DialogWidth > 72 then
-    DialogWidth := 72;
-  if DialogWidth < 30 then
-    DialogWidth := Desktop^.Size.X;
-
-  DialogHeight := Desktop^.Size.Y - 4;
-  if DialogHeight > 14 then
-    DialogHeight := 14;
-  if DialogHeight < 8 then
-    DialogHeight := Desktop^.Size.Y;
-
-  if (DialogWidth < 20) or (DialogHeight < 6) then
-    Exit;
-
-  Bounds.Assign(0, 0, DialogWidth, DialogHeight);
-  Bounds.Move((Desktop^.Size.X - DialogWidth) div 2,
-    (Desktop^.Size.Y - DialogHeight) div 2);
-  Dialog := New(PDialog, Init(Bounds, Title));
-  if Dialog = nil then
-    Exit;
-
-  TextBounds.Assign(2, 1, DialogWidth - 2, DialogHeight - 3);
-  TextView := New(PStaticText, Init(TextBounds, TextValue));
-  if TextView <> nil then
-    Dialog^.Insert(TextView);
-
-  ButtonBounds.Assign((DialogWidth - 12) div 2, DialogHeight - 3,
-    (DialogWidth - 12) div 2 + 12, DialogHeight - 1);
-  OkButton := New(PButton, Init(ButtonBounds, '~Г~аразд', cmOK, bfDefault));
-  if OkButton <> nil then
-    Dialog^.Insert(OkButton);
-
-  ExecuteDialog(Dialog, nil);
 end;
 
 procedure TLayaApp.ShowAbout;
@@ -724,6 +771,7 @@ begin
   begin
     case Event.Command of
       cmLayaRefresh: RefreshBackend;
+      cmLayaSelect: SelectProfile;
       cmLayaLoad: LoadSelectedProfile;
       cmLayaUnload: UnloadSelectedProfile;
       cmLayaAsk: AskModel;

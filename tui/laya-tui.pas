@@ -28,7 +28,8 @@ type
     FProfiles: TStringList;
     FLoaded: TStringList;
     FProfileList: PListBox;
-    FInfoView: PStaticText;
+    FInfoView: PListBox;
+    FInfoWrapWidth: Integer;
     FPromptList: PListBox;
     FResultList: PListBox;
     FPromptWrapWidth: Integer;
@@ -334,6 +335,7 @@ begin
   FLoaded := TStringList.Create;
   FProfileList := nil;
   FInfoView := nil;
+  FInfoWrapWidth := 40;
   FPromptList := nil;
   FResultList := nil;
   FPromptWrapWidth := 70;
@@ -415,7 +417,7 @@ end;
 procedure TLayaApp.BuildWorkspace;
 var
   R, ScreenRect: Objects.TRect;
-  ProfileScroll, PromptScroll, ResultScroll: PScrollBar;
+  ProfileScroll, HealthScroll, PromptScroll, ResultScroll: PScrollBar;
   ScreenWidth, ScreenHeight, WindowWidth, WindowHeight: Integer;
   ContentRight, ContentBottom, ButtonTop, ButtonWidth, X: Integer;
 begin
@@ -461,9 +463,13 @@ begin
   R.Assign(30, 2, ContentRight, 3);
   FMainWindow^.Insert(New(PStaticText, Init(R, 'СТАН BACKEND')));
 
+  R.Assign(ContentRight, 3, ContentRight + 1, 8);
+  HealthScroll := New(PScrollBar, Init(R));
   R.Assign(30, 3, ContentRight, 8);
-  FInfoView := New(PStaticText, Init(R, 'Backend ще не перевірено.'));
+  FInfoView := New(PListBox, Init(R, 1, HealthScroll));
+  FMainWindow^.Insert(HealthScroll);
   FMainWindow^.Insert(FInfoView);
+  FInfoWrapWidth := ContentRight - 34;
 
   R.Assign(2, 8, ContentRight, 9);
   FMainWindow^.Insert(New(PStaticText, Init(R, 'ОСТАННІЙ ЗАПИТ')));
@@ -551,27 +557,20 @@ end;
 procedure TLayaApp.UpdateInfo;
 var
   HealthData: TJSONData;
-  S: UnicodeString;
 begin
-  if FHealthRaw <> '' then
-  begin
-    HealthData := ParseJson(FHealthRaw);
-    try
-      S := FormatHealthSummary(HealthData);
-    finally
-      HealthData.Free;
-    end;
-  end
-  else
-    S := 'Backend недоступний.' + #13#10 +
-      'F2 — повторити перевірку стану.' + #13#10 +
-      'Повні дані: F10.';
-
   if FInfoView <> nil then
   begin
-    FInfoView^.Text := S;
-    FInfoView^.DrawView;
+    HealthData := nil;
+    try
+      if FHealthRaw <> '' then
+        HealthData := ParseJson(FHealthRaw);
+      PopulateHealthPanel(FInfoView, HealthData, FLastStatus, FInfoWrapWidth);
+    finally
+      if HealthData <> nil then
+        HealthData.Free;
+    end;
   end;
+
   UpdateQueryView;
   UpdateResultView;
 end;

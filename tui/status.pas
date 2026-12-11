@@ -8,7 +8,8 @@ interface
 uses
   fpjson;
 
-function FormatHealthSummary(Health: TJSONData): UnicodeString;
+procedure PopulateHealthPanel(ListBox: PListBox; Health: TJSONData;
+  const LastStatus: UnicodeString; MaxWidth: Integer);
 procedure ShowHealthDetails(Health: TJSONData;
   const SelectedProfile: UnicodeString);
 
@@ -96,32 +97,54 @@ begin
     Result := '—';
 end;
 
-function FormatHealthSummary(Health: TJSONData): UnicodeString;
+procedure PopulateHealthPanel(ListBox: PListBox; Health: TJSONData;
+  const LastStatus: UnicodeString; MaxWidth: Integer);
 var
-  LoadedCount, RegisteredCount, ProfileCount: Integer;
+  Lines: PUnicodeStringCollection;
+  Count: Integer;
   ErrorText: UnicodeString;
 begin
+  if ListBox = nil then Exit;
+  Lines := New(PUnicodeStringCollection, Init(32, 16));
+  if Lines = nil then Exit;
+  Count := 0;
+  if MaxWidth < 16 then MaxWidth := 16;
+
   if Health = nil then
-    Exit('Backend недоступний. Натисни F2 для повторної перевірки.');
-
-  LoadedCount := JsonCount(Health, 'loaded');
-  RegisteredCount := JsonCount(Health, 'registered');
-  ProfileCount := JsonCount(Health, 'profiles');
-  ErrorText := JsonText(Health, 'load_error', '—');
-
-  Result :=
-    'Пристрій: ' + JsonText(Health, 'device', 'NOT_VERIFIED') +
-    ' | Пам''ять: ' + UnicodeString(IntToStr(LoadedCount)) + '/' +
-      JsonText(Health, 'max_loaded', 'NOT_VERIFIED') + #13#10 +
-    'Типовий: ' + JsonText(Health, 'default_profile', '—') + #13#10 +
-    'Автозавантаж.: ' + JsonBool(Health, 'auto_load_default', False) +
-    ' | Auto-task: ' + JsonBool(Health, 'auto_task_detection', False) + #13#10 +
-    'Зареєстровано: ' + UnicodeString(IntToStr(RegisteredCount)) +
-    ' | Профілі: ' + UnicodeString(IntToStr(ProfileCount)) + #13#10;
-  if (ErrorText <> '') and (ErrorText <> '—') then
-    Result := Result + '!!! load_error: ' + ErrorText
+  begin
+    AddLine(Lines, Count, 'Backend: OFFLINE');
+    AddLine(Lines, Count, 'Натисни F2 для повторної перевірки.');
+  end
   else
-    Result := Result + 'load_error: —';
+  begin
+    // Put a non-empty error at the very top so it remains visible after every refresh.
+    ErrorText := JsonText(Health, 'load_error', '—');
+    if (ErrorText <> '') and (ErrorText <> '—') then
+      AddWrappedStatus(Lines, Count, '!!! load_error: ', ErrorText, MaxWidth)
+    else
+      AddLine(Lines, Count, 'load_error: —');
+
+    AddWrappedStatus(Lines, Count, 'device: ',
+      JsonText(Health, 'device', 'NOT_VERIFIED'), MaxWidth);
+    AddLine(Lines, Count, 'max_loaded: ' +
+      JsonText(Health, 'max_loaded', 'NOT_VERIFIED'));
+    AddWrappedStatus(Lines, Count, 'default_profile: ',
+      JsonText(Health, 'default_profile', 'NOT_VERIFIED'), MaxWidth);
+    AddLine(Lines, Count, 'auto_load_default: ' +
+      JsonText(Health, 'auto_load_default', 'NOT_VERIFIED'));
+    AddLine(Lines, Count, 'auto_task_detection: ' +
+      JsonText(Health, 'auto_task_detection', 'NOT_VERIFIED'));
+    AddWrappedStatus(Lines, Count, 'loaded: ',
+      JsonArraySummary(Health, 'loaded'), MaxWidth);
+    AddWrappedStatus(Lines, Count, 'registered: ',
+      JsonArraySummary(Health, 'registered'), MaxWidth);
+    AddWrappedStatus(Lines, Count, 'profiles: ',
+      JsonArraySummary(Health, 'profiles'), MaxWidth);
+  end;
+  AddWrappedStatus(Lines, Count, 'Статус TUI: ', LastStatus, MaxWidth);
+  ListBox^.NewList(Lines);
+  ListBox^.FocusItemNum(0);
+  ListBox^.DrawView;
 end;
 
 procedure AddLine(List: PUnicodeStringCollection; var Count: Integer;
@@ -129,6 +152,35 @@ procedure AddLine(List: PUnicodeStringCollection; var Count: Integer;
 begin
   List^.AtInsert(Count, Value);
   Inc(Count);
+end;
+
+procedure AddWrappedStatus(List: PUnicodeStringCollection; var Count: Integer;
+  const Prefix, Value: UnicodeString; MaxWidth: Integer);
+var
+  Remaining, Part: UnicodeString;
+  BreakAt, Available: Integer;
+begin
+  Remaining := Value;
+  Available := MaxWidth - Length(Prefix);
+  if Available < 10 then Available := 10;
+  if Remaining = '' then
+  begin
+    AddLine(List, Count, Prefix);
+    Exit;
+  end;
+  while Length(Remaining) > Available do
+  begin
+    BreakAt := Available;
+    while (BreakAt > 1) and (Remaining[BreakAt] <> ' ') do
+      Dec(BreakAt);
+    if BreakAt <= 1 then BreakAt := Available;
+    Part := Copy(Remaining, 1, BreakAt);
+    AddLine(List, Count, Prefix + Part);
+    Delete(Remaining, 1, BreakAt);
+    while (Length(Remaining) > 0) and (Remaining[1] = ' ') do
+      Delete(Remaining, 1, 1);
+  end;
+  AddLine(List, Count, Prefix + Remaining);
 end;
 
 procedure AddArrayLines(List: PUnicodeStringCollection; var Count: Integer;

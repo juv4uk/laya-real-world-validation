@@ -125,7 +125,7 @@ for unit_name, unit_source in (
     ("status.pas", status_view),
     ("schema_view.pas", schema_view),
 ):
-    assert not any("\\u2580" <= char <= "\\u259f" for char in unit_source), (
+    assert not any(chr(0x2580) <= char <= chr(0x259F) for char in unit_source), (
         f"{unit_name} must not require Unicode block glyphs; keep text/ASCII markers"
     )
 

@@ -59,6 +59,24 @@ def _jsonable(value: Any) -> Any:
     return str(value)
 
 
+def build_profile_details(specs: Mapping[str, Mapping[str, Any]]
+                          ) -> Dict[str, Dict[str, Any]]:
+    """Метадані профілів із profiles.yaml, без обчислень.
+
+    Поля, яких немає в конфігурації, стають None: краще порожньо, ніж
+    вигадане значення. Жодного поля тут не обчислюється.
+    """
+    details: Dict[str, Dict[str, Any]] = {}
+    for name, spec in specs.items():
+        details[str(name)] = {
+            "role": spec.get("role"),
+            "description": spec.get("description"),
+            "enabled": bool(spec.get("enabled", True)),
+            "source": spec.get("source"),
+        }
+    return details
+
+
 class ProfileService:
     def __init__(self, config: Mapping[str, Any], device_override: Optional[str] = None,
                  auto_load_default: Optional[bool] = None):
@@ -83,12 +101,13 @@ class ProfileService:
         self.profile_names = sorted(enabled)
         self.profile_specs = enabled
         self.questions = _load_questions()
+        self.auto_task_detection = bool(router_cfg.get("auto_task_detection", False))
         self.router = Router(
             models={name: spec["source"] for name, spec in enabled.items()},
             device=self.device,
             max_loaded=self.max_loaded,
             default=default,
-            auto_task_detection=bool(router_cfg.get("auto_task_detection", False)),
+            auto_task_detection=self.auto_task_detection,
         )
         self.lock = threading.Lock()
         self._laya = laya
@@ -118,6 +137,11 @@ class ProfileService:
                 "loaded": list(self.router.loaded),
                 "registered": self.router.registered,
                 "profiles": self.profile_names,
+                # Метадані профілів уже є в profiles.yaml, але назовні не
+                # потрапляли. Це ЧИТАННЯ наявної конфігурації: inference,
+                # ваги й Router не змінюються.
+                "profile_details": build_profile_details(self.profile_specs),
+                "auto_task_detection": self.auto_task_detection,
             }
 
     def schema(self) -> Dict[str, Any]:

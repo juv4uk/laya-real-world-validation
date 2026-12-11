@@ -50,7 +50,9 @@ var
 function FindData(Parent: TJSONData; const Key: string): TJSONData;
 begin
   Result := nil;
-  if (Parent <> nil) and (Parent.JSONType = jtObject) then
+  if Parent = nil then
+    Exit;
+  if Parent.JSONType = jtObject then
     Result := TJSONObject(Parent).Find(Key);
 end;
 
@@ -60,7 +62,9 @@ var
   Value: TJSONData;
 begin
   Value := FindData(Parent, Key);
-  if (Value = nil) or (Value.JSONType = jtNull) then
+  if Value = nil then
+    Exit(DefaultValue);
+  if Value.JSONType = jtNull then
     Exit(DefaultValue);
   Result := UnicodeString(Value.AsString);
 end;
@@ -71,7 +75,9 @@ var
   Value: TJSONData;
 begin
   Value := FindData(Parent, Key);
-  if (Value = nil) or not (Value.JSONType = jtNumber) then
+  if Value = nil then
+    Exit(DefaultValue);
+  if Value.JSONType <> jtNumber then
     Exit(DefaultValue);
   Result := Value.AsFloat;
 end;
@@ -137,7 +143,9 @@ var
 begin
   Result := '';
   Probabilities := FindData(Answer, 'probabilities');
-  if (Probabilities = nil) or (Probabilities.JSONType <> jtObject) then
+  if Probabilities = nil then
+    Exit;
+  if Probabilities.JSONType <> jtObject then
     Exit;
 
   Count := TJSONObject(Probabilities).Count;
@@ -148,7 +156,10 @@ begin
   begin
     Names[I] := UnicodeString(TJSONObject(Probabilities).Names[I]);
     Item := TJSONObject(Probabilities).Items[I];
-    Values[I] := Item.AsFloat;
+    if (Item <> nil) and (Item.JSONType = jtNumber) then
+      Values[I] := Item.AsFloat
+    else
+      Values[I] := -1;
     Used[I] := False;
   end;
 
@@ -179,8 +190,10 @@ var
   Confidence: Double;
   ProbabilityText: UnicodeString;
 begin
-  if (Answer = nil) or (Answer.JSONType <> jtObject) then
+  if Answer = nil then
     Exit(Title + ': відповідь відсутня');
+  if Answer.JSONType <> jtObject then
+    Exit(Title + ': відповідь має неочікуваний формат');
 
   Choice := JsonText(Answer, 'choice', 'невідомо');
   Confidence := JsonNumber(Answer, 'answer_confidence', -1);
@@ -505,6 +518,7 @@ var
   SchemaResponse, Questions, ResponseData, Answers, Routing: TJSONData;
   Request: TJSONObject;
   Raw: UTF8String;
+  Stage: UnicodeString;
 begin
   if not FOnline then
   begin
@@ -561,21 +575,34 @@ begin
     Exit;
   end;
 
+  Stage := 'підготовка запиту';
   try
     FLastStatus := 'Отримую canonical schema та виконую прогноз...';
     UpdateInfo;
 
+    Stage := 'HTTP GET /schema';
     SchemaResponse := ParseJson(HttpGet('/schema'));
     try
+      Stage := 'перевірка questions schema';
+      if SchemaResponse = nil then
+        raise Exception.Create('Backend повернув порожню schema-відповідь');
+      if SchemaResponse.JSONType <> jtObject then
+        raise Exception.Create('Schema-відповідь має бути JSON-об’єктом');
+
       Questions := FindData(SchemaResponse, 'questions');
       if Questions = nil then
         raise Exception.Create('Backend не повернув canonical questions schema');
+      if Questions.JSONType <> jtObject then
+        raise Exception.Create('Поле questions має неочікуваний формат');
 
+      Stage := 'формування JSON запиту';
       Request := TJSONObject.Create;
       try
         Request.Add('profile', UTF8Encode(Profile));
         Request.Add('state', UTF8Encode(Query));
         Request.Add('questions', ParseJson(UTF8String(Questions.AsJSON)));
+
+        Stage := 'HTTP POST /predict';
         Raw := HttpPost('/predict', UTF8String(UTF8Encode(Request.AsJSON)));
       finally
         Request.Free;
@@ -584,26 +611,47 @@ begin
       SchemaResponse.Free;
     end;
 
+    Stage := 'розбір JSON-відповіді';
     ResponseData := ParseJson(Raw);
     try
+      if ResponseData = nil then
+        raise Exception.Create('Backend повернув порожню відповідь');
+      if ResponseData.JSONType <> jtObject then
+        raise Exception.Create('Відповідь прогнозу має бути JSON-об’єктом');
+
+      Stage := 'читання answers';
       Answers := FindData(ResponseData, 'answers');
+      if Answers = nil then
+        raise Exception.Create('У відповіді відсутнє поле answers');
+      if Answers.JSONType <> jtObject then
+        raise Exception.Create('Поле answers має неочікуваний формат');
       Routing := FindData(ResponseData, 'routing');
+
+      Stage := 'формування результату: domain';
       ResultText := 'Профіль: ' + Profile + #13#10 +
         'Маршрут: ' + JsonText(Routing, 'model', '—') + #13#10#13#10 +
-        TaskSummary('ПІДСИСТЕМА', FindData(Answers, 'domain')) + #13#10#13#10 +
+        TaskSummary('ПІДСИСТЕМА', FindData(Answers, 'domain'));
+
+      Stage := 'формування результату: failure';
+      ResultText := ResultText + #13#10#13#10 +
         TaskSummary('МЕХАНІЗМ ЗБОЮ', FindData(Answers, 'failure')) + #13#10#13#10 +
         'Це прогноз моделі, а не підтверджений діагноз.';
     finally
+      Stage := 'звільнення JSON-відповіді';
       ResponseData.Free;
     end;
 
+    Stage := 'оновлення стану TUI';
     FLastStatus := 'Прогноз завершено.';
     UpdateInfo;
+
+    Stage := 'відображення результату';
     MessageBox(ResultText, nil, mfInformation or mfOKButton);
   except
     on E: Exception do
     begin
-      FLastStatus := 'Помилка прогнозу: ' + UnicodeString(E.Message);
+      FLastStatus := 'Помилка прогнозу [' + Stage + ']: ' +
+        UnicodeString(E.ClassName) + ': ' + UnicodeString(E.Message);
       UpdateInfo;
       MessageBox(FLastStatus, nil, mfError or mfOKButton);
     end;

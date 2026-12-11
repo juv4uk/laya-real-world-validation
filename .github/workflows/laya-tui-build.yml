@@ -138,6 +138,27 @@ jobs:
           }
           Write-Host ($Help -join "`n")
 
+      - name: Run canonical TUI in offline Windows console
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $Exe = Join-Path $PWD "tui\bin\LayaTui.exe"
+          $OfflineApi = "http://127.0.0.1:65534"
+          Write-Host "Starting the canonical Win64 TUI with backend intentionally offline."
+          $Process = Start-Process -FilePath $Exe -ArgumentList @("--url", $OfflineApi) -WorkingDirectory (Join-Path $PWD "tui") -NoNewWindow -PassThru
+          try {
+            if ($Process.WaitForExit(10000)) {
+              $Process.Refresh()
+              throw "Canonical TUI exited before the 10-second startup hold. Exit code: $($Process.ExitCode)"
+            }
+            Write-Host "PASS: canonical Win64 TUI remained alive for 10 seconds."
+          } finally {
+            if (-not $Process.HasExited) {
+              Stop-Process -Id $Process.Id -Force
+              Write-Host "Canonical TUI process stopped intentionally after the startup hold."
+            }
+          }
+
       - name: Upload Win64 executable
         uses: actions/upload-artifact@v4
         with:

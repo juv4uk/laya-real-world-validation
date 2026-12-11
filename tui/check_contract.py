@@ -69,6 +69,76 @@ for required in (
 ):
     assert required in tui, f"missing Free Vision TUI/backend contract token: {required}"
 
+# Extended health payload must be read-only configuration projection.
+assert "def _profile_details" in source
+assert '"profile_details": self.profile_details' in source
+assert '"auto_task_detection": self.auto_task_detection' in source
+assert "self.profile_details = _profile_details(profiles)" in source
+assert "self.auto_task_detection = bool(router_cfg.get(\"auto_task_detection\", False))" in source
+assert '"source": spec.get("source")' in source
+assert '"role": spec.get("role")' in source
+assert '"description": spec.get("description")' in source
+assert '"enabled": bool(spec.get("enabled", True))' in source
+assert "self.profile_details" in (ROOT / "scripts" / "test_profile_health.py").read_text(encoding="utf-8")
+assert "disabled-control" in (ROOT / "scripts" / "test_profile_health.py").read_text(encoding="utf-8")
+
+# Health screen renders every field; a failing load is first and therefore visible
+# immediately after a refresh rather than being buried in the status log.
+status_view = (ROOT / "tui" / "status.pas").read_text(encoding="utf-8")
+assert "procedure PopulateHealthPanel" in status_view
+assert "!!! load_error: " in status_view
+assert status_view.index("!!! load_error: ") < status_view.index("device: ")
+for field in (
+    "max_loaded", "device", "default_profile", "auto_load_default",
+    "load_error", "loaded", "registered", "profiles",
+    "auto_task_detection", "profile_details",
+):
+    assert field in status_view, f"status view must expose {field}"
+for metadata in ("source", "role", "description", "enabled"):
+    assert metadata in status_view, f"profile detail view must expose {metadata}"
+
+# Schema labels and descriptions are data, not duplicated Pascal constants.
+schema_spec = __import__("importlib.util").util.spec_from_file_location(
+    "canonical_laya_schema", ROOT / "scripts" / "schema.py"
+)
+schema_module = __import__("importlib.util").util.module_from_spec(schema_spec)
+schema_spec.loader.exec_module(schema_module)
+assert set(schema_module.QUESTIONS) == {"domain", "failure"}
+assert len(schema_module.QUESTIONS["domain"]["criteria"]) == 6
+assert len(schema_module.QUESTIONS["failure"]["criteria"]) == 8
+schema_view = (ROOT / "tui" / "schema_view.pas").read_text(encoding="utf-8")
+assert "TJSONObject(Criteria).Names[I]" in schema_view
+assert "TJSONObject(Criteria).Items[I]" in schema_view
+assert "JsonText(Question, 'type'" in schema_view
+assert "JsonText(Question, 'instructions'" in schema_view
+assert "Choice = LabelName" in schema_view
+for label in schema_module.DOMAIN_LABELS + schema_module.FAILURE_LABELS:
+    assert label not in schema_view, f"Pascal must not duplicate schema label {label!r}"
+
+# Integration consumes the two dedicated modules and retains old key bindings.
+assert "LayaStatus" in tui and "LayaSchemaView" in tui
+assert "PopulateHealthPanel(FHealthList" in tui
+assert "ShowHealthDetails(Data, FSelectedProfile)" in tui
+assert "ShowSchemaView(SchemaData, AnswersData)" in tui
+assert "ShowRawJsonView(FLastRawJson" in tui
+assert "PredictStarted := GetTickCount64" in tui
+assert "FLastPredictElapsedMs := Int64(GetTickCount64 - PredictStarted)" in tui
+assert "FLastPredictBytes := Length(Raw)" in tui
+assert "FLastPredictProfile := Profile" in tui
+assert "kbF8, cmLayaSchema" in tui
+assert "kbF9, cmLayaRawJson" in tui
+assert "kbF10, cmLayaHealth" in tui
+assert "kbF2, cmLayaRefresh" in tui
+assert "kbF3, cmLayaAsk" in tui
+assert "kbF4, cmLayaSelect" in tui
+assert "kbF5, cmLayaLoad" in tui
+assert "kbF6, cmLayaUnload" in tui
+assert "kbF7, cmLayaCopy" in tui
+assert "kbAltX, cmQuit" in tui
+
+validation_workflow = (ROOT / ".github" / "workflows" / "validation-selftest.yml").read_text(encoding="utf-8")
+assert "python scripts/test_profile_health.py" in validation_workflow
+
 workflow = (ROOT / ".github" / "workflows" / "laya-tui-build.yml").read_text(encoding="utf-8")
 assert "fpc-3.3.1.x86_64-linux.tar.gz" in workflow, "CI must install the FPC 3.3.1 Unicode Free Vision toolchain"
 

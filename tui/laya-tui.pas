@@ -22,6 +22,11 @@ const
   cmLayaCopy = 1107;
   cmLayaRawJson = 1108;
 
+var
+  { False — усі панелі й знак показуються без не-ASCII гліфів.
+    Вмикається прапорцем --ascii або змінною LAYATUI_ASCII. }
+  UseUnicodeMark: Boolean = True;
+
 type
   TLayaApp = object(TApplication)
     FProfiles: TStringList;
@@ -1174,6 +1179,8 @@ var
   I: Integer;
 begin
   ApiUrl := DEFAULT_API_URL;
+  if GetEnvironmentVariable('LAYATUI_ASCII') <> '' then
+    UseUnicodeMark := False;
   I := 1;
   while I <= ParamCount do
   begin
@@ -1181,6 +1188,10 @@ begin
     begin
       Inc(I);
       ApiUrl := ParamStr(I);
+    end
+    else if ParamStr(I) = '--ascii' then
+    begin
+      UseUnicodeMark := False;
     end
     else if ParamStr(I) = '--help' then
     begin

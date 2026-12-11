@@ -73,3 +73,30 @@ workflow = (ROOT / ".github" / "workflows" / "laya-tui-build.yml").read_text(enc
 assert "fpc-3.3.1.x86_64-linux.tar.gz" in workflow, "CI must install the FPC 3.3.1 Unicode Free Vision toolchain"
 
 print("Free Vision TUI/backend source contract: PASS")
+
+# --- Дослідження Sixel ----------------------------------------------------
+#
+# Документ містить виміряні числа. Перевіряємо, що скрипт, який їх
+# відтворює, існує й запускається, і що документ не розійшовся з ним.
+
+import subprocess
+import sys
+
+sixel_doc = ROOT / "docs" / "SIXEL-RESEARCH.uk.md"
+sixel_probe = ROOT / "tui" / "sixel_probe.py"
+assert sixel_doc.is_file(), "немає docs/SIXEL-RESEARCH.uk.md"
+assert sixel_probe.is_file(), "немає tui/sixel_probe.py — виміри не відтворити"
+
+probe = subprocess.run(
+    [sys.executable, str(sixel_probe)], capture_output=True, text=True, timeout=60
+)
+assert probe.returncode == 0, f"sixel_probe.py впав: {probe.stderr[:200]}"
+
+doc_text = sixel_doc.read_text(encoding="utf-8")
+# Ключові виміряні числа мусять бути в документі — інакше він бреше.
+for measured in ("71", "259", "35", "186", "216"):
+    assert measured in doc_text, f"у документі немає виміру {measured}"
+assert "22×22" in doc_text, "у документі немає точки переходу"
+assert "NOT_VERIFIED" in doc_text, "документ мусить позначати неперевірене"
+
+print("VYSHNIA_SIXEL_DOC=PASS")

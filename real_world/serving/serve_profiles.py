@@ -59,6 +59,26 @@ def _jsonable(value: Any) -> Any:
     return str(value)
 
 
+def build_profile_details(profiles: Mapping[str, Any]) -> Dict[str, Any]:
+    """Profile metadata exactly as declared in profiles.yaml.
+
+    This is a read of existing configuration, not a computation: the UI needs
+    role/description/enabled/source to explain what each profile is, and
+    /health previously dropped them. Disabled profiles are included on
+    purpose -- "enabled: false" is itself information the user must see.
+    """
+    details: Dict[str, Any] = {}
+    for name, spec in profiles.items():
+        spec = spec or {}
+        details[str(name)] = {
+            "source": str(spec.get("source", "")),
+            "role": str(spec.get("role", "")),
+            "description": str(spec.get("description", "")),
+            "enabled": bool(spec.get("enabled", True)),
+        }
+    return details
+
+
 class ProfileService:
     def __init__(self, config: Mapping[str, Any], device_override: Optional[str] = None,
                  auto_load_default: Optional[bool] = None):
@@ -82,6 +102,10 @@ class ProfileService:
         self.device = str(device_override or router_cfg.get("device", "cuda"))
         self.profile_names = sorted(enabled)
         self.profile_specs = enabled
+        # Kept for /health: the UI needs every declared profile, including
+        # disabled ones, to explain why a profile is not selectable.
+        self.all_profile_specs = dict(profiles)
+        self.auto_task_detection = bool(router_cfg.get("auto_task_detection", False))
         self.questions = _load_questions()
         self.router = Router(
             models={name: spec["source"] for name, spec in enabled.items()},
@@ -118,6 +142,10 @@ class ProfileService:
                 "loaded": list(self.router.loaded),
                 "registered": self.router.registered,
                 "profiles": self.profile_names,
+                # Additive: existing keys keep their meaning; the UI gains the
+                # metadata that profiles.yaml already declares.
+                "profile_details": build_profile_details(self.all_profile_specs),
+                "auto_task_detection": self.auto_task_detection,
             }
 
     def schema(self) -> Dict[str, Any]:

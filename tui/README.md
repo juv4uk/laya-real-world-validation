@@ -50,6 +50,26 @@ CI встановлює офіційний FPC 3.3.1 snapshot і збирає з
 
 Не підмінюй Unicode Free Vision модулями Drivers/Views/Menus/Dialogs/App з FPC 3.2.2.
 
+## Метадані профілів
+
+`profiles.yaml` містить `role`, `description`, `enabled` і `source`. Раніше
+вони не потрапляли в API, тож TUI фізично не міг їх показати.
+
+Тепер `/health` віддає `profile_details` — мапу «ім'я → метадані». Це
+**читання наявної конфігурації**: inference, ваги й Router не торкаються.
+
+TUI показує:
+
+| Де | Що |
+| :--- | :--- |
+| панель стану | роль, джерело й опис вибраного профілю |
+| діалог вибору моделі | роль поруч із назвою, ще до завантаження |
+| панель стану | чи Router визначає задачу сам (`auto_task_detection`) |
+
+**Назви ролей не зашиті в Pascal.** `tui/check_contract.py` падає, якщо
+`scoped_research`, `general_default` чи `replication_control` з'являться в
+`.pas` — вони мусять приходити з `profile_details`.
+
 ## Запуск
 
 В одному вікні PowerShell із кореня репозиторію запусти backend. Для CPU-середовища:

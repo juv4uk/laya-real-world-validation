@@ -10,6 +10,13 @@ assert 'elif self.path == "/schema"' in source
 assert 'ap.add_argument("--device"' in source
 assert "refusing non-loopback bind" in source
 
+# Laya 0.6.0 exposes Router.loaded and Router.registered as properties.
+# Calling either value as a function breaks /health and /load-/unload responses.
+assert '"loaded": list(self.router.loaded)' in source
+assert '"registered": self.router.registered' in source
+assert "self.router.loaded()" not in source
+assert "self.router.registered()" not in source
+
 tui = (ROOT / "tui" / "laya-tui.pas").read_text(encoding="utf-8")
 for required in (
     "UDrivers",
@@ -28,7 +35,7 @@ for required in (
     "HttpPost('/predict'",
     "procedure AskModel",
 ):
-    assert required in tui, f"missing Free Vision TUI contract token: {required}"
+    assert required in tui, f"missing Free Vision TUI/backend contract token: {required}"
 
 workflow = (ROOT / ".github" / "workflows" / "laya-tui-build.yml").read_text(encoding="utf-8")
 assert "fpc-3.3.1.x86_64-linux.tar.gz" in workflow, "CI must install the FPC 3.3.1 Unicode Free Vision toolchain"

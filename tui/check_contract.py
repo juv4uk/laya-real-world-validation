@@ -116,7 +116,7 @@ for label in schema_module.DOMAIN_LABELS + schema_module.FAILURE_LABELS:
     assert label not in schema_view, f"Pascal must not duplicate schema label {label!r}"
 
 # Integration consumes the two dedicated modules and retains old key bindings.
-assert "LayaStatus" in tui and "LayaSchemaView" in tui
+assert "status, schema_view" in tui, "TUI must link the status and schema units by their filenames"
 assert "PopulateHealthPanel(FHealthList" in tui
 assert "ShowHealthDetails(Data, FSelectedProfile)" in tui
 assert "ShowSchemaView(SchemaData, AnswersData)" in tui

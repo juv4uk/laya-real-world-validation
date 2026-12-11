@@ -73,3 +73,35 @@ workflow = (ROOT / ".github" / "workflows" / "laya-tui-build.yml").read_text(enc
 assert "fpc-3.3.1.x86_64-linux.tar.gz" in workflow, "CI must install the FPC 3.3.1 Unicode Free Vision toolchain"
 
 print("Free Vision TUI/backend source contract: PASS")
+
+# --- Повнота відображення моделі -----------------------------------------
+#
+# TUI мусить показувати ВСІ поля /health, а не частину. Раніше шість полів
+# завантажувалися й викидалися.
+
+for field in ("max_loaded", "auto_load_default", "registered", "device",
+              "default_profile", "load_error", "loaded", "profiles"):
+    assert f"'{field}'" in tui, f"TUI не читає поле /health: {field}"
+
+# load_error мусить бути в ПОСТІЙНІЙ панелі, а не лише в статусі:
+# статус перезаписується наступною дією, і причина зникає.
+assert "FProfileLoadError" in tui, "немає постійного поля для load_error"
+assert "Помилка:        " in tui, "load_error не виводиться в панелі стану"
+
+# Схема мусить ПОКАЗУВАТИСЯ, а не лише перевірятися на непорожність.
+assert "procedure TLayaApp.ShowSchema;" in tui, "немає огляду схеми"
+assert "cmLayaSchema" in tui, "огляд схеми не підключено до меню"
+
+# Підписи міток не дублюються в Pascal — тільки з /schema.
+for leaked in ("build_toolchain", "application_logic", "user_interface",
+               "build_failure", "initialization_failure"):
+    assert leaked not in tui, (
+        f"підпис мітки {leaked!r} задубльовано в Pascal — має братися з /schema"
+    )
+
+# Деталі прогнозу.
+for detail in ("FLastAnswerMillis", "FLastAnswerBytes", "FLastAnswerProfile",
+               "FLastAnswerJson"):
+    assert detail in tui, f"немає деталі прогнозу: {detail}"
+
+print("VYSHNIA_MODEL_VISIBILITY=PASS")

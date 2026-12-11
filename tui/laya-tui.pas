@@ -19,6 +19,8 @@ const
   cmLayaAbout = 1105;
   cmLayaSelect = 1106;
   cmLayaCopy = 1107;
+  cmLayaSchema = 1108;
+  cmLayaJson = 1109;
 
 type
   TLayaApp = object(TApplication)
@@ -39,6 +41,18 @@ type
     FStartupLoadError: UnicodeString;
     FDevice: UnicodeString;
     FOnline: Boolean;
+    // Решта полів /health, які раніше викидалися.
+    FMaxLoaded: Integer;
+    FAutoLoadDefault: Boolean;
+    FRegisteredCount: Integer;
+    FProfileLoadError: UnicodeString;
+    // Останній прогноз: деталі для звірки.
+    FLastAnswerProfile: UnicodeString;
+    FLastAnswerMillis: Integer;
+    FLastAnswerBytes: Integer;
+    FLastAnswerJson: UnicodeString;
+    FSchemaText: UnicodeString;
+    FLastAnswerSummary: UnicodeString;
     constructor Init;
     destructor Done; virtual;
     procedure InitMenuBar; virtual;
@@ -57,6 +71,8 @@ type
     procedure UnloadSelectedProfile;
     procedure AskModel;
     procedure ShowAbout;
+    procedure ShowSchema;
+    procedure ShowLastJson;
   end;
 
 var
@@ -96,6 +112,39 @@ begin
   if Value.JSONType <> jtNumber then
     Exit(DefaultValue);
   Result := Value.AsFloat;
+end;
+
+function JsonInt(Parent: TJSONData; const Key: string;
+  DefaultValue: Integer): Integer;
+begin
+  Result := Trunc(JsonNumber(Parent, Key, DefaultValue));
+end;
+
+{ Булеве поле. У JSON воно має тип jtBoolean, але деякі бекенди віддають
+  0/1 числом або "true" рядком — приймаємо обидві форми, щоб панель не
+  показувала «ні» там, де насправді «так». }
+function JsonBool(Parent: TJSONData; const Key: string;
+  DefaultValue: Boolean): Boolean;
+var
+  Value: TJSONData;
+  Text: string;
+begin
+  Value := FindData(Parent, Key);
+  if Value = nil then
+    Exit(DefaultValue);
+  case Value.JSONType of
+    jtBoolean:
+      Result := Value.AsBoolean;
+    jtNumber:
+      Result := Value.AsFloat <> 0;
+    jtString:
+      begin
+        Text := LowerCase(Trim(Value.AsString));
+        Result := (Text = 'true') or (Text = '1') or (Text = 'yes');
+      end;
+  else
+    Result := DefaultValue;
+  end;
 end;
 
 function HttpGet(const Path: string): UTF8String;
@@ -334,6 +383,16 @@ begin
   FStartupLoadError := '';
   FDevice := '—';
   FOnline := False;
+  FMaxLoaded := 0;
+  FAutoLoadDefault := False;
+  FRegisteredCount := 0;
+  FProfileLoadError := '';
+  FLastAnswerProfile := '';
+  FLastAnswerMillis := 0;
+  FLastAnswerBytes := 0;
+  FLastAnswerJson := '';
+  FSchemaText := '';
+  FLastAnswerSummary := '';
   BuildWorkspace;
   RefreshBackend;
 end;
@@ -369,7 +428,9 @@ begin
       NewSubMenu('~З~апит', hcNoContext,
         NewMenu(
           NewItem('~П~оставити запит', '', kbF3, cmLayaAsk, hcNoContext,
-          NewItem('~К~опіювати відповідь', '', kbF7, cmLayaCopy, hcNoContext, nil))),
+          NewItem('~К~опіювати відповідь', '', kbF7, cmLayaCopy, hcNoContext,
+          NewItem('Огляд ~с~хеми', '', kbNoKey, cmLayaSchema, hcNoContext,
+          NewItem('~С~ирий JSON прогнозу', '', kbF8, cmLayaJson, hcNoContext, nil))))),
         nil)));
 
   MenuBar := New(PMenuBar, Init(R, NewMenu(Items)));
@@ -388,7 +449,8 @@ begin
       NewStatusKey('~F4~ Модель', kbF4, cmLayaSelect,
       NewStatusKey('~F5~ Завантажити', kbF5, cmLayaLoad,
       NewStatusKey('~F6~ Вивантажити', kbF6, cmLayaUnload,
-      NewStatusKey('~Alt-X~ Вихід', kbAltX, cmQuit, nil)))))),
+      NewStatusKey('~F8~ JSON', kbF8, cmLayaJson,
+      NewStatusKey('~Alt-X~ Вихід', kbAltX, cmQuit, nil))))))),
       nil)));
 end;
 
@@ -550,7 +612,47 @@ begin
     S := S + #13#10;
   end;
 
-  S := S + 'Статус: ' + FLastStatus;
+  // Повний стан /health. Раніше тут було три рядки, а шість полів
+  // завантажувалися й викидалися.
+  S := S + #13#10;
+  S := S + 'Пристрій:       ' + FDevice + #13#10;
+  S := S + 'У пам’яті:      ' + IntToStr(FLoaded.Count) + ' / ' +
+    IntToStr(FMaxLoaded) + #13#10;
+  S := S + 'Зареєстровано:  ' + IntToStr(FRegisteredCount) + ' профілів' + #13#10;
+  S := S + 'Типовий:        ';
+  if FDefaultProfile = '' then
+    S := S + '—'
+  else
+    S := S + FDefaultProfile;
+  S := S + #13#10;
+  S := S + 'Автозавантаж.:  ';
+  if FAutoLoadDefault then
+    S := S + 'так'
+  else
+    S := S + 'ні';
+  S := S + #13#10;
+
+  // Помилка завантаження мусить бути видна ЗАВЖДИ, а не лише в статусі:
+  // статус перезаписується наступною ж дією, і причина зникає.
+  if FProfileLoadError <> '' then
+  begin
+    S := S + 'Помилка:        ' + FProfileLoadError + #13#10;
+    S := S + '                (F5 — повторити завантаження)' + #13#10;
+  end
+  else
+    S := S + 'Помилка:        —' + #13#10;
+
+  // Деталі останнього прогнозу.
+  if FLastAnswerSummary <> '' then
+  begin
+    S := S + #13#10 + 'Останній прогноз:' + #13#10;
+    S := S + '  профіль: ' + FLastAnswerProfile + #13#10;
+    S := S + '  час:     ' + IntToStr(FLastAnswerMillis) + ' мс' + #13#10;
+    S := S + '  розмір:  ' + IntToStr(FLastAnswerBytes) + ' байт' + #13#10;
+    S := S + '  (F8 — сирій JSON)' + #13#10;
+  end;
+
+  S := S + #13#10 + 'Статус: ' + FLastStatus;
 
   if FInfoView <> nil then
   begin
@@ -696,6 +798,16 @@ begin
       FDevice := JsonText(Data, 'device', 'невідомо');
       FDefaultProfile := JsonText(Data, 'default_profile', '');
       FStartupLoadError := JsonText(Data, 'load_error', '');
+
+      // Решта /health. Раніше ці поля завантажувалися й викидалися.
+      FProfileLoadError := JsonText(Data, 'load_error', '');
+      FMaxLoaded := JsonInt(Data, 'max_loaded', 0);
+      FAutoLoadDefault := JsonBool(Data, 'auto_load_default', False);
+      Items := FindData(Data, 'registered');
+      if (Items <> nil) and (Items.JSONType = jtArray) then
+        FRegisteredCount := TJSONArray(Items).Count
+      else
+        FRegisteredCount := 0;
       FOnline := True;
       if FStartupLoadError <> '' then
         FLastStatus := 'Автозавантаження ' + FDefaultProfile +
@@ -715,6 +827,10 @@ begin
     on E: Exception do
     begin
       FDevice := '—';
+      FMaxLoaded := 0;
+      FAutoLoadDefault := False;
+      FRegisteredCount := 0;
+      FProfileLoadError := '';
       FLastStatus := 'Backend недоступний: ' + UnicodeString(E.Message);
     end;
   end;
@@ -906,6 +1022,7 @@ var
   Request: TJSONObject;
   Raw: UTF8String;
   Stage: UnicodeString;
+  PredictStarted: TDateTime;
 begin
   if not FOnline then
   begin
@@ -995,7 +1112,12 @@ begin
         Request.Add('questions', ParseJson(UTF8String(Questions.AsJSON)));
 
         Stage := 'HTTP POST /predict';
+        PredictStarted := Now;
         Raw := HttpPost('/predict', UTF8String(UTF8Encode(Request.AsJSON)));
+        FLastAnswerMillis := Round((Now - PredictStarted) * 24 * 60 * 60 * 1000);
+        FLastAnswerBytes := Length(Raw);
+        FLastAnswerJson := UnicodeString(Raw);
+        FLastAnswerProfile := FSelectedProfile;
       finally
         Request.Free;
       end;
@@ -1062,6 +1184,107 @@ begin
   UpdateInfo;
 end;
 
+{ Огляд канонічної схеми запитань.
+
+  Підписи міток НЕ дублюються в Pascal: усе приходить із /schema, чиє
+  джерело істини — scripts/schema.py. Якщо схема зміниться, UI покаже нову
+  без перезбирання. }
+procedure TLayaApp.ShowSchema;
+var
+  Raw: UTF8String;
+  Data, Questions, Question, Labels, Label_: TJSONData;
+  Names: TJSONEnum;
+  S: UnicodeString;
+  Count: Integer;
+begin
+  if not FOnline then
+  begin
+    FLastStatus := 'Backend недоступний — схему взяти нема звідки.';
+    UpdateInfo;
+    Exit;
+  end;
+
+  FLastStatus := 'Отримую canonical schema...';
+  UpdateInfo;
+
+  try
+    Raw := HttpGet('/schema');
+    Data := ParseJson(Raw);
+    try
+      Questions := FindData(Data, 'questions');
+      if (Questions = nil) or (Questions.JSONType <> jtObject) then
+      begin
+        FLastStatus := 'Backend не повернув canonical questions schema.';
+        UpdateInfo;
+        Exit;
+      end;
+
+      S := 'Канонічна схема запитань' + #13#10 +
+        'Джерело істини: scripts/schema.py через /schema' + #13#10 +
+        'Підписи в UI не дублюються.' + #13#10#13#10;
+
+      for Names in TJSONObject(Questions) do
+      begin
+        Question := Names.Value;
+        S := S + '=== ' + UnicodeString(Names.Key) + ' ===' + #13#10;
+
+        if Question.JSONType = jtObject then
+        begin
+          S := S + 'тип: ' + JsonText(Question, 'type', '—') + #13#10;
+
+          Labels := FindData(Question, 'labels');
+          if (Labels <> nil) and (Labels.JSONType = jtArray) then
+          begin
+            Count := TJSONArray(Labels).Count;
+            S := S + 'міток: ' + IntToStr(Count) + #13#10;
+            for Label_ in TJSONArray(Labels) do
+              S := S + '  · ' + UnicodeString(Label_.AsString) + #13#10;
+          end
+          else
+          begin
+            Labels := FindData(Question, 'options');
+            if (Labels <> nil) and (Labels.JSONType = jtObject) then
+            begin
+              Count := TJSONObject(Labels).Count;
+              S := S + 'міток: ' + IntToStr(Count) + #13#10;
+              for Names in TJSONObject(Labels) do
+                S := S + '  · ' + UnicodeString(Names.Key) + #13#10;
+            end;
+          end;
+
+          S := S + #13#10;
+        end;
+      end;
+
+      FSchemaText := S;
+      FResultText := S;
+      FLastStatus := 'Схему завантажено. Дивись панель відповіді.';
+    finally
+      Data.Free;
+    end;
+  except
+    on E: Exception do
+      FLastStatus := 'Не вдалося взяти схему: ' + UnicodeString(E.Message);
+  end;
+  UpdateInfo;
+end;
+
+{ Сирій JSON останнього прогнозу — для звірки з тим, що показав UI. }
+procedure TLayaApp.ShowLastJson;
+begin
+  if FLastAnswerJson = '' then
+  begin
+    FLastStatus := 'Ще не було жодного прогнозу — сирого JSON немає.';
+    UpdateInfo;
+    Exit;
+  end;
+  FResultText := FLastAnswerJson;
+  FLastStatus := 'Сирий JSON останнього прогнозу (' +
+    IntToStr(FLastAnswerBytes) + ' байт, ' +
+    IntToStr(FLastAnswerMillis) + ' мс).';
+  UpdateInfo;
+end;
+
 procedure TLayaApp.HandleEvent(var Event: TEvent);
 begin
   inherited HandleEvent(Event);
@@ -1075,6 +1298,8 @@ begin
       cmLayaAsk: AskModel;
       cmLayaAbout: ShowAbout;
       cmLayaCopy: CopyAnswer;
+      cmLayaSchema: ShowSchema;
+      cmLayaJson: ShowLastJson;
       else
         Exit;
     end;

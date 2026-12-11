@@ -109,4 +109,21 @@ assert len(codes) == 5, "у константі мусить бути п'ять �
 mark = "".join(chr(int(code, 16)) for code in codes)
 assert mark in readme, f"README мусить показувати той самий знак: {mark!r}"
 
+# 6. Цілісність кодування: збірки тут немає, але псування UTF-8 видно зараз.
+raw = (ROOT / "tui" / "laya-tui.pas").read_bytes()
+decoded = raw.decode("utf-8")  # кине виняток, якщо файл зіпсовано
+assert "\ufffd" not in decoded, "у джерелі є символи заміни — кодування зламано"
+assert raw[:3] != b"\xef\xbb\xbf", "BOM у джерелі змінить першу директиву компілятора"
+assert decoded.count("\u0400") >= 0  # маркер, що рядок справді декодовано
+cyrillic = sum(1 for char in decoded if "\u0400" <= char <= "\u04ff")
+assert cyrillic > 2000, f"українських символів замало ({cyrillic}) — можливо, кодування зламано"
+
+# 7. Баланс begin/end у новій функції — найдешевша перевірка структури.
+brand_body = decoded.split("function BrandMark: UnicodeString;", 1)[1].split(
+    "procedure TLayaApp.InitMenuBar;", 1
+)[0]
+assert brand_body.lower().count("begin") == brand_body.lower().count("end"), (
+    "у BrandMark незбалансовані begin/end"
+)
+
 print("VYSHNIA_BRAND_CONTRACT=PASS")

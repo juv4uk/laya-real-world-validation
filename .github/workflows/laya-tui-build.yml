@@ -1,0 +1,33 @@
+name: Pascal TUI build
+
+on:
+  push:
+    paths:
+      - "tui/**"
+      - "real_world/serving/serve_profiles.py"
+      - ".github/workflows/laya-tui-build.yml"
+  pull_request:
+    paths:
+      - "tui/**"
+      - "real_world/serving/serve_profiles.py"
+      - ".github/workflows/laya-tui-build.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install Free Pascal
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y fp-compiler fp-units-fcl fp-units-net
+
+      - name: Compile Laya TUI
+        run: |
+          mkdir -p "$RUNNER_TEMP/fpc-units"
+          fpc -B -FE"$RUNNER_TEMP" -FU"$RUNNER_TEMP/fpc-units" -otui-laya tui/laya-tui.pas

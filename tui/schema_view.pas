@@ -76,7 +76,8 @@ end;
 
 function BuildSchemaLines(SchemaData, LastAnswers: TJSONData): PUnicodeStringCollection;
 var
-  Items, Questions, Question, Criteria, Answer: TJSONData;
+  Items: PUnicodeStringCollection;
+  Questions, Question, Criteria, Answer: TJSONData;
   I, J, Count: Integer;
   QuestionName, LabelName, SelectedChoice, Description: UnicodeString;
   Mark: UnicodeString;

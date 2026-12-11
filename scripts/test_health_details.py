@@ -128,6 +128,15 @@ def test_missing_enabled_metadata_is_not_invented() -> None:
     )
 
 
+def test_missing_enabled_metadata_remains_null() -> None:
+    details = serve_profiles.build_profile_details({
+        "bare": {"source": "local/bare"},
+    })
+    assert details["bare"]["enabled"] is None, (
+        "missing YAML enabled must remain None, not be inferred"
+    )
+
+
 def test_router_still_receives_only_enabled_profiles() -> None:
     service = make_service()
     assert set(service.router.models) == {"multilingual", "laya-uk-tech-v1"}

@@ -910,7 +910,7 @@ end;
 
 procedure TLayaApp.LoadSelectedProfile;
 var
-  Profile: UnicodeString;
+  Profile, ErrorMessage: UnicodeString;
   Request: TJSONObject;
 begin
   if not FOnline then
@@ -942,7 +942,13 @@ begin
   except
     on E: Exception do
     begin
-      FLastStatus := 'Помилка завантаження: ' + UnicodeString(E.Message);
+      ErrorMessage := UnicodeString(E.Message);
+      // The backend records the root cause in /health before returning HTTP 500.
+      // Re-read it so the persistent status panel can show load_error immediately.
+      RefreshBackend;
+      if FStartupLoadError <> '' then
+        ErrorMessage := FStartupLoadError;
+      FLastStatus := 'Помилка завантаження ' + Profile + ': ' + ErrorMessage;
       UpdateInfo;
     end;
   end;

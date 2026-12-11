@@ -1,5 +1,6 @@
 """Source-contract checks for the Free Vision TUI/backend boundary."""
 import ast
+import runpy
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -102,15 +103,19 @@ assert "HttpGet('/schema')" in tui
 assert "CreateSchemaDialog" in tui
 assert "criteria" in schema_view and "instructions" in schema_view and "type" in schema_view
 assert "[ВИБІР]" in schema_view
-for duplicated_label in (
-    "build_toolchain", "application_logic", "user_interface", "unknown_or_multiple",
-    "build_failure", "initialization_failure", "runtime_failure",
-    "event_handling_failure", "rendering_failure", "connectivity_failure",
-    "device_detection_failure",
-):
-    assert duplicated_label not in tui and duplicated_label not in status and duplicated_label not in schema_view, (
-        f"schema label {duplicated_label!r} must come only from GET /schema"
-    )
+# Read the canonical schema as data; never copy its labels/descriptions into Pascal.
+questions = runpy.run_path(str(ROOT / "scripts" / "schema.py"))["QUESTIONS"]
+assert len(questions["domain"]["criteria"]) == 6, "domain must contain six canonical criteria"
+assert len(questions["failure"]["criteria"]) == 8, "failure must contain eight canonical criteria"
+production_pascal = tui + status + schema_view
+for task_name, task in questions.items():
+    for label, description in task["criteria"].items():
+        assert label not in production_pascal, (
+            f"schema label {label!r} from {task_name} must come only from GET /schema"
+        )
+        assert description not in production_pascal, (
+            f"schema description for {label!r} from {task_name} must come only from GET /schema"
+        )
 
 assert "GetTickCount64" in tui
 assert "FLastAnswerMillis := GetTickCount64 - PredictStarted" in tui
@@ -119,6 +124,18 @@ assert "FLastAnswerJson := Raw" in tui
 assert "FLastAnswerProfile := Profile" in tui
 assert "cmLayaJson" in tui and "kbF8" in tui and "ShowLastJson" in tui
 assert "FLastDomainChoice" in tui and "FLastFailureChoice" in tui
+
+prediction = tui.split("procedure TLayaApp.AskModel;", 1)[1].split(
+    "procedure TLayaApp.ShowAbout;", 1
+)[0]
+for visible_detail in ("Профіль:", "Час POST /predict:", "Розмір відповіді:", "Маршрут:"):
+    assert visible_detail in prediction, f"prediction result must display {visible_detail!r}"
+
+load_section = tui.split("procedure TLayaApp.LoadSelectedProfile;", 1)[1].split(
+    "procedure TLayaApp.UnloadSelectedProfile;", 1
+)[0]
+load_error_path = load_section.split("except", 1)[1]
+assert "RefreshBackend;" in load_error_path, "failed /load must refresh /health and surface load_error"
 
 # No existing menu/key command is replaced or removed.
 for unchanged in (

@@ -1,4 +1,4 @@
-unit SchemaView;
+unit Schema_View;
 
 {$mode objfpc}{$H+}
 {$codepage utf8}

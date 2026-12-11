@@ -42,9 +42,22 @@ assert "Vyshnia Terminal — Laya" in tui
 status_src = (ROOT / "tui" / "status.pas").read_text(encoding="utf-8")
 schema_src = (ROOT / "tui" / "schema_view.pas").read_text(encoding="utf-8")
 
-assert "StatusView in 'status.pas'" in tui and "SchemaView in 'schema_view.pas'" in tui, (
-    "the status and schema units must be wired into the TUI"
-)
+# FPC resolves a unit by NAME. The CI compiles `tui/laya-tui.pas` from the
+# repository root, so `uses Foo in 'foo.pas'` would look for ./foo.pas and
+# fail. The unit name must therefore equal the filename, and FPC then finds
+# it in the source file's own directory.
+for _unit_file, _expected in (("status.pas", "Status"),
+                              ("schema_view.pas", "Schema_View")):
+    _src = (ROOT / "tui" / _unit_file).read_text(encoding="utf-8")
+    _decl = _src.split("unit ", 1)[1].split(";", 1)[0].strip()
+    assert _decl == _expected, (
+        f"{_unit_file} declares unit {_decl!r}, expected {_expected!r}"
+    )
+    assert _decl in tui, f"{_decl} must appear in the TUI uses clause"
+    assert f" in '" not in tui.split("Status")[0][-40:], (
+        "unit paths must not be pinned with `in '...'`; they resolve against "
+        "the build working directory, not the source directory"
+    )
 
 # Every /health field must reach the screen. The list mirrors the API, so a
 # dropped field fails the build instead of silently disappearing again.

@@ -6,7 +6,7 @@
 //
 // Дані сюди приходять уже розібраними: JSON читає laya-tui.pas, щоб
 // знання про формат API жило в одному місці.
-unit StatusView;
+unit Status;
 
 {$mode objfpc}{$H+}
 {$codepage utf8}

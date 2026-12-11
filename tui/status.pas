@@ -22,7 +22,7 @@ end;
 function Scalar(Value: TJSONData): UnicodeString;
 begin
   if Value = nil then
-    Exit('—');
+    Exit('NOT_VERIFIED');
   if Value.JSONType = jtNull then
     Exit('—');
   case Value.JSONType of

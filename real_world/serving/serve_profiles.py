@@ -88,11 +88,12 @@ class ProfileService:
 
     def health(self) -> Dict[str, Any]:
         with self.lock:
+            # Laya 0.6.0 exposes both values as read-only properties, not methods.
             return {
                 "max_loaded": self.max_loaded,
                 "device": self.device,
-                "loaded": list(self.router.loaded()),
-                "registered": self.router.registered(),
+                "loaded": list(self.router.loaded),
+                "registered": self.router.registered,
                 "profiles": self.profile_names,
             }
 
@@ -104,12 +105,12 @@ class ProfileService:
             raise KeyError("unknown profile %r" % profile)
         with self.lock:
             self.router.load(profile)
-            return {"loaded": list(self.router.loaded())}
+            return {"loaded": list(self.router.loaded)}
 
     def unload(self, profile: Optional[str]) -> Dict[str, Any]:
         with self.lock:
             self.router.unload(profile)
-            return {"loaded": list(self.router.loaded())}
+            return {"loaded": list(self.router.loaded)}
 
     def predict(self, profile: str, state: Any, questions: Mapping[str, Any]) -> Dict[str, Any]:
         if profile not in self.profile_names:

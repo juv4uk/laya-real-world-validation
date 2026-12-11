@@ -20,6 +20,9 @@ const
   cmLayaSelect = 1106;
   cmLayaCopy = 1107;
 
+  // Four Braille cells encode an 8x4 monochrome pixel mark (one menu row).
+  VYSHNIA_MARK_BRAILLE: UnicodeString = #$2880#$2854#$28AB#$2840;
+
 type
   TLayaApp = object(TApplication)
     FProfiles: TStringList;
@@ -62,6 +65,15 @@ type
 var
   ApiUrl: string;
   MyApp: TLayaApp;
+  UseBrailleBrandMark: Boolean;
+
+function BrandMenuLabel: UnicodeString;
+begin
+  if UseBrailleBrandMark then
+    Result := VYSHNIA_MARK_BRAILLE + ' ~V~yshnia'
+  else
+    Result := 'o-o ~V~yshnia';
+end;
 
 function FindData(Parent: TJSONData; const Key: string): TJSONData;
 begin
@@ -353,9 +365,8 @@ begin
   GetExtent(R);
   R.B.Y := R.A.Y + 1;
 
-  // The brand menu is the leftmost item, like the Apple menu in macOS.
-  // Keep the mark ASCII-only so it remains readable in Windows Terminal.
-  Items := NewSubMenu('o-o ~V~yshnia', hcNoContext,
+  // Keep the brand menu first; the mark is rendered as four 1-cell Braille glyphs.
+  Items := NewSubMenu(BrandMenuLabel, hcNoContext,
     NewMenu(
       NewItem('~П~ро Vyshnia Terminal', '', kbNoKey, cmLayaAbout, hcNoContext,
       NewItem('~В~ихід', '', kbAltX, cmQuit, hcNoContext, nil))),
@@ -1087,6 +1098,7 @@ var
   I: Integer;
 begin
   ApiUrl := DEFAULT_API_URL;
+  UseBrailleBrandMark := True;
   I := 1;
   while I <= ParamCount do
   begin
@@ -1095,9 +1107,29 @@ begin
       Inc(I);
       ApiUrl := ParamStr(I);
     end
+    else if ParamStr(I) = '--ascii-brand' then
+      UseBrailleBrandMark := False
+    else if ParamStr(I) = '--brand-selftest' then
+    begin
+      UseBrailleBrandMark := True;
+      if CStrLen(BrandMenuLabel) <> 12 then
+      begin
+        WriteLn('FAIL: Braille Vyshnia mark must occupy 4 cells plus space and 7 letters.');
+        Halt(2);
+      end;
+      UseBrailleBrandMark := False;
+      if CStrLen(BrandMenuLabel) <> 11 then
+      begin
+        WriteLn('FAIL: ASCII fallback label width is unexpected.');
+        Halt(3);
+      end;
+      WriteLn('PASS: Braille mark is 4 terminal cells; ASCII fallback is 3 cells.');
+      Halt(0);
+    end
     else if ParamStr(I) = '--help' then
     begin
-      WriteLn('Usage: LayaTui [--url http://127.0.0.1:8765]');
+      WriteLn('Usage: LayaTui [--url http://127.0.0.1:8765] [--ascii-brand]');
+      WriteLn('       LayaTui --brand-selftest');
       Halt(0);
     end;
     Inc(I);

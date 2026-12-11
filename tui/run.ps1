@@ -1,5 +1,6 @@
 param(
-    [string]$ApiUrl = "http://127.0.0.1:8765"
+    [string]$ApiUrl = "http://127.0.0.1:8765",
+    [switch]$AsciiBrand
 )
 
 $ErrorActionPreference = "Stop"
@@ -19,6 +20,10 @@ if (-not (Test-Path $Exe)) {
     throw "TUI executable was not created."
 }
 
-& $Exe --url $ApiUrl
+$TuiArgs = @("--url", $ApiUrl)
+if ($AsciiBrand) {
+    $TuiArgs += "--ascii-brand"
+}
+& $Exe @TuiArgs
 $ExitCode = $LASTEXITCODE
 exit $ExitCode

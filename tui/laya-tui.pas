@@ -393,7 +393,7 @@ begin
         NewMenu(
           NewItem('~П~оставити запит', '', kbF3, cmLayaAsk, hcNoContext,
           NewItem('~К~опіювати відповідь', '', kbF7, cmLayaCopy, hcNoContext,
-          NewItem('Сирий ~J~SON', '', kbF10, cmLayaRawJson, hcNoContext, nil)))),
+          NewItem('Сирий ~J~SON', '', kbF12, cmLayaRawJson, hcNoContext, nil)))),
         nil)));
 
   MenuBar := New(PMenuBar, Init(R, NewMenu(Items)));
@@ -412,12 +412,10 @@ begin
       NewStatusKey('~F4~ Модель', kbF4, cmLayaSelect,
       NewStatusKey('~F5~ Завантажити', kbF5, cmLayaLoad,
       NewStatusKey('~F6~ Вивантажити', kbF6, cmLayaUnload,
-      NewStatusKey('~F8~ Стан', kbF8, cmLayaStatus,
-      NewStatusKey('~F9~ Схема', kbF9, cmLayaSchema,
-      NewStatusKey('~F10~ JSON', kbF10, cmLayaRawJson,
-      NewStatusKey('~Alt-X~ Вихід', kbAltX, cmQuit, nil)))))))),
+      NewStatusKey('~Alt-X~ Вихід', kbAltX, cmQuit, nil)))))), 
       nil)));
 end;
+
 
 procedure TLayaApp.BuildWorkspace;
 var
@@ -1214,7 +1212,7 @@ begin
       Stage := 'формування результату: failure';
       ResultText := ResultText + #13#10#13#10 +
         TaskSummary('МЕХАНІЗМ ЗБОЮ', FindData(Answers, 'failure')) + #13#10#13#10 +
-        'F10 — сирий JSON; це прогноз, а не підтверджений діагноз.';
+        'F12 — сирий JSON; це прогноз, а не підтверджений діагноз.';
     finally
       Stage := 'звільнення JSON-відповіді';
       ResponseData.Free;

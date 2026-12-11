@@ -21,6 +21,8 @@ const
   cmLayaSelect = 1106;
   cmLayaCopy = 1107;
   cmLayaRawJson = 1108;
+  cmLayaStatus = 1109;
+  cmLayaSchema = 1110;
 
 var
   { False — усі панелі й знак показуються без не-ASCII гліфів.
@@ -55,6 +57,7 @@ type
     FLastResponseBytes: Integer;
     FLastRawJson: UnicodeString;
     FLastDomainLabel: UnicodeString;
+    FLastFailureLabel: UnicodeString;
     FOnline: Boolean;
     constructor Init;
     destructor Done; virtual;
@@ -70,6 +73,8 @@ type
     procedure UpdateQueryView;
     procedure UpdateResultView;
     procedure CopyAnswer;
+    procedure ShowStatusDetails;
+    procedure ShowSchemaDetails;
     procedure ShowRawJson;
     function SelectedProfile: UnicodeString;
     procedure LoadSelectedProfile;
@@ -282,6 +287,85 @@ begin
   Inc(ItemCount);
 end;
 
+procedure ShowScrollableText(const Title, Body: UnicodeString);
+var
+  ScreenRect, R: Objects.TRect;
+  Dialog: PDialog;
+  Scroll: PScrollBar;
+  ListBox: PListBox;
+  Items: PUnicodeStringCollection;
+  ScreenWidth, ScreenHeight, DialogWidth, DialogHeight: Integer;
+  LeftPos, TopPos, TextWidth, ListBottom, ButtonTop: Integer;
+  I, StartAt, ItemCount: Integer;
+  TextValue, Paragraph: UnicodeString;
+begin
+  Desktop^.GetExtent(ScreenRect);
+  ScreenWidth := ScreenRect.B.X - ScreenRect.A.X;
+  ScreenHeight := ScreenRect.B.Y - ScreenRect.A.Y;
+  if (ScreenWidth < 34) or (ScreenHeight < 12) then
+    Exit;
+
+  DialogWidth := ScreenWidth - 4;
+  if DialogWidth > 100 then
+    DialogWidth := 100;
+  DialogHeight := ScreenHeight - 2;
+  if DialogHeight > 28 then
+    DialogHeight := 28;
+  if (DialogWidth < 30) or (DialogHeight < 12) then
+    Exit;
+
+  LeftPos := ScreenRect.A.X + (ScreenWidth - DialogWidth) div 2;
+  TopPos := ScreenRect.A.Y + (ScreenHeight - DialogHeight) div 2;
+  R.Assign(LeftPos, TopPos, LeftPos + DialogWidth, TopPos + DialogHeight);
+  Dialog := New(PDialog, Init(R, Title));
+  if Dialog = nil then
+    Exit;
+
+  TextWidth := DialogWidth - 8;
+  ListBottom := DialogHeight - 5;
+  ButtonTop := DialogHeight - 3;
+  R.Assign(DialogWidth - 3, 3, DialogWidth - 2, ListBottom);
+  Scroll := New(PScrollBar, Init(R));
+  R.Assign(2, 3, DialogWidth - 4, ListBottom);
+  ListBox := New(PListBox, Init(R, 1, Scroll));
+  Dialog^.Insert(Scroll);
+  Dialog^.Insert(ListBox);
+
+  Items := New(PUnicodeStringCollection, Init(16, 8));
+  if Items <> nil then
+  begin
+    ItemCount := 0;
+    TextValue := Body;
+    StartAt := 1;
+    I := 1;
+    while I <= Length(TextValue) do
+    begin
+      if (TextValue[I] = #10) or (TextValue[I] = #13) then
+      begin
+        Paragraph := Copy(TextValue, StartAt, I - StartAt);
+        AppendWrappedLine(Items, ItemCount, Paragraph, TextWidth);
+        if (TextValue[I] = #13) and (I < Length(TextValue)) and
+          (TextValue[I + 1] = #10) then
+          Inc(I);
+        StartAt := I + 1;
+      end;
+      Inc(I);
+    end;
+    Paragraph := Copy(TextValue, StartAt, Length(TextValue) - StartAt + 1);
+    AppendWrappedLine(Items, ItemCount, Paragraph, TextWidth);
+    ListBox^.NewList(Items);
+    if ItemCount > 0 then
+      ListBox^.FocusItemNum(0);
+  end;
+
+  R.Assign((DialogWidth - 14) div 2, ButtonTop,
+    (DialogWidth - 14) div 2 + 14, ButtonTop + 2);
+  Dialog^.Insert(New(PButton, Init(R, 'OK', cmOK, bfDefault)));
+  DeskTop^.ExecView(Dialog);
+  Dispose(Dialog, Done);
+end;
+
+
 {$IFDEF MSWINDOWS}
 function CopyUnicodeToClipboard(const Value: UnicodeString): Boolean;
 var
@@ -351,6 +435,8 @@ begin
   FSelectedProfile := '';
   FDefaultProfile := '';
   FStartupLoadError := '';
+  FLastDomainLabel := '';
+  FLastFailureLabel := '';
   FDevice := '—';
   FOnline := False;
   BuildWorkspace;
@@ -378,7 +464,7 @@ begin
   Items := NewSubMenu('o-o ~V~yshnia', hcNoContext,
     NewMenu(
       NewItem('~П~ро Vyshnia Terminal', '', kbNoKey, cmLayaAbout, hcNoContext,
-      NewItem('~С~ирий JSON прогнозу', '', kbNoKey, cmLayaRawJson, hcNoContext,
+      NewItem('~С~ирий JSON прогнозу', '', kbF12, cmLayaRawJson, hcNoContext,
       NewItem('~В~ихід', '', kbAltX, cmQuit, hcNoContext, nil)))),
     NewSubMenu('~М~одель', hcNoContext,
       NewMenu(
@@ -386,7 +472,9 @@ begin
         NewItem('~В~ибрати модель', '', kbF4, cmLayaSelect, hcNoContext,
         NewItem('~З~авантажити профіль', '', kbF5, cmLayaLoad, hcNoContext,
         NewItem('~В~ивантажити профіль', '', kbF6, cmLayaUnload, hcNoContext,
-        nil))))),
+        NewItem('~С~тан і діагностика', '', kbF8, cmLayaStatus, hcNoContext,
+        NewItem('С~х~ема запитань', '', kbF9, cmLayaSchema, hcNoContext,
+        nil))))))),
       NewSubMenu('~З~апит', hcNoContext,
         NewMenu(
           NewItem('~П~оставити запит', '', kbF3, cmLayaAsk, hcNoContext,
@@ -553,12 +641,18 @@ procedure TLayaApp.UpdateInfo;
 var
   S: UnicodeString;
 begin
-  S := 'API: ' + UnicodeString(ApiUrl) + #13#10;
+  S := '';
+  if FHealthHasError and (FStartupLoadError <> '') then
+    S := '!!! ПОМИЛКА АВТОЗАВАНТАЖЕННЯ: ' + FStartupLoadError + #13#10;
+
+  S := S + 'API: ' + UnicodeString(ApiUrl) + #13#10;
   if FOnline then
     S := S + 'Стан: ONLINE  |  GPU/CPU: ' + FDevice + #13#10
   else
     S := S + 'Стан: OFFLINE' + #13#10;
 
+  S := S + 'Профілі: ' + IntToStr(FProfiles.Count) +
+    '  |  У пам''яті: ' + IntToStr(FLoaded.Count) + #13#10;
   if FSelectedProfile = '' then
     S := S + 'Модель: не вибрана' + #13#10
   else
@@ -571,12 +665,10 @@ begin
     S := S + #13#10;
   end;
 
-  S := S + 'Статус: ' + FLastStatus + #13#10 + #13#10;
-  if FHealthPanel <> '' then
-    S := S + FHealthPanel;
-  if FSchemaPanel <> '' then
-    S := S + #13#10 + FSchemaPanel;
+  S := S + 'Статус: ' + FLastStatus;
 
+  { Повні /health, діагностика та /schema відкриваються в окремих
+    прокручуваних вікнах F8/F9. Не стискаємо їх у п'ять рядків PStaticText. }
   if FInfoView <> nil then
   begin
     FInfoView^.Text := S;
@@ -696,32 +788,26 @@ begin
   UpdateInfo;
 end;
 
-procedure TLayaApp.ShowRawJson;
-var
-  R: Objects.TRect;
-  Dialog: PDialog;
-  Viewer: PStaticText;
+procedure TLayaApp.ShowStatusDetails;
 begin
-  { Сирий JSON останнього прогнозу — для звірки з бекендом.
-    Нічого не переписуємо: показуємо рівно те, що прийшло. }
+  ShowScrollableText('Повний стан backend і метадані профілів', FHealthPanel);
+end;
+
+procedure TLayaApp.ShowSchemaDetails;
+begin
+  RefreshSchema;
+  ShowScrollableText('Канонічна схема запитань і міток', FSchemaPanel);
+end;
+
+procedure TLayaApp.ShowRawJson;
+begin
   if FLastRawJson = '' then
   begin
     FLastStatus := 'Ще немає прогнозу: сирий JSON порожній.';
     UpdateInfo;
     Exit;
   end;
-
-  R.Assign(3, 3, 90, 22);
-  Dialog := New(PDialog, Init(R, 'Сирий JSON останнього прогнозу'));
-  if Dialog = nil then
-    Exit;
-  R.Assign(2, 2, 85, 17);
-  Viewer := New(PStaticText, Init(R, FLastRawJson));
-  Dialog^.Insert(Viewer);
-  R.Assign(2, 18, 20, 20);
-  Dialog^.Insert(New(PButton, Init(R, 'OK', cmOK, bfDefault)));
-  DeskTop^.ExecView(Dialog);
-  Dispose(Dialog, Done);
+  ShowScrollableText('Сирий JSON останнього прогнозу', FLastRawJson);
 end;
 
 procedure TLayaApp.RefreshBackend;
@@ -802,7 +888,7 @@ begin
   try
     Data := ParseJson(HttpGet('/schema'));
     try
-      FSchemaPanel := SchemaPanel(Data, FLastDomainLabel);
+      FSchemaPanel := SchemaPanel(Data, FLastDomainLabel, FLastFailureLabel);
     finally
       Data.Free;
     end;
@@ -927,6 +1013,7 @@ begin
   except
     on E: Exception do
     begin
+      RefreshBackend;
       FLastStatus := 'Помилка завантаження: ' + UnicodeString(E.Message);
       UpdateInfo;
     end;
@@ -1109,6 +1196,7 @@ begin
       FLastResponseBytes := ResponseBytes;
       FLastRawJson := UnicodeString(UTF8Decode(Raw));
       FLastDomainLabel := JsonText(FindData(Answers, 'domain'), 'label', '');
+      FLastFailureLabel := JsonText(FindData(Answers, 'failure'), 'label', '');
       ResultText := 'Профіль: ' + Profile + #13#10 +
         'Маршрут: ' + JsonText(Routing, 'model', '—') + #13#10 +
         'Час: ' + IntToStr(Int64(ElapsedMs)) + ' мс' + #13#10 +
@@ -1127,6 +1215,7 @@ begin
     Stage := 'оновлення стану TUI';
     FLastStatus := 'Прогноз завершено.';
     FResultText := ResultText;
+    RefreshSchema;
     UpdateInfo;
     if FResultList <> nil then
       FResultList^.Select;
@@ -1166,6 +1255,8 @@ begin
       cmLayaAsk: AskModel;
       cmLayaAbout: ShowAbout;
       cmLayaCopy: CopyAnswer;
+      cmLayaStatus: ShowStatusDetails;
+      cmLayaSchema: ShowSchemaDetails;
       cmLayaRawJson: ShowRawJson;
       else
         Exit;

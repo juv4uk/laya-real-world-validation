@@ -21,6 +21,7 @@ const
   cmLayaCopy = 1107;
   cmLayaSchema = 1108;
   cmLayaRawJson = 1109;
+  cmLayaDiagnostics = 1110;
 
 type
   TLayaApp = object(TApplication)
@@ -80,6 +81,7 @@ type
     procedure AskModel;
     procedure ShowSchema;
     procedure ShowRawJson;
+    procedure ShowDiagnostics;
     procedure ShowAbout;
   end;
 
@@ -413,7 +415,8 @@ begin
   Items := NewSubMenu('o-o ~V~yshnia', hcNoContext,
     NewMenu(
       NewItem('~П~ро Vyshnia Terminal', '', kbNoKey, cmLayaAbout, hcNoContext,
-      NewItem('~В~ихід', '', kbAltX, cmQuit, hcNoContext, nil))),
+      NewItem('~Д~іагностика', '', kbNoKey, cmLayaDiagnostics, hcNoContext,
+      NewItem('~В~ихід', '', kbAltX, cmQuit, hcNoContext, nil)))),
     NewSubMenu('~М~одель', hcNoContext,
       NewMenu(
         NewItem('~О~новити стан', '', kbF2, cmLayaRefresh, hcNoContext,
@@ -1413,6 +1416,53 @@ begin
   end;
 end;
 
+procedure TLayaApp.ShowDiagnostics;
+var
+  R, DesktopRect: Objects.TRect;
+  Dialog: PDialog;
+  Info: UnicodeString;
+  W, H, X, Y: Integer;
+begin
+  // Пункт 5 постановки: версія бекенду, лічильники запитів, останній час
+  // відповіді, шлях до profiles.yaml. Усі значення або прийшли з /health,
+  // або пораховані в TUI — жодного вигаданого.
+  Info :=
+    'Версія бекенду:   ' + FServerVersion + #13#10 +
+    'Пристрій:         ' + FDevice + #13#10 +
+    'Макс. у пам'яті:  ' + UnicodeString(IntToStr(FMaxLoaded)) + #13#10 +
+    'Зареєстровано:    ' + UnicodeString(IntToStr(FRegistered.Count)) + #13#10 +
+    'Запитів:          ' + UnicodeString(IntToStr(FRequestCount)) +
+      '  (невдач: ' + UnicodeString(IntToStr(FFailureCount)) + ')' + #13#10 +
+    'Останній прогноз: ' + UnicodeString(IntToStr(FLastPredictMs)) + ' мс, ' +
+      UnicodeString(IntToStr(FLastPredictBytes)) + ' Б' + #13#10 +
+    'API:              ' + UnicodeString(ApiUrl) + #13#10 +
+    'Конфіг:           ' + FConfigPath;
+
+  Desktop^.GetExtent(DesktopRect);
+  W := 64;
+  H := 15;
+  X := DesktopRect.A.X + ((DesktopRect.B.X - DesktopRect.A.X) - W) div 2;
+  Y := DesktopRect.A.Y + ((DesktopRect.B.Y - DesktopRect.A.Y) - H) div 2;
+  if X < DesktopRect.A.X then
+    X := DesktopRect.A.X;
+  if Y < DesktopRect.A.Y then
+    Y := DesktopRect.A.Y;
+
+  R.Assign(X, Y, X + W, Y + H);
+  Dialog := New(PDialog, Init(R, 'Діагностика Vyshnia Terminal'));
+  if Dialog = nil then
+    Exit;
+
+  R.Assign(2, 2, W - 2, H - 4);
+  Dialog^.Insert(New(PStaticText, Init(R, Info)));
+
+  R.Assign((W - 12) div 2, H - 3, (W - 12) div 2 + 12, H - 1);
+  Dialog^.Insert(New(PButton, Init(R, '~О~К', cmOK, bfDefault)));
+
+  Desktop^.ExecView(Dialog);
+  Dispose(Dialog, Done);
+end;
+
 procedure TLayaApp.ShowAbout;
 begin
   FResultText := '';
@@ -1440,6 +1490,7 @@ begin
       cmLayaCopy: CopyAnswer;
       cmLayaSchema: ShowSchema;
       cmLayaRawJson: ShowRawJson;
+      cmLayaDiagnostics: ShowDiagnostics;
       else
         Exit;
     end;

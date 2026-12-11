@@ -184,3 +184,19 @@ for helper, first_caller in [
     assert tui.index(helper) < tui.index(first_caller), (
         f"{helper} is declared after {first_caller}; Pascal needs it declared first"
     )
+
+
+# --- diagnostics window -----------------------------------------------------
+diag = tui.split("procedure TLayaApp.ShowDiagnostics;", 1)[1].split(
+    "procedure TLayaApp.ShowAbout;", 1
+)[0]
+for token, what in [
+    ("FServerVersion", "backend version"),
+    ("FRequestCount", "request count"),
+    ("FFailureCount", "failure count"),
+    ("FLastPredictMs", "last response time"),
+    ("FConfigPath", "profiles.yaml path"),
+]:
+    assert token in diag, f"diagnostics must show {what}"
+assert "cmLayaDiagnostics" in menu, "diagnostics must be reachable from the menu"
+assert "New(PDialog," in diag, "diagnostics must be a real window"

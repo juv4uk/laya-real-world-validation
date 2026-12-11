@@ -22,6 +22,14 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
+      - name: Set up Python for source-contract checks
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Check TUI/backend contract
+        run: python tui/check_contract.py
+
       - name: Install Free Pascal
         run: |
           sudo apt-get update

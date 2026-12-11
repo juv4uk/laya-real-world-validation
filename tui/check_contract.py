@@ -29,15 +29,71 @@ assert "auto_load_default: true" in profiles, "the configured default must load 
 assert "multilingual:" in profiles, "stock multilingual remains available as manual fallback"
 
 tui = (ROOT / "tui" / "laya-tui.pas").read_text(encoding="utf-8")
+def encode_braille(rows):
+    """Encode four rows of a 6-pixel monochrome mark into three Braille cells."""
+    assert len(rows) == 4 and all(len(row) == 6 for row in rows)
+    dot_numbers = {
+        (0, 0): 1, (1, 0): 4,
+        (0, 1): 2, (1, 1): 5,
+        (0, 2): 3, (1, 2): 6,
+        (0, 3): 7, (1, 3): 8,
+    }
+    cells = []
+    for cell_x in range(0, 6, 2):
+        bits = 0
+        for local_x in range(2):
+            for y in range(4):
+                if rows[y][cell_x + local_x] == "#":
+                    bits |= 1 << (dot_numbers[(local_x, y)] - 1)
+        cells.append(chr(0x2800 + bits))
+    return "".join(cells)
+
+
+brand_sketches = {
+    "A": ["....##", "...#..", "..#.#.", "##..##"],
+    "B": ["..##..", "...#..", "..#.#.", ".##.##"],
+    "C": ["....##", "..###.", "..#.#.", ".##.##"],
+}
+expected_braille = {
+    "A": "\\u28c0\\u2814\\u28cd",
+    "B": "\\u2880\\u285d\\u28c4",
+    "C": "\\u2880\\u2856\\u28cf",
+}
+for name, rows in brand_sketches.items():
+    encoded = encode_braille(rows)
+    assert encoded == expected_braille[name], f"Braille encoding mismatch for sketch {name}"
+    assert len(encoded) == 3, f"sketch {name} must occupy exactly three terminal cells"
+
 menu = tui.split("procedure TLayaApp.InitMenuBar;", 1)[1].split(
     "procedure TLayaApp.InitStatusLine;", 1
 )[0]
-assert "NewSubMenu('o-o ~V~yshnia'" in menu, "Vyshnia must be the leftmost brand menu"
-assert menu.index("NewSubMenu('o-o ~V~yshnia'") < menu.index(
+assert "NewSubMenu(VyshniaBrandMenuTitle, hcNoContext" in menu, "Vyshnia must use the dynamic brand caption"
+assert "NewSubMenu('o-o ~V~yshnia'" not in menu, "temporary marker must be removed"
+assert menu.index("NewSubMenu(VyshniaBrandMenuTitle") < menu.index(
     "NewSubMenu('~М~одель'"
-) < menu.index("NewSubMenu('~З~апит'"), "brand menu must precede application menus"
-assert "NewItem('~П~ро Vyshnia Terminal'" in menu
+) < menu.index("NewSubMenu('~З~апит'"), "brand menu must precede Model and Query"
+assert "NewItem('~П~ро Vyshnia Terminal'" in menu, "About item must remain available"
+assert "VYSHNIA_MARK_UNICODE: UnicodeString = #$2880#$2856#$28CF;" in tui
+assert "VYSHNIA_MARK_ASCII: UnicodeString = 'o^o';" in tui
+assert "function VyshniaBrandMenuTitle: UnicodeString;" in tui
+assert "GetEnvironmentVariable('VYSHNIA_MARK')" in tui
+assert "GetEnvironmentVariable('WT_SESSION')" in tui
+assert "GetEnvironmentVariable('LC_ALL')" in tui
+assert "GetEnvironmentVariable('LC_CTYPE')" in tui
+assert "GetEnvironmentVariable('LANG')" in tui
+assert "GetEnvironmentVariable('TERM')" in tui
 assert "Vyshnia Terminal — Laya" in tui
+
+for shortcut in (
+    "kbF2, cmLayaRefresh",
+    "kbF3, cmLayaAsk",
+    "kbF4, cmLayaSelect",
+    "kbF5, cmLayaLoad",
+    "kbF6, cmLayaUnload",
+    "kbF7, cmLayaCopy",
+    "kbAltX, cmQuit",
+):
+    assert shortcut in tui, f"existing shortcut must remain: {shortcut}"
 http_get = tui.split("function HttpGet(const Path: string): UTF8String;", 1)[1].split(
     "function HttpPost(const Path: string; const Body: UTF8String): UTF8String;", 1
 )[0]

@@ -83,6 +83,49 @@ begin
   Result := Value.AsInteger;
 end;
 
+function JsonValueText(Value: TJSONData;
+  const DefaultValue: UnicodeString): UnicodeString;
+var
+  I: Integer;
+  Part: UnicodeString;
+begin
+  if (Value = nil) or (Value.JSONType = jtNull) then
+    Exit(DefaultValue);
+
+  case Value.JSONType of
+    jtArray:
+      begin
+        Result := '';
+        for I := 0 to TJSONArray(Value).Count - 1 do
+        begin
+          Part := UnicodeString(TJSONArray(Value).Items[I].AsString);
+          if Result <> '' then
+            Result := Result + ', ';
+          Result := Result + Part;
+        end;
+        if Result = '' then
+          Result := DefaultValue;
+      end;
+    jtObject:
+      Result := UnicodeString(Value.AsJSON);
+    jtBoolean:
+      if Value.AsBoolean then
+        Result := 'так'
+      else
+        Result := 'ні';
+  else
+    Result := UnicodeString(Value.AsString);
+    if Result = '' then
+      Result := DefaultValue;
+  end;
+end;
+
+function JsonFieldText(Parent: TJSONData; const Key: string;
+  const DefaultValue: UnicodeString): UnicodeString;
+begin
+  Result := JsonValueText(FindData(Parent, Key), DefaultValue);
+end;
+
 function JsonBool(const Parent: TJSONData; const Key: string;
   DefaultValue: Boolean): Boolean;
 var
@@ -153,13 +196,16 @@ begin
 
   S := FactLine('Пристрій', JsonText(Data, 'device', DashText));
   S := S + FactLine('У пам''яті',
-    IntToStr(Loaded) + ' / ' + IntToStr(MaxLoaded));
+    IntToStr(Loaded) + ' / ' + IntToStr(MaxLoaded) + ': ' +
+    JsonFieldText(Data, 'loaded', DashText));
   S := S + FactLine('Типовий',
     JsonText(Data, 'default_profile', DashText));
   S := S + FactLine('Автозавантаж.',
     YesNo(JsonBool(Data, 'auto_load_default', False)));
   S := S + FactLine('Зареєстровано',
-    IntToStr(JsonArrayCount(Data, 'registered')));
+    JsonFieldText(Data, 'registered', DashText));
+  S := S + FactLine('Профілі',
+    JsonFieldText(Data, 'profiles', DashText));
   S := S + FactLine('Автовизнач. задачі',
     YesNo(JsonBool(Data, 'auto_task_detection', False)));
 
@@ -190,7 +236,9 @@ begin
           else
             S := S + ' [вимкнено]';
           S := S + #13#10;
-          S := S + '      роль: ' + JsonText(Entry, 'role', DashText) + #13#10;
+          S := S + '      source: ' + JsonText(Entry, 'source', DashText) + #13#10;
+          S := S + '      role: ' + JsonText(Entry, 'role', DashText) + #13#10;
+          S := S + '      enabled: ' + YesNo(JsonBool(Entry, 'enabled', False)) + #13#10;
           S := S + '      ' + JsonText(Entry, 'description', DashText) + #13#10;
         end;
       end;

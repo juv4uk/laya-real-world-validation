@@ -709,32 +709,116 @@ begin
   UpdateInfo;
 end;
 
-procedure TLayaApp.ShowRawJson;
+procedure TLayaApp.ShowScrollableText(const Title, TextValue: UnicodeString);
 var
-  R: Objects.TRect;
+  ScreenRect, R: Objects.TRect;
   Dialog: PDialog;
-  Viewer: PStaticText;
+  Scroll: PScrollBar;
+  ListBox: PListBox;
+  Items: PUnicodeStringCollection;
+  ScreenWidth, ScreenHeight, DialogWidth, DialogHeight: Integer;
+  MaxWidth, ItemCount, I, StartAt: Integer;
+  Paragraph: UnicodeString;
 begin
-  { Сирий JSON останнього прогнозу — для звірки з бекендом.
-    Нічого не переписуємо: показуємо рівно те, що прийшло. }
+  if TextValue = '' then
+  begin
+    FLastStatus := 'Немає даних для перегляду.';
+    UpdateInfo;
+    Exit;
+  end;
+
+  Desktop^.GetExtent(ScreenRect);
+  ScreenWidth := ScreenRect.B.X - ScreenRect.A.X;
+  ScreenHeight := ScreenRect.B.Y - ScreenRect.A.Y;
+  if (ScreenWidth < 48) or (ScreenHeight < 14) then
+  begin
+    FLastStatus := 'Термінал замалий для прокручуваного перегляду; збільш розмір вікна.';
+    UpdateInfo;
+    Exit;
+  end;
+
+  DialogWidth := ScreenWidth - 4;
+  if DialogWidth > 108 then
+    DialogWidth := 108;
+  DialogHeight := ScreenHeight - 4;
+  if DialogHeight > 30 then
+    DialogHeight := 30;
+  MaxWidth := DialogWidth - 10;
+
+  R.Assign(ScreenRect.A.X + 2, ScreenRect.A.Y + 1,
+    ScreenRect.B.X - 2, ScreenRect.B.Y - 2);
+  Dialog := New(PDialog, Init(R, Title));
+  if Dialog = nil then
+    Exit;
+
+  Items := New(PUnicodeStringCollection, Init(64, 16));
+  if Items = nil then
+  begin
+    Dispose(Dialog, Done);
+    Exit;
+  end;
+
+  ItemCount := 0;
+  StartAt := 1;
+  I := 1;
+  while I <= Length(TextValue) do
+  begin
+    if (TextValue[I] = #10) or (TextValue[I] = #13) then
+    begin
+      Paragraph := Copy(TextValue, StartAt, I - StartAt);
+      AppendWrappedLine(Items, ItemCount, Paragraph, MaxWidth);
+      if (TextValue[I] = #13) and (I < Length(TextValue)) and
+        (TextValue[I + 1] = #10) then
+        Inc(I);
+      StartAt := I + 1;
+    end;
+    Inc(I);
+  end;
+  if StartAt <= Length(TextValue) then
+  begin
+    Paragraph := Copy(TextValue, StartAt, Length(TextValue) - StartAt + 1);
+    AppendWrappedLine(Items, ItemCount, Paragraph, MaxWidth);
+  end;
+  if ItemCount = 0 then
+    AppendWrappedLine(Items, ItemCount, TextValue, MaxWidth);
+
+  R.Assign(DialogWidth - 4, 2, DialogWidth - 3, DialogHeight - 4);
+  Scroll := New(PScrollBar, Init(R));
+  R.Assign(2, 2, DialogWidth - 5, DialogHeight - 4);
+  ListBox := New(PListBox, Init(R, 1, Scroll));
+  Dialog^.Insert(Scroll);
+  Dialog^.Insert(ListBox);
+  ListBox^.NewList(Items);
+  ListBox^.FocusItemNum(0);
+
+  R.Assign((DialogWidth - 16) div 2, DialogHeight - 3,
+    (DialogWidth - 16) div 2 + 16, DialogHeight - 1);
+  Dialog^.Insert(New(PButton, Init(R, '~З~акрити', cmOK, bfDefault)));
+
+  Desktop^.ExecView(Dialog);
+  Dispose(Dialog, Done);
+end;
+
+procedure TLayaApp.ShowRawJson;
+begin
   if FLastRawJson = '' then
   begin
     FLastStatus := 'Ще немає прогнозу: сирий JSON порожній.';
     UpdateInfo;
     Exit;
   end;
+  ShowScrollableText('Сирий JSON останнього прогнозу', FLastRawJson);
+end;
 
-  R.Assign(3, 3, 90, 22);
-  Dialog := New(PDialog, Init(R, 'Сирий JSON останнього прогнозу'));
-  if Dialog = nil then
-    Exit;
-  R.Assign(2, 2, 85, 17);
-  Viewer := New(PStaticText, Init(R, FLastRawJson));
-  Dialog^.Insert(Viewer);
-  R.Assign(2, 18, 20, 20);
-  Dialog^.Insert(New(PButton, Init(R, 'OK', cmOK, bfDefault)));
-  DeskTop^.ExecView(Dialog);
-  Dispose(Dialog, Done);
+procedure TLayaApp.ShowSchema;
+begin
+  RefreshSchema;
+  ShowScrollableText('Канонічна схема Laya — GET /schema', FSchemaPanel);
+end;
+
+procedure TLayaApp.ShowHealthDetails;
+begin
+  ShowScrollableText('Повний стан Laya — GET /health', FHealthPanel);
 end;
 
 procedure TLayaApp.RefreshBackend;

@@ -20,6 +20,42 @@ const
   cmLayaSelect = 1106;
   cmLayaCopy = 1107;
 
+  { Знак Vyshnia: одна вишня — куля, черешок і листочок.
+
+    ТИПОВИЙ знак — '(o)': кругла куля й черешок, вишня згори. Він не потребує
+    жодного рідкісного гліфа, тож однаково виглядає в Windows Terminal,
+    conhost, PuTTY, tmux і в голій консолі Linux. Три символи — три клітинки.
+
+    Два багатші варіанти доступні явно, коли шрифт їх має:
+
+      braille  #$28A0#$28FC#$28F4   піксельна сітка 6x4, теж три клітинки
+      blocks   #$2584#$2588#$2584   три блоки
+
+    Піксельна сітка braille-варіанта:
+        . . . # . .      черешок
+        . . . # . #      листочок
+        . # # # # #      куля
+        . # # # # #
+
+    ВАЖЛИВО для braille: клітинка вміщає рівно ЧОТИРИ рядки пікселів. П'ятий
+    рядок загубився б мовчки, тому висота сітки обмежена чотирма. Це
+    перевіряє tui/mark_preview.py.
+
+    Чому не emoji: емодзі — це сурогатна пара (дві одиниці UnicodeString) і
+    дві клітинки на екрані. PMenuBar рахує ширину в символах UnicodeString,
+    тож заголовок поїхав би, а в частині терміналів знак узагалі не
+    намалювався б.
+
+    Ширина кожного символу в усіх трьох варіантах — 1 клітинка
+    (East Asian Width: Neutral), тому перемикання режиму не зсуває меню. }
+  BRAND_PLAIN: UnicodeString = '(o)';
+  BRAND_BRAILLE: UnicodeString = #$28A0#$28FC#$28F4;
+  BRAND_BLOCKS: UnicodeString = #$2584#$2588#$2584;
+
+  { Ім'я змінної середовища, що вибирає спосіб показу знака.
+    Порожнє або невідоме значення — braille. }
+  BRAND_ENV = 'LAYA_BRAND';
+
 type
   TLayaApp = object(TApplication)
     FProfiles: TStringList;
@@ -345,6 +381,37 @@ begin
   FProfiles.Free;
 end;
 
+{ Знак бренду для верхнього меню.
+
+  Порядок вибору:
+    1. --brand=<режим> у командному рядку;
+    2. змінна середовища LAYA_BRAND;
+    3. plain.
+
+  Режими: plain (типово), braille, blocks.
+
+  Навіщо це потрібно. Типовий '(o)' не потребує нічого. Braille дає
+  справжню піксельну сітку, але не кожен шрифт його має: якщо термінал
+  показує порожні прямокутники — перемкніть режим, не перезбираючи. }
+function BrandMark: UnicodeString;
+var
+  Mode: String;
+  I: Integer;
+begin
+  Mode := LowerCase(Trim(GetEnvironmentVariable(BRAND_ENV)));
+  for I := 1 to ParamCount do
+    if Pos('--brand=', ParamStr(I)) = 1 then
+      Mode := LowerCase(Trim(Copy(ParamStr(I), Length('--brand=') + 1, MaxInt)));
+
+  if Mode = 'braille' then
+    Result := BRAND_BRAILLE
+  else if Mode = 'blocks' then
+    Result := BRAND_BLOCKS
+  else
+    // Типово — '(o)': вишня згори, без жодного рідкісного гліфа.
+    Result := BRAND_PLAIN;
+end;
+
 procedure TLayaApp.InitMenuBar;
 var
   R: Objects.TRect;
@@ -353,9 +420,10 @@ begin
   GetExtent(R);
   R.B.Y := R.A.Y + 1;
 
-  // The brand menu is the leftmost item, like the Apple menu in macOS.
-  // Keep the mark ASCII-only so it remains readable in Windows Terminal.
-  Items := NewSubMenu('o-o ~V~yshnia', hcNoContext,
+  // Меню бренду — найперше зліва, як меню Apple у macOS.
+  // Знак вибирається BrandMark: типово '(o)', а braille чи blocks —
+  // явно через --brand= або LAYA_BRAND.
+  Items := NewSubMenu(BrandMark + ' ~V~yshnia', hcNoContext,
     NewMenu(
       NewItem('~П~ро Vyshnia Terminal', '', kbNoKey, cmLayaAbout, hcNoContext,
       NewItem('~В~ихід', '', kbAltX, cmQuit, hcNoContext, nil))),
@@ -1097,7 +1165,7 @@ begin
     end
     else if ParamStr(I) = '--help' then
     begin
-      WriteLn('Usage: LayaTui [--url http://127.0.0.1:8765]');
+      WriteLn('Usage: LayaTui [--url http://127.0.0.1:8765] [--brand plain|braille|blocks]');
       Halt(0);
     end;
     Inc(I);

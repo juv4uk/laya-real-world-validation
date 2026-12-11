@@ -108,13 +108,33 @@ assert "HealthHasError" in status_src, "load_error needs a dedicated visible mar
 assert "Помилка" in status_src, "the error row must have its own caption"
 
 # 4. Схема показує мітки й тип, і бере їх лише з /schema.
-for token in ("labels", "type", "instructions"):
+#    Мітки лежать у ОБ'ЄКТІ criteria (ключ = мітка, значення = опис),
+#    а не в масиві labels/options/choices. Перевіряємо саме це.
+for token in ("criteria", "type", "instructions"):
     assert token in schema_src, f"the schema view must read {token} from /schema"
+for wrong in ("'labels'", "'options'", "'choices'"):
+    assert wrong not in schema_src, (
+        f"schema_view.pas reads {wrong}, but scripts/schema.py has no such field"
+    )
+
+# 4b. Кількість міток мусить збігатися з джерелом істини: 6 domain, 8 failure.
+import re as _re3
+
+schema_py = (ROOT / "scripts" / "schema.py").read_text(encoding="utf-8")
+
+for _question, _expected in (("domain", 6), ("failure", 8)):
+    _block = _re3.search(
+        rf"{_question.upper()}_LABELS = \[(.*?)\]", schema_py, _re3.S
+    )
+    assert _block is not None, f"{_question} labels not found in scripts/schema.py"
+    _found = len(_re3.findall(r'"[a-z_]+"', _block.group(1)))
+    assert _found == _expected, (
+        f"{_question} must have {_expected} labels, scripts/schema.py has {_found}"
+    )
 
 # 5. Жодного задубльованого підпису мітки в Pascal.
 #    Підписи міток живуть у scripts/schema.py; якщо вони з'явились у .pas —
 #    джерело істини роздвоїлось.
-schema_py = (ROOT / "scripts" / "schema.py").read_text(encoding="utf-8")
 import re as _re2
 
 _label_names = set()
@@ -149,5 +169,13 @@ for field in ("server_version", "requests_total", "requests_failed",
     assert f'"{field}"' in health_src, f"/health must expose diagnostics field {field}"
     assert f"'{field}'" in status_src, f"the diagnostics panel must show {field}"
 assert "DiagnosticsPanel" in tui, "the diagnostics panel must be wired into the TUI"
+
+# 10. Відкат на ASCII: панелі не сміють мати власних не-ASCII гліфів поза
+#     єдиним перемикачем AsciiOnly.
+for unit_name, unit_src in (("status.pas", status_src), ("schema_view.pas", schema_src)):
+    assert "AsciiOnly" in unit_src, f"{unit_name} must honour the ASCII fallback"
+assert "status.AsciiOnly" in tui and "schema_view.AsciiOnly" in tui, (
+    "one flag must switch every panel, not just the brand mark"
+)
 
 print("TUI completeness contract: OK")

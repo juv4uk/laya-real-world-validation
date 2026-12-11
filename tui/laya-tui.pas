@@ -1191,6 +1191,11 @@ begin
   end;
   while (Length(ApiUrl) > 0) and (ApiUrl[Length(ApiUrl)] = '/') do
     Delete(ApiUrl, Length(ApiUrl), 1);
+
+  { Один прапорець керує всіма не-ASCII гліфами: і знаком Vyshnia,
+    і тире в панелях. Так відкат справді повний, а не частковий. }
+  status.AsciiOnly := not UseUnicodeMark;
+  schema_view.AsciiOnly := not UseUnicodeMark;
 end;
 
 begin

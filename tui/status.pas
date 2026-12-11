@@ -16,6 +16,11 @@ interface
 uses
   SysUtils, fpjson;
 
+var
+  { Коли True, панель не використовує жодного не-ASCII гліфа.
+    Перемикається з laya-tui.pas тим самим прапорцем --ascii. }
+  AsciiOnly: Boolean = False;
+
 { Один рядок «підпис: значення» з вирівняним підписом. }
 function StatusLine(const Caption, ValueText: UnicodeString): UnicodeString;
 
@@ -38,7 +43,14 @@ implementation
 
 const
   CAPTION_WIDTH = 16;
-  DASH = '—';
+
+function DashText: UnicodeString;
+begin
+  if AsciiOnly then
+    Result := '-'
+  else
+    Result := '—';
+end;
 
 function FindData(Parent: TJSONData; const Key: string): TJSONData;
 begin
@@ -139,11 +151,11 @@ begin
   MaxLoaded := JsonInt(Data, 'max_loaded', 1);
   Loaded := JsonArrayCount(Data, 'loaded');
 
-  S := StatusLine('Пристрій', JsonText(Data, 'device', DASH));
+  S := StatusLine('Пристрій', JsonText(Data, 'device', DashText));
   S := S + StatusLine('У пам''яті',
     IntToStr(Loaded) + ' / ' + IntToStr(MaxLoaded));
   S := S + StatusLine('Типовий',
-    JsonText(Data, 'default_profile', DASH));
+    JsonText(Data, 'default_profile', DashText));
   S := S + StatusLine('Автозавантаж.',
     YesNo(JsonBool(Data, 'auto_load_default', False)));
   S := S + StatusLine('Зареєстровано',
@@ -153,7 +165,7 @@ begin
 
   ErrorText := HealthErrorText(Data);
   if ErrorText = '' then
-    S := S + StatusLine('Помилка', DASH)
+    S := S + StatusLine('Помилка', DashText)
   else
     S := S + StatusLine('Помилка', ErrorText);
 
@@ -177,8 +189,8 @@ begin
           else
             S := S + ' [вимкнено]';
           S := S + #13#10;
-          S := S + '      роль: ' + JsonText(Entry, 'role', DASH) + #13#10;
-          S := S + '      ' + JsonText(Entry, 'description', DASH) + #13#10;
+          S := S + '      роль: ' + JsonText(Entry, 'role', DashText) + #13#10;
+          S := S + '      ' + JsonText(Entry, 'description', DashText) + #13#10;
         end;
       end;
     finally
@@ -200,17 +212,17 @@ begin
 
   Last := FindData(Data, 'last_response_ms');
   if (Last = nil) or (Last.JSONType = jtNull) then
-    LastText := DASH
+    LastText := DashText
   else
     LastText := IntToStr(Last.AsInteger) + ' мс';
 
   S := 'Діагностика' + #13#10;
-  S := S + StatusLine('Версія', JsonText(Data, 'server_version', DASH));
+  S := S + StatusLine('Версія', JsonText(Data, 'server_version', DashText));
   S := S + StatusLine('Запитів',
     IntToStr(JsonInt(Data, 'requests_total', 0)) + ' (збоїв: ' +
     IntToStr(JsonInt(Data, 'requests_failed', 0)) + ')');
   S := S + StatusLine('Остання відповідь', LastText);
-  S := S + StatusLine('Конфігурація', JsonText(Data, 'config_path', DASH));
+  S := S + StatusLine('Конфігурація', JsonText(Data, 'config_path', DashText));
   Result := S;
 end;
 

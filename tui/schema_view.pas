@@ -16,6 +16,11 @@ interface
 uses
   SysUtils, fpjson;
 
+var
+  { Коли True, панель не використовує жодного не-ASCII гліфа.
+    Перемикається з laya-tui.pas тим самим прапорцем --ascii. }
+  AsciiOnly: Boolean = False;
+
 { Повний огляд схеми: кожне питання, його тип, інструкція та всі мітки.
   Selected — мітка, обрана в останньому прогнозі (порожній рядок = немає).
   Обрана мітка позначається маркером '>'. }
@@ -30,7 +35,14 @@ function SchemaHasQuestion(Data: TJSONData; const Question: string): Boolean;
 implementation
 
 const
-  DASH = '—';
+
+function DashText: UnicodeString;
+begin
+  if AsciiOnly then
+    Result := '-'
+  else
+    Result := '—';
+end;
 
 function FindData(Parent: TJSONData; const Key: string): TJSONData;
 begin
@@ -52,49 +64,13 @@ begin
   Result := UnicodeString(Value.AsString);
 end;
 
-{ Мітка може бути або рядком, або об'єктом із полем name/id/label.
-  Обидві форми трапляються в різних версіях схеми, тому читаємо терпимо,
-  але нічого не вигадуємо: якщо не вдалося — повертаємо те, що є. }
-function LabelName(Item: TJSONData): UnicodeString;
-var
-  Nested: TJSONData;
-begin
-  if Item = nil then
-    Exit('');
-  if Item.JSONType = jtString then
-    Exit(UnicodeString(Item.AsString));
-  if Item.JSONType = jtObject then
-  begin
-    Nested := FindData(Item, 'name');
-    if Nested = nil then
-      Nested := FindData(Item, 'id');
-    if Nested = nil then
-      Nested := FindData(Item, 'label');
-    if Nested <> nil then
-      Exit(UnicodeString(Nested.AsString));
-  end;
-  Result := '';
-end;
-
-{ Опис мітки — окреме поле об'єкта, якщо воно є. }
-function LabelDescription(Item: TJSONData): UnicodeString;
-begin
-  Result := '';
-  if (Item = nil) or (Item.JSONType <> jtObject) then
-    Exit;
-  Result := JsonText(Item, 'description', '');
-  if Result = '' then
-    Result := JsonText(Item, 'criteria', '');
-end;
-
-{ Мітки можуть лежати в полі labels, або в options, або в choices. }
+{ Мітки — це КЛЮЧІ об'єкта criteria, а значення — опис мітки.
+  Перевірено за scripts/schema.py: DOMAIN_QUESTION і FAILURE_QUESTION
+  мають саме {"type", "instructions", "criteria"}, де criteria —
+  об'єкт «мітка → опис». Жодного масиву labels/options/choices немає. }
 function LabelsOf(Question: TJSONData): TJSONData;
 begin
-  Result := FindData(Question, 'labels');
-  if Result = nil then
-    Result := FindData(Question, 'options');
-  if Result = nil then
-    Result := FindData(Question, 'choices');
+  Result := FindData(Question, 'criteria');
 end;
 
 function SchemaLabelCount(Data: TJSONData; const Question: string): Integer;
@@ -105,8 +81,8 @@ begin
   Questions := FindData(Data, 'questions');
   Node := FindData(Questions, Question);
   Labels := LabelsOf(Node);
-  if (Labels <> nil) and (Labels.JSONType = jtArray) then
-    Result := TJSONArray(Labels).Count;
+  if (Labels <> nil) and (Labels.JSONType = jtObject) then
+    Result := TJSONObject(Labels).Count;
 end;
 
 function SchemaHasQuestion(Data: TJSONData; const Question: string): Boolean;
@@ -121,7 +97,7 @@ function SchemaPanel(Data: TJSONData; const Selected: UnicodeString): UnicodeStr
 var
   S: UnicodeString;
   Questions, Node, Labels, Item: TJSONData;
-  Names: TStringList;
+  Names, LabelNames: TStringList;
   I, J: Integer;
   Name, Marker: UnicodeString;
   Description: UnicodeString;
@@ -145,32 +121,37 @@ begin
       Node := TJSONObject(Questions).Find(Names[I]);
 
       S := S + #13#10 + '=== ' + Name + ' ===' + #13#10;
-      S := S + '  тип: ' + JsonText(Node, 'type', DASH) + #13#10;
+      S := S + '  тип: ' + JsonText(Node, 'type', DashText) + #13#10;
 
       Description := JsonText(Node, 'instructions', '');
       if Description <> '' then
         S := S + '  ' + Description + #13#10;
 
       Labels := LabelsOf(Node);
-      if (Labels <> nil) and (Labels.JSONType = jtArray) then
+      if (Labels <> nil) and (Labels.JSONType = jtObject) then
       begin
-        S := S + '  мітки (' + IntToStr(TJSONArray(Labels).Count) + '):' + #13#10;
-        for J := 0 to TJSONArray(Labels).Count - 1 do
-        begin
-          Item := TJSONArray(Labels).Items[J];
-          if LabelName(Item) = Selected then
-            Marker := '> '
-          else
-            Marker := '  ';
-          S := S + '    ' + Marker + LabelName(Item);
-          Description := LabelDescription(Item);
-          if Description <> '' then
-            S := S + ' — ' + Description;
-          S := S + #13#10;
+        LabelNames := TStringList.Create;
+        try
+          TJSONObject(Labels).GetNames(LabelNames);
+          LabelNames.Sort;
+          S := S + '  мітки (' + IntToStr(LabelNames.Count) + '):' + #13#10;
+          for J := 0 to LabelNames.Count - 1 do
+          begin
+            if UnicodeString(LabelNames[J]) = Selected then
+              Marker := '> '
+            else
+              Marker := '  ';
+            S := S + '    ' + Marker + UnicodeString(LabelNames[J]) + #13#10;
+            Item := TJSONObject(Labels).Find(LabelNames[J]);
+            if (Item <> nil) and (Item.JSONType <> jtNull) then
+              S := S + '        ' + UnicodeString(Item.AsString) + #13#10;
+          end;
+        finally
+          LabelNames.Free;
         end;
       end
       else
-        S := S + '  мітки: ' + DASH + #13#10;
+        S := S + '  мітки: ' + DashText + #13#10;
     end;
   finally
     Names.Free;

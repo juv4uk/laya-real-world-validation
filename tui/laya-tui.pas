@@ -400,7 +400,7 @@ begin
         NewMenu(
           NewItem('~П~оставити запит', '', kbF3, cmLayaAsk, hcNoContext,
           NewItem('~К~опіювати відповідь', '', kbF7, cmLayaCopy, hcNoContext,
-          NewItem('Сирий JSON прогнозу', '', kbF12, cmLayaRawJson, hcNoContext, nil))),
+          NewItem('Сирий JSON прогнозу', '', kbF12, cmLayaRawJson, hcNoContext, nil)))),
         nil)));
 
   MenuBar := New(PMenuBar, Init(R, NewMenu(Items)));

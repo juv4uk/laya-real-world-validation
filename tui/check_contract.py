@@ -106,6 +106,10 @@ for field in ("max_loaded", "auto_load_default", "registered"):
 # 3. load_error має окремий видимий рядок, а не лише рядок стану.
 assert "HealthHasError" in status_src, "load_error needs a dedicated visible marker"
 assert "Помилка" in status_src, "the error row must have its own caption"
+assert "JsonText(Entry, 'source'" in status_src, "every profile source must be visible"
+assert "JsonText(Entry, 'enabled', 'NOT_VERIFIED')" in status_src, (
+    "missing enabled metadata must not be presented as true"
+)
 
 # 4. Схема показує мітки й тип, і бере їх лише з /schema.
 #    Мітки лежать у ОБ'ЄКТІ criteria (ключ = мітка, значення = опис),

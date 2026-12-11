@@ -137,11 +137,17 @@ def verify_manifest(out_dir: str | os.PathLike[str],
         errors.append("protocol_version is %r, expected %r"
                       % (manifest.get("protocol_version"), PROTOCOL_VERSION))
     sidecar = path.with_name(SIDECAR_NAME)
-    if sidecar.exists():
-        expected = sidecar.read_text(encoding="utf-8").split()[0]
-        actual = sha256_file(path)
-        if actual != expected:
-            errors.append("manifest SHA-256 changed: sidecar=%s actual=%s" % (expected, actual))
+    if not sidecar.exists():
+        errors.append("manifest SHA-256 sidecar is missing")
+    else:
+        sidecar_fields = sidecar.read_text(encoding="utf-8").split()
+        if len(sidecar_fields) < 1:
+            errors.append("manifest SHA-256 sidecar is empty")
+        else:
+            expected = sidecar_fields[0]
+            actual = sha256_file(path)
+            if expected != actual:
+                errors.append("manifest SHA-256 changed: sidecar=%s actual=%s" % (expected, actual))
     files = manifest.get("files", {})
     seen_family: Dict[str, str] = {}
     seen_state: Dict[str, str] = {}

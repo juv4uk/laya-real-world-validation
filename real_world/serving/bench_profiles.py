@@ -124,12 +124,14 @@ def bench_swap(router: Any, first: str, second: str, state: str,
     router.load(first)
     _timed_predict(router, first, state, questions)
     peak_first = _vram()
+    _reset_peak()
     t0 = time.perf_counter()
     router.load(second)                    # evicts `first` under max_loaded=1
     if torch.cuda.is_available():
         torch.cuda.synchronize()
     swap_forward_s = time.perf_counter() - t0
     peak_forward = _vram()
+    _reset_peak()
     t1 = time.perf_counter()
     router.load(first)                     # evicts `second`
     if torch.cuda.is_available():
@@ -144,6 +146,8 @@ def bench_swap(router: Any, first: str, second: str, state: str,
         "peak_first_mib": peak_first.get("peak_allocated_mib"),
         "peak_forward_swap_mib": peak_forward.get("peak_allocated_mib"),
         "peak_back_swap_mib": peak_back.get("peak_allocated_mib"),
+        "peak_forward_swap_reserved_mib": peak_forward.get("peak_reserved_mib"),
+        "peak_back_swap_reserved_mib": peak_back.get("peak_reserved_mib"),
         "free_after_mib": _vram().get("free_mib"),
         "loaded_after": list(router.loaded()),
     }

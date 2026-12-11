@@ -12,10 +12,12 @@ Run:
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import subprocess
 import sys
+import yaml
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -45,6 +47,16 @@ def read(path: Path) -> Any:
 
 
 def main() -> int:
+    # Preserve any real local incident splits byte-for-byte. They may legitimately
+    # exist and contain data; self-test must not require them to be empty.
+    real_split_names = ("train.jsonl", "validation.jsonl", "calibration.jsonl", "locked_test.jsonl")
+    real_split_snapshot = {}
+    for name in real_split_names:
+        path = ROOT / "real_world" / name
+        real_split_snapshot[name] = (
+            hashlib.sha256(path.read_bytes()).hexdigest() if path.exists() else None
+        )
+
     for d in (SPLIT, PRED, CAL, REPORTS):
         d.mkdir(parents=True, exist_ok=True)
 
@@ -104,7 +116,8 @@ def main() -> int:
              "--policy", str(CAL / ("%s.abstention.json" % profile)),
              "--report", str(REPORTS / ("%s.locked_test.abstention.json" % profile))])
         policy = read(CAL / ("%s.abstention.json" % profile))
-        assert len(policy["risk_table"]) >= 1
+        assert set(policy["risk_tables"]) == {"domain", "failure"}
+        assert set(policy["thresholds"]) == {"domain", "failure"}
         assert policy["target_error"] == 0.10 and policy["min_coverage"] == 0.40
 
     print("[7/9] cost-sensitive metrics")
@@ -135,6 +148,14 @@ def main() -> int:
     assert "cost" in compare
 
     print("[9/9] gate evaluation (fixture legacy delta is deliberately bad)")
+    # Bind the fixture gate copy to this disposable fixture manifest; never edit the
+    # production preregistration file from an infrastructure self-test.
+    gates_config = yaml.safe_load((ROOT / "validation" / "preregistered_gates.yaml").read_text(encoding="utf-8"))
+    import hashlib
+    manifest_bytes = (SPLIT / "split_manifest.json").read_bytes()
+    gates_config["preregistration"]["locked_manifest_sha256"] = hashlib.sha256(manifest_bytes).hexdigest()
+    fixture_gates = FIX / "preregistered_gates.fixture.yaml"
+    fixture_gates.write_text(yaml.safe_dump(gates_config, allow_unicode=True, sort_keys=False), encoding="utf-8")
     legacy = REPORTS / "legacy.fixture.json"
     legacy.write_text(json.dumps({
         "source": "fixture-only",
@@ -143,14 +164,14 @@ def main() -> int:
         "note": "Synthetic legacy delta used only to prove the gate can fail.",
     }, indent=2), encoding="utf-8")
     gates = run([str(TOOLS / "rw_gates.py"),
-                 "--gates", str(ROOT / "validation" / "preregistered_gates.yaml"),
+                 "--gates", str(fixture_gates),
                  "--compare", str(REPORTS / "compare.locked_test.json"),
                  "--base-cost", str(REPORTS / "multilingual.locked_test.cost.json"),
                  "--fine-cost", str(REPORTS / "laya-uk-tech-v1.locked_test.cost.json"),
                  "--base-abstention", str(REPORTS / "multilingual.locked_test.abstention.json"),
                  "--fine-abstention", str(REPORTS / "laya-uk-tech-v1.locked_test.abstention.json"),
                  "--legacy", str(legacy),
-                 "--manifest", str(SPLIT / "split_manifest.json"),
+                 "--manifest", str(SPLIT / "split_manifest.json"), "--fixture-mode",
                  "--report", str(REPORTS / "gates.fixture.json")],
                 allow_codes=(0, 1))
     result = read(REPORTS / "gates.fixture.json")
@@ -159,11 +180,11 @@ def main() -> int:
     assert legacy_gate["status"] == "fail", legacy_gate
     assert result["overall_status"] in {"fail", "incomplete"}
 
-    # The real split files must be untouched by the self-test.
-    for name in ("train.jsonl", "validation.jsonl", "calibration.jsonl", "locked_test.jsonl"):
+    # Existing real splits must remain byte-identical; absent files must stay absent.
+    for name in real_split_names:
         real = ROOT / "real_world" / name
-        if real.exists():
-            assert real.stat().st_size == 0, "self-test wrote into %s" % real
+        actual = hashlib.sha256(real.read_bytes()).hexdigest() if real.exists() else None
+        assert actual == real_split_snapshot[name], "self-test modified real split %s" % real
 
     print("\nSELFTEST PASS: all tools wired; results are fixture-only, not model quality.")
     return 0

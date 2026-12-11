@@ -17,9 +17,10 @@ overwriting a stock checkpoint.
 
 **What does not exist yet.**
 
-* Zero real incidents. `real_world/train.jsonl`, `validation.jsonl`,
-  `calibration.jsonl` and `locked_test.jsonl` are intentionally empty. They may only be
-  populated by adjudicated `record_origin: real_incident` rows.
+* Zero real incidents. The paths `real_world/train.jsonl`, `validation.jsonl`,
+  `calibration.jsonl` and `locked_test.jsonl` are not tracked in Git; `rw_split.py`
+  creates them locally only from adjudicated `record_origin: real_incident` rows.
+  These paths are ignored by Git so real incident records remain local.
 * No real locked-test result, no real calibration fit, no real model-quality claim.
 * No second training round. First collect data, then validate the existing checkpoints.
 

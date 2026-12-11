@@ -1,0 +1,28 @@
+name: Validation scaffold self-test
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  fixture-selftest:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install infrastructure-only dependency
+        shell: pwsh
+        run: python -m pip install --disable-pip-version-check "PyYAML>=6,<7"
+
+      - name: Run fixture self-test (no model, no GPU)
+        shell: pwsh
+        run: python real_world/tools/rw_selftest.py

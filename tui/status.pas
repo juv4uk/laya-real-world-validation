@@ -8,6 +8,50 @@ interface
 uses
   Classes, SysUtils, fpjson;
 
+procedure AppendWrappedLine(Lines: TStrings; const Value: string;
+  MaxWidth: Integer);
+var
+  Remaining, Part, FirstPrefix, ContinuationPrefix, Prefix: string;
+  IndentLength, BreakAt, AvailableWidth: Integer;
+  FirstLine: Boolean;
+begin
+  if MaxWidth < 20 then
+    MaxWidth := 20;
+  IndentLength := Length(Value) - Length(TrimLeft(Value));
+  FirstPrefix := Copy(Value, 1, IndentLength);
+  ContinuationPrefix := StringOfChar(' ', IndentLength);
+  Remaining := Copy(Value, IndentLength + 1, MaxInt);
+  FirstLine := True;
+
+  while True do
+  begin
+    if FirstLine then
+      Prefix := FirstPrefix
+    else
+      Prefix := ContinuationPrefix;
+    AvailableWidth := MaxWidth - Length(Prefix);
+    if AvailableWidth < 1 then
+      AvailableWidth := 1;
+    if Length(Remaining) <= AvailableWidth then
+    begin
+      Lines.Add(Prefix + Remaining);
+      Break;
+    end;
+
+    BreakAt := AvailableWidth;
+    while (BreakAt > 1) and (Remaining[BreakAt] <> ' ') do
+      Dec(BreakAt);
+    if BreakAt <= 1 then
+      BreakAt := AvailableWidth;
+
+    Part := Copy(Remaining, 1, BreakAt);
+    Lines.Add(Prefix + TrimRight(Part));
+    Delete(Remaining, 1, BreakAt);
+    Remaining := TrimLeft(Remaining);
+    FirstLine := False;
+  end;
+end;
+
 function BuildHealthSummary(Health: TJSONData; Online: Boolean): UnicodeString;
 function BuildHealthDetails(Health: TJSONData; const ApiUrl,
   SelectedProfile, LastStatus: UnicodeString; Online: Boolean): TStringList;
@@ -107,9 +151,10 @@ end;
 function BuildHealthDetails(Health: TJSONData; const ApiUrl,
   SelectedProfile, LastStatus: UnicodeString; Online: Boolean): TStringList;
 var
-  I, J: Integer;
+  I: Integer;
   Profiles, Loaded, Details, Spec: TJSONData;
   ProfileName: UnicodeString;
+  WrappedLines: TStringList;
 begin
   Result := TStringList.Create;
   Result.Add('СТАН BACKEND LAYA');
@@ -168,6 +213,15 @@ begin
   Result.Add('Завантажених профілів: ' +
     UTF8Encode(IntToStr(ArrayCount(Loaded))));
   Result.Add('Діагностичні поля, яких немає у відповіді /health, тут не вигадуються.');
+
+  WrappedLines := TStringList.Create;
+  try
+    for I := 0 to Result.Count - 1 do
+      AppendWrappedLine(WrappedLines, Result[I], 68);
+    Result.Assign(WrappedLines);
+  finally
+    WrappedLines.Free;
+  end;
 end;
 
 end.

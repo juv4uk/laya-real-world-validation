@@ -22,7 +22,7 @@ var
   AsciiOnly: Boolean = False;
 
 { Один рядок «підпис: значення» з вирівняним підписом. }
-function StatusLine(const Caption, ValueText: UnicodeString): UnicodeString;
+function FactLine(const Caption, ValueText: UnicodeString): UnicodeString;
 
 { Тіло панелі стану: усі поля /health.
   Data може бути nil — тоді панель чесно каже, що даних немає. }
@@ -112,7 +112,7 @@ begin
     Result := Result + ' ';
 end;
 
-function StatusLine(const Caption, ValueText: UnicodeString): UnicodeString;
+function FactLine(const Caption, ValueText: UnicodeString): UnicodeString;
 begin
   Result := PadRight(Caption + ':', CAPTION_WIDTH) + ' ' + ValueText + #13#10;
 end;
@@ -151,23 +151,23 @@ begin
   MaxLoaded := JsonInt(Data, 'max_loaded', 1);
   Loaded := JsonArrayCount(Data, 'loaded');
 
-  S := StatusLine('Пристрій', JsonText(Data, 'device', DashText));
-  S := S + StatusLine('У пам''яті',
+  S := FactLine('Пристрій', JsonText(Data, 'device', DashText));
+  S := S + FactLine('У пам''яті',
     IntToStr(Loaded) + ' / ' + IntToStr(MaxLoaded));
-  S := S + StatusLine('Типовий',
+  S := S + FactLine('Типовий',
     JsonText(Data, 'default_profile', DashText));
-  S := S + StatusLine('Автозавантаж.',
+  S := S + FactLine('Автозавантаж.',
     YesNo(JsonBool(Data, 'auto_load_default', False)));
-  S := S + StatusLine('Зареєстровано',
+  S := S + FactLine('Зареєстровано',
     IntToStr(JsonArrayCount(Data, 'registered')));
-  S := S + StatusLine('Автовизнач. задачі',
+  S := S + FactLine('Автовизнач. задачі',
     YesNo(JsonBool(Data, 'auto_task_detection', False)));
 
   ErrorText := HealthErrorText(Data);
   if ErrorText = '' then
-    S := S + StatusLine('Помилка', DashText)
+    S := S + FactLine('Помилка', DashText)
   else
-    S := S + StatusLine('Помилка', ErrorText);
+    S := S + FactLine('Помилка', ErrorText);
 
   { Метадані профілів із profiles.yaml через /health. }
   Details := FindData(Data, 'profile_details');
@@ -218,12 +218,12 @@ begin
     LastText := IntToStr(Last.AsInteger) + ' мс';
 
   S := 'Діагностика' + #13#10;
-  S := S + StatusLine('Версія', JsonText(Data, 'server_version', DashText));
-  S := S + StatusLine('Запитів',
+  S := S + FactLine('Версія', JsonText(Data, 'server_version', DashText));
+  S := S + FactLine('Запитів',
     IntToStr(JsonInt(Data, 'requests_total', 0)) + ' (збоїв: ' +
     IntToStr(JsonInt(Data, 'requests_failed', 0)) + ')');
-  S := S + StatusLine('Остання відповідь', LastText);
-  S := S + StatusLine('Конфігурація', JsonText(Data, 'config_path', DashText));
+  S := S + FactLine('Остання відповідь', LastText);
+  S := S + FactLine('Конфігурація', JsonText(Data, 'config_path', DashText));
   Result := S;
 end;
 

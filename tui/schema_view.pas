@@ -24,7 +24,8 @@ var
 { Повний огляд схеми: кожне питання, його тип, інструкція та всі мітки.
   Selected — мітка, обрана в останньому прогнозі (порожній рядок = немає).
   Обрана мітка позначається маркером '>'. }
-function SchemaPanel(Data: TJSONData; const Selected: UnicodeString): UnicodeString;
+function SchemaPanel(Data: TJSONData; const SelectedDomain,
+  SelectedFailure: UnicodeString): UnicodeString;
 
 { Скільки міток у питанні — для перевірок і для рядка стану. }
 function SchemaLabelCount(Data: TJSONData; const Question: string): Integer;
@@ -91,7 +92,8 @@ begin
   Result := FindData(Questions, Question) <> nil;
 end;
 
-function SchemaPanel(Data: TJSONData; const Selected: UnicodeString): UnicodeString;
+function SchemaPanel(Data: TJSONData; const SelectedDomain,
+  SelectedFailure: UnicodeString): UnicodeString;
 var
   S: UnicodeString;
   Questions, Node, Labels, Item: TJSONData;
@@ -137,7 +139,10 @@ begin
           S := S + '  мітки (' + IntToStr(LabelNames.Count) + '):' + #13#10;
           for J := 0 to LabelNames.Count - 1 do
           begin
-            if UnicodeString(LabelNames[J]) = Selected then
+            if ((Name = 'domain') and
+                (UnicodeString(LabelNames[J]) = SelectedDomain)) or
+               ((Name = 'failure') and
+                (UnicodeString(LabelNames[J]) = SelectedFailure)) then
               Marker := '> '
             else
               Marker := '  ';

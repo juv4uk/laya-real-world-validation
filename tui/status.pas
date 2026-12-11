@@ -1,4 +1,4 @@
-unit StatusView;
+unit Status;
 
 {$mode objfpc}{$H+}
 {$codepage utf8}

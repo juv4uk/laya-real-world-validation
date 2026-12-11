@@ -6,24 +6,8 @@ unit LayaStatus;
 interface
 
 uses
-  fpjson;
+  fpjson, UViews;
 
-procedure PopulateHealthPanel(ListBox: PListBox; Health: TJSONData;
-  const LastStatus: UnicodeString; MaxWidth: Integer);
-procedure ShowHealthDetails(Health: TJSONData;
-  const SelectedProfile: UnicodeString);
-
-implementation
-
-uses
-  Objects, UViews, UDialogs, UMenus, Classes, SysUtils;
-
-function JsonField(Parent: TJSONData; const Key: string): TJSONData;
-begin
-  Result := nil;
-  if (Parent <> nil) and (Parent.JSONType = jtObject) then
-    Result := TJSONObject(Parent).Find(Key);
-end;
 
 function JsonText(Parent: TJSONData; const Key: string;
   const DefaultValue: UnicodeString): UnicodeString;
@@ -182,6 +166,24 @@ begin
   end;
   AddLine(List, Count, Prefix + Remaining);
 end;
+
+procedure PopulateHealthPanel(ListBox: PListBox; Health: TJSONData;
+  const LastStatus: UnicodeString; MaxWidth: Integer);
+procedure ShowHealthDetails(Health: TJSONData;
+  const SelectedProfile: UnicodeString);
+
+implementation
+
+uses
+  Objects, UViews, UDialogs, UMenus, Classes, SysUtils;
+
+function JsonField(Parent: TJSONData; const Key: string): TJSONData;
+begin
+  Result := nil;
+  if (Parent <> nil) and (Parent.JSONType = jtObject) then
+    Result := TJSONObject(Parent).Find(Key);
+end;
+
 
 procedure AddArrayLines(List: PUnicodeStringCollection; var Count: Integer;
   const Title: UnicodeString; Value: TJSONData);

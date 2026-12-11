@@ -88,7 +88,7 @@ tui_source = (ROOT / "tui" / "laya-tui.pas").read_text(encoding="utf-8")
 # 1. Меню бренду лишається найпершим зліва і використовує знак, не літерал.
 
 # 2. Три режими показані й усі три мають константу.
-for constant in ("BRAND_BRAILLE", "BRAND_BLOCKS", "BRAND_ASCII"):
+for constant in ("BRAND_PLAIN", "BRAND_BRAILLE", "BRAND_BLOCKS"):
     assert f"{constant}: UnicodeString" in tui_source, f"немає константи {constant}"
 
 # 3. Типовий режим — braille: п'ять символів U+2800..U+28FF.
@@ -104,9 +104,11 @@ assert "6x4" in braille_line or "6x4" in tui_source, "у коментарі не
 assert "ЧОТИРИ рядки" in tui_source, "мусить бути застереження про 4 рядки"
 
 # 4. Відкат доступний і через аргумент, і через середовище.
-assert "LAYA_BRAND" in tui_source, "немає змінної середовища для відкату"
+assert "BRAND_PLAIN: UnicodeString = '(o)';" in tui_source, "типовий знак мусить бути (o)"
+assert "Result := BRAND_PLAIN;" in tui_source, "гілка за замовчуванням мусить віддавати (o)"
+assert "LAYA_BRAND" in tui_source, "немає змінної середовища для вибору режиму"
 assert "'--brand='" in tui_source, "немає аргументу --brand="
-assert "--brand braille|blocks|ascii" in tui_source, "--help мусить згадувати --brand"
+assert "--brand plain|braille|blocks" in tui_source, "--help мусить згадувати --brand"
 
 # 5. README показує той самий знак, що й код — інакше документація бреше.
 readme = (ROOT / "tui" / "README.md").read_text(encoding="utf-8")

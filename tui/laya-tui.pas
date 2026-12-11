@@ -390,7 +390,7 @@ begin
         NewItem('~В~ибрати модель', '', kbF4, cmLayaSelect, hcNoContext,
         NewItem('~З~авантажити профіль', '', kbF5, cmLayaLoad, hcNoContext,
         NewItem('~В~ивантажити профіль', '', kbF6, cmLayaUnload, hcNoContext,
-        NewItem('Детальний стан', '', kbF10, cmLayaHealth, hcNoContext,
+        NewItem('Детальний стан', '', kbF11, cmLayaHealth, hcNoContext,
         nil)))))),
       NewSubMenu('~З~апит', hcNoContext,
         NewMenu(
@@ -467,7 +467,7 @@ begin
   FMainWindow^.Insert(FProfileList);
 
   R.Assign(30, 2, ContentRight, 3);
-  FMainWindow^.Insert(New(PStaticText, Init(R, 'СТАН Laya / GET /health  |  F10 — деталі')));
+  FMainWindow^.Insert(New(PStaticText, Init(R, 'СТАН Laya / GET /health  |  F11 — деталі')));
 
   R.Assign(ContentRight, 3, ContentRight + 1, 8);
   FHealthScroll := New(PScrollBar, Init(R));

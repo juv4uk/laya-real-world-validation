@@ -132,7 +132,7 @@ assert "RefreshBackend;" in load_method, "F5 failures must re-read /health to ex
 assert "if FStartupLoadError <> '' then" in load_method
 assert "kbF8, cmLayaSchema" in tui
 assert "kbF9, cmLayaRawJson" in tui
-assert "kbF10, cmLayaHealth" in tui
+assert "kbF11, cmLayaHealth" in tui
 assert "kbF2, cmLayaRefresh" in tui
 assert "kbF3, cmLayaAsk" in tui
 assert "kbF4, cmLayaSelect" in tui

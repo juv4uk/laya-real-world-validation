@@ -125,6 +125,16 @@ begin
     Result := 'ні';
 end;
 
+function ProfileEnabledText(Entry: TJSONData): UnicodeString;
+var
+  Value: TJSONData;
+begin
+  Value := FindData(Entry, 'enabled');
+  if (Value = nil) or (Value.JSONType <> jtBoolean) then
+    Exit('NOT_VERIFIED');
+  Result := YesNo(Value.AsBoolean);
+end;
+
 function HealthErrorText(Data: TJSONData): UnicodeString;
 begin
   Result := JsonText(Data, 'load_error', '');
@@ -151,7 +161,13 @@ begin
   MaxLoaded := JsonInt(Data, 'max_loaded', 1);
   Loaded := JsonArrayCount(Data, 'loaded');
 
-  S := FactLine('Пристрій', JsonText(Data, 'device', DashText));
+  ErrorText := HealthErrorText(Data);
+  if ErrorText = '' then
+    S := FactLine('Помилка', DashText)
+  else
+    S := FactLine('!!! Помилка', '!!! ' + ErrorText);
+
+  S := S + FactLine('Пристрій', JsonText(Data, 'device', DashText));
   S := S + FactLine('У пам''яті',
     IntToStr(Loaded) + ' / ' + IntToStr(MaxLoaded));
   S := S + FactLine('Типовий',
@@ -163,13 +179,7 @@ begin
   S := S + FactLine('Автовизнач. задачі',
     YesNo(JsonBool(Data, 'auto_task_detection', False)));
 
-  ErrorText := HealthErrorText(Data);
-  if ErrorText = '' then
-    S := S + FactLine('Помилка', DashText)
-  else
-    S := S + FactLine('Помилка', ErrorText);
-
-  { Метадані профілів із profiles.yaml через /health. }
+  { Метадані всіх профілів із profiles.yaml через /health. }
   Details := FindData(Data, 'profile_details');
   if (Details <> nil) and (Details.JSONType = jtObject) then
   begin
@@ -185,13 +195,11 @@ begin
         begin
           Entry := TJSONObject(Details).Find(Names[I]);
           S := S + '  ' + UnicodeString(Names[I]);
-          if JsonBool(Entry, 'enabled', True) then
-            S := S + ' [увімкнено]'
-          else
-            S := S + ' [вимкнено]';
+          S := S + ' [enabled: ' + ProfileEnabledText(Entry) + ']';
           S := S + #13#10;
-          S := S + '      роль: ' + JsonText(Entry, 'role', DashText) + #13#10;
-          S := S + '      ' + JsonText(Entry, 'description', DashText) + #13#10;
+          S := S + '      source: ' + JsonText(Entry, 'source', 'NOT_VERIFIED') + #13#10;
+          S := S + '      роль: ' + JsonText(Entry, 'role', 'NOT_VERIFIED') + #13#10;
+          S := S + '      ' + JsonText(Entry, 'description', 'NOT_VERIFIED') + #13#10;
         end;
       end;
     finally

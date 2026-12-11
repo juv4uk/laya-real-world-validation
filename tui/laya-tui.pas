@@ -867,6 +867,9 @@ begin
   except
     on E: Exception do
     begin
+      // The backend records the root cause in /health.load_error before
+      // returning HTTP 500. Re-fetch health so the persistent panel exposes it.
+      RefreshBackend;
       FLastStatus := 'Помилка завантаження: ' + UnicodeString(E.Message);
       UpdateInfo;
     end;

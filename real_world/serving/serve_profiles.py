@@ -66,11 +66,9 @@ def _profile_details(profiles: Mapping[str, Any]) -> Dict[str, Dict[str, Any]]:
         spec = raw_spec if isinstance(raw_spec, Mapping) else {}
         metadata = {
             key: _jsonable(spec[key])
-            for key in ("source", "role", "description")
+            for key in ("source", "role", "description", "enabled")
             if key in spec
         }
-        # Match ProfileService's existing enabled-profile default.
-        metadata["enabled"] = bool(spec.get("enabled", True))
         details[str(name)] = metadata
     return details
 

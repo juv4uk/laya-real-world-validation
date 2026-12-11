@@ -1,113 +1,117 @@
-# Ручне head-only навчання Laya через GitHub Actions
+# Ручне CPU fine-tuning Laya через GitHub Actions
 
-Цей workflow — інструмент контрольованого дослідження, а не production-процес. Він запускається тільки вручну через workflow_dispatch з гілки master. Push та pull request не запускають навчання.
+Цей workflow запускає head-only fine-tuning на стандартному GitHub-hosted Linux CPU runner. Для першої перевірки не потрібні CUDA, NVIDIA driver або self-hosted runner.
 
-> **Безпечний режим за замовчуванням:** operation=dry-run. Реальне навчання потребує operation=train і confirm_synthetic_training=true. Навчається лише decision head із --freeze-encoder; encoder та stock checkpoint не перезаписуються.
+Він є інструментом контрольованого дослідження, а не production-процесом. Workflow запускається тільки вручну через `workflow_dispatch` з гілки `master`. Push та pull request не запускають навчання.
 
-## 1. Рекомендований варіант зараз: власний Windows GPU runner
+> **Безпечний режим за замовчуванням:** `operation=dry-run`. Реальне навчання потребує `operation=train`, `confirm_synthetic_training=true` і `upload_checkpoint_artifact=true`. Encoder заморожений через `--freeze-encoder`; оновлюється тільки decision head.
 
-Поточна машина вже перевірена з такими параметрами:
+## 1. Чому CPU runner достатній для першої спроби
 
-- NVIDIA GTX 1050 Ti, 4 GB, compute capability 6.1;
-- драйвер 582.78;
-- PyTorch 2.14.1+cu126, CUDA 12.6;
-- Laya 0.6.0;
-- успішний CUDA smoke test та inference на cuda:0.
+Попередній fine-tuning:
+- завантажував multilingual checkpoint із файлом ваг близько 644 МБ;
+- використовував 126 train JSONL rows і 30 validation rows;
+- мав 227 training items після calibration split;
+- виконував 232 optimizer updates за 8 epochs;
+- використовував `--freeze-encoder`, micro-batch 2 та grad accumulation 4.
 
-У GitHub відкрий:
+Під час head-only fine-tuning encoder усе ще виконує forward pass, але його ваги не оновлюються і backward pass через encoder не потрібен. Отже, CPU може навчати класифікаційну голову без CUDA; головний невідомий параметр — час виконання. Саме його ми маємо виміряти на першому повному CPU run.
 
-**Settings → Actions → Runners → New self-hosted runner → Windows → x64**
+Для приватного репозиторію GitHub стандартний `ubuntu-latest` runner зараз має 2 vCPU, 8 GB RAM та 14 GB SSD. Це не GPU larger runner і не self-hosted машина.
 
-Завантаж runner за інструкціями GitHub. Під час конфігурації додай custom label laya-gpu. Windows та x64 labels GitHub додає автоматично.
+Джерела:
+- [Вибір runner та характеристики standard hosted runners](https://docs.github.com/en/actions/how-tos/write-workflows/choose-where-workflows-run/choose-the-runner-for-a-job)
+- [GitHub-hosted runners reference](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)
+- [Laya 0.6.0 train CLI](https://github.com/NandhaKishorM/laya/blob/v0.6.0/laya/train_cli.py)
 
-Приклад команди конфігурації (токен треба отримати в GitHub UI):
+## 2. Вартість
 
-~~~powershell
-.\config.cmd --url https://github.com/juv4uk/laya-real-world-validation --token <TEMPORARY_TOKEN> --labels laya-gpu
-~~~
+Репозиторій приватний. GitHub-hosted CPU runner використовує включений compute allowance акаунта; після його вичерпання додаткова робота тарифікується. У поточній документації базовий Linux x64 runner має ставку $0.006 за хвилину. Фактичні умови залежать від плану та залишку квоти.
 
-Не вставляй тимчасовий токен у чат, workflow, README або репозиторій.
+GitHub офіційно описує правила:
+- [GitHub Actions billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions)
+- [Billing and usage](https://docs.github.com/en/actions/concepts/billing-and-usage)
 
-Запускай runner під тим самим Windows-обліковим записом, де доступний NVIDIA driver і де має зберігатися результат. Якщо встановлюєш runner як службу, перевір її Log On account: служба не обов'язково використовує твій профіль Windows або його Hugging Face cache.
+Ми не задаємо автоматичного розкладу або запуску на push, щоб не витрачати квоту без явного ручного запуску.
 
-Вимоги:
-- runner має бути online та idle;
-- nvidia-smi повинен працювати від імені runner account;
-- labels мають містити self-hosted, windows, x64, laya-gpu;
-- не дозволяй цьому runner виконувати довільні workflow з неперевірених fork або pull request.
+## 3. Як запустити
 
-Для self-hosted runner checkpoint за замовчуванням залишається локально:
-
-~~~text
-%USERPROFILE%\LayaTrainingRuns\run-<run-id>-attempt-<attempt>-seed-<seed>\
-~~~
-
-GitHub не виставляє плату за хвилини GitHub-hosted runner у цьому варіанті; власник оплачує електроенергію та утримання власної машини.
-
-## 2. На майбутнє: GitHub-hosted GPU larger runner
-
-GitHub документує GPU larger runners із NVIDIA Tesla T4 16 GB. Вони доступні організаціям на відповідних планах GitHub Team або GitHub Enterprise Cloud. Цей репозиторій зараз належить особистому акаунту, тому hosted GPU larger runner не слід вважати доступним у поточній конфігурації.
-
-Щоб скористатися ним:
-1. Репозиторій має бути в організації з відповідним планом та доступом до larger runners.
-2. В організації створюється Windows GPU larger runner із назвою/label laya-gpu-t4-windows.
-3. У workflow вибирається runner_target=github-larger-gpu.
-
-Документація:
-- [GPU larger runners](https://docs.github.com/en/actions/reference/runners/larger-runners)
-- [Керування larger runners](https://docs.github.com/en/actions/how-tos/manage-runners/larger-runners)
-- [Тарифи larger runners](https://docs.github.com/en/billing/reference/actions-runner-pricing)
-
-Поточні опубліковані ставки для T4 larger runners: Linux — $0.052/хв, Windows — $0.102/хв. Перед запуском перевір тариф та доступність у GitHub Billing: вони залежать від плану й налаштувань організації.
-
-GitHub-hosted runner є тимчасовим. Тому workflow блокує реальне навчання на ньому, якщо upload_checkpoint_artifact не ввімкнено. Це окрема згода на відправлення отриманих ваг у приватний GitHub Actions artifact. Артефакт зберігається 7 днів; це не commit і не Git LFS. Якщо не хочеш передавати ваги GitHub, використовуй self-hosted runner і залишай checkbox вимкненим.
-
-## 3. Як запускати
-
-1. Переконайся, що workflow присутній у master.
-2. GitHub → Actions → **Laya manual head-only fine-tuning** → Run workflow.
-3. Branch: master.
+1. Переконайся, що workflow уже є у гілці `master`.
+2. Відкрий GitHub → Actions → **Laya manual CPU head-only fine-tuning** → Run workflow.
+3. Branch: `master`.
 4. Перший запуск:
-   - runner_target=self-hosted-gpu;
-   - operation=dry-run;
-   - seed=44;
-   - обидва checkbox — false.
-5. Переконайся, що dry-run пройшов та CUDA 12.6 GPU smoke test успішний.
-6. Лише для окремого експерименту на синтетичних даних вибери operation=train і явно підтверди confirm_synthetic_training.
+   - `operation=dry-run`;
+   - `seed=44`;
+   - `confirm_synthetic_training=false`;
+   - `upload_checkpoint_artifact=false`.
+5. Dry-run перевірить CPU stack, dataset schema та параметри laya-train, але не завантажуватиме модельні ваги й не тренуватиме модель.
+6. Для окремого повного експерименту на синтетичних даних:
+   - вибери `operation=train`;
+   - встанови `confirm_synthetic_training=true`;
+   - встанови `upload_checkpoint_artifact=true`, щоб checkpoint не загубився після знищення тимчасового runner.
 
-Workflow завжди:
-- перевіряє, що запущений з master;
-- створює окреме тимчасове Python 3.12 середовище;
-- встановлює torch 2.14.1 із CUDA 12.6 та laya 0.6.0;
-- перевіряє nvidia-smi, CUDA runtime, реальну GPU-операцію та версії;
-- перевіряє, що train і validation записи позначені synthetic_authored;
-- виконує обов'язковий laya-train --dry-run;
-- у режимі train використовує multilingual, --freeze-encoder, soft-CE та зафіксовані параметри;
-- перевіряє, що checkpoint завантажується через laya.load(..., device="cuda") і має параметри на CUDA.
+Починай із seed 44. Seeds 42 і 43 — історичні експерименти та контрольна реплікація.
 
-## 4. Дані та незмінність
+## 4. Що workflow робить
 
-Workflow використовує тільки tracked файли:
-- data/train.jsonl;
-- data/validation.jsonl.
+- використовує стандартний `ubuntu-latest` CPU runner;
+- створює ізольоване Python 3.12 середовище у `RUNNER_TEMP`;
+- встановлює `torch==2.14.1` CPU build та `laya==0.6.0` через uv;
+- обмежує BLAS/OpenMP до двох потоків відповідно до runner;
+- кешує Hugging Face multilingual checkpoint між успішними запусками;
+- перевіряє CPU runtime та виконує просту CPU tensor operation;
+- перевіряє тільки tracked `data/train.jsonl` і `data/validation.jsonl`;
+- приймає лише записи, де `meta.provenance=synthetic_authored`;
+- обов'язково виконує `laya-train --dry-run`;
+- у режимі train використовує `--base multilingual`, `--freeze-encoder`, `--loss soft-ce`, `--device cpu` та попередні параметри експерименту;
+- після навчання завантажує новий checkpoint через `laya.load(..., device="cpu")` і перевіряє CPU placement.
 
-Кожний рядок має містити meta.provenance=synthetic_authored. Workflow **не читає** real_world/intake.jsonl, реальні split-и, predictions, calibration або locked test. Реальні дані не передаються runner-у і не завантажуються як artifacts.
+Job має timeout 240 хвилин. Це верхня межа, а не прогноз часу виконання. Перший run також може витратити час на завантаження 644-МБ базового checkpoint; наступні запуски можуть використати Actions cache.
 
-Workflow:
-- не змінює .venv, .venv-cu126, системний Python або CUDA;
+## 5. Куди потрапляє checkpoint
+
+Hosted runner тимчасовий: після завершення job його диск знищується.
+
+Тому для `operation=train` workflow вимагає окреме підтвердження `upload_checkpoint_artifact=true`. Результат буде опублікований як приватний GitHub Actions artifact зі строком зберігання 7 днів. Назва включає seed і run ID.
+
+Checkpoint може мати розмір понад 640 МБ. Перевір доступну квоту Actions artifact storage у GitHub Billing перед повним навчанням. Ваги не комітяться в Git і не додаються до Git LFS.
+
+Якщо не хочеш завантажувати checkpoint у GitHub, залишся на dry-run або використовуй окремо налаштований self-hosted runner із локальним сховищем — цей workflow зараз спеціально орієнтований на hosted CPU runner.
+
+## 6. Захист даних і незмінність
+
+Workflow використовує виключно:
+- `data/train.jsonl`;
+- `data/validation.jsonl`.
+
+Він не читає:
+- `real_world/intake.jsonl`;
+- реальні train/validation/calibration/locked splits;
+- predictions;
+- legacy locked data;
+- звіти реальних інцидентів.
+
+Тому приватні інциденти не передаються в GitHub-hosted runner. У цьому workflow нема доступу на запис до repository contents, немає commit/push та немає автоматичного deploy.
+
+Він також:
 - не змінює stock multilingual checkpoint;
 - не запускає повне encoder fine-tuning;
-- не використовує test split для підбору;
-- не комітить ваги до Git;
-- не має автоматичного deploy;
-- не має concurrency-cancel policy: окремі ручні запуски не скасовують один одного.
+- не використовує синтетичний test split для налаштування;
+- не змінює локальні Windows середовища;
+- не встановлює CUDA;
+- не створює concurrency-cancel policy.
 
-Self-hosted результат за замовчуванням залишається на локальному диску. Якщо ввімкнути upload_checkpoint_artifact, checkpoint буде передано в GitHub Actions artifact — це свідомий виняток, не поведінка за замовчуванням.
+## 7. Як тлумачити результат
 
-## 5. Межі
+Успішний dry-run доводить тільки те, що CPU середовище та навчальний dataset shape пройшли попередню перевірку.
 
-Успішний job доводить, що навчальний контур виконався, а checkpoint завантажується. Він **не** доводить поліпшення якості, production readiness або достовірність на реальних інцидентах. Поточний датасет синтетичний.
+Успішний train job доводить, що на цьому runner відбулося head-only навчання і checkpoint завантажується на CPU. Він **не** доводить покращення якості, production readiness або точність на реальних інцидентах.
 
-Реальне навчання на реальних даних можливе тільки після окремого збору, анотації, locked split, калібрування та preregistered Real-World Validation.
+Після першого запуску зафіксуй:
+- фактичний час CPU training;
+- максимальне використання RAM;
+- розмір checkpoint artifact;
+- чи завершилося навчання без помилок;
+- результати незалежної оцінки тим самим evaluation protocol.
 
-На першому етапі достатньо dry-run для перевірки runner і середовища.
+Поточні дані синтетичні. Real-World Validation залишається окремим процесом і не використовує цей workflow для автоматичного навчання на реальних записах.

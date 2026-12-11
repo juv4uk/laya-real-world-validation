@@ -20,13 +20,22 @@ const
   cmLayaSelect = 1106;
   cmLayaCopy = 1107;
 
-  // Бренд-знак Vyshnia: дві вишні на спільній гілці з черешком.
-  // Меню-бар Free Vision має висоту один рядок, тому багаторядковий
-  // піксельний малюнок там фізично не розміщується. Знак складено з
-  // двох глифів, які вже гарантовані терміналу: U+25CF (коло) і
-  // U+2534 (стик рамки, його TUI і так малює). Див. tui/README.md.
-  BRAND_MARK_UNICODE = '●┴●';
-  // Текстовий fallback для терміналів і шрифтів без цих глифів.
+  // Бренд-знак Vyshnia: дві вишні з листочком, 1-bit pixel art.
+  //
+  // Меню-бар Free Vision має висоту один рядок, але braille-клітинка
+  // (U+2800..U+28FF) сама є полотном 2x4 пікселі, тож три клітинки
+  // дають справжній бітмап 6x4 у межах одного рядка:
+  //
+  //   ....##   <- листок
+  //   ...#.#
+  //   ##..##   <- дві вишні
+  //   ##..##
+  //
+  // Ширина: braille має East Asian Width = Neutral, тому завжди рівно
+  // одна клітинка на гліф. Ambiguous-глифи (U+25CF, U+2534) у частині
+  // терміналів займають дві клітинки й зсувають меню.
+  BRAND_MARK_UNICODE = '⣤⠐⣽';
+  // Текстовий fallback для терміналів і шрифтів без braille.
   BRAND_MARK_ASCII = 'o-o';
 
 type
@@ -364,8 +373,8 @@ begin
   R.B.Y := R.A.Y + 1;
 
   // The brand menu is the leftmost item, like the Apple menu in macOS.
-  // BrandMark is `●┴●` by default and falls back to ASCII `o-o` when the
-  // terminal font lacks those glyphs; see --ascii-logo.
+  // BrandMark is the braille cherry pair by default and falls back to
+  // ASCII `o-o` when the terminal font lacks braille; see --ascii-logo.
   Items := NewSubMenu(BrandMark + ' ~V~yshnia', hcNoContext,
     NewMenu(
       NewItem('~П~ро Vyshnia Terminal', '', kbNoKey, cmLayaAbout, hcNoContext,

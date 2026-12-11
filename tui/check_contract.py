@@ -96,6 +96,13 @@ for field in (
 for required in ("questions", "type", "instructions", "criteria", ">>> [ОБРАНО]", "LastChoice"):
     assert required in schema_view, f"schema view is missing {required}"
 questions = runpy.run_path(str(ROOT / "scripts" / "schema.py"))["QUESTIONS"]
+assert set(questions) == {"domain", "failure"}
+assert len(questions["domain"]["criteria"]) == 6
+assert len(questions["failure"]["criteria"]) == 8
+assert status.startswith("unit Status;")
+assert schema_view.startswith("unit Schema_View;")
+assert "procedure AppendWrappedLine" in status.split("implementation", 1)[1]
+assert "Status, Schema_View;" in tui
 pascal_sources = tui + "\n" + status + "\n" + schema_view
 for task in questions.values():
     for label, description in task["criteria"].items():

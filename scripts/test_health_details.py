@@ -57,10 +57,16 @@ def fake_service() -> SimpleNamespace:
         requests_failed=0,
         last_response_ms=None,
         config_path="real_world/serving/profiles.yaml",
-        profile_names=sorted(SPECS),
-        profile_specs=SPECS,
-        router=SimpleNamespace(loaded=["laya-uk-tech-v1"],
-                               registered=sorted(SPECS)),
+        profile_names=["laya-uk-tech-v1", "multilingual"],
+        profile_specs={
+            name: spec for name, spec in SPECS.items()
+            if spec.get("enabled", True)
+        },
+        configured_profile_specs=SPECS,
+        router=SimpleNamespace(
+            loaded=["laya-uk-tech-v1"],
+            registered=["laya-uk-tech-v1", "multilingual"],
+        ),
     )
 
 
@@ -80,22 +86,45 @@ def test_profile_details_carry_metadata() -> None:
     assert entry["enabled"] is True
     assert entry["source"] == "artifacts/laya-multilingual-uk-tech-v1"
     assert details["laya-uk-tech-v1-seed43"]["enabled"] is False
+    assert set(details) == set(SPECS), "disabled profiles must remain visible"
+    assert "laya-uk-tech-v1-seed43" not in ProfileService.health(
+        SimpleNamespace(**{
+            **vars(fake_service()),
+            "configured_profile_specs": {
+                "multilingual": SPECS["multilingual"],
+                "laya-uk-tech-v1": SPECS["laya-uk-tech-v1"],
+                "laya-uk-tech-v1-seed43": SPECS["laya-uk-tech-v1-seed43"],
+            },
+        })
+    )["profiles"], "existing profiles list keeps its enabled-only semantics"
 
 
-def test_missing_metadata_becomes_none_not_invented() -> None:
+def test_missing_metadata_keys_are_omitted_not_invented() -> None:
     details = build_profile_details({"bare": {"source": "x"}})
-    assert details["bare"] == {
-        "role": None, "description": None, "enabled": True, "source": "x",
-    }, "absent metadata must be None, never invented"
-
-
-def test_load_error_is_surfaced() -> None:
-    service = fake_service()
-    service.load_error = "RuntimeError: checkpoint incomplete"
-    payload = ProfileService.health(service)
-    assert payload["load_error"] == "RuntimeError: checkpoint incomplete", (
-        "load_error must reach the client verbatim"
+    assert details["bare"] == {"source": "x"}, (
+        "absent metadata keys must remain absent"
     )
+
+
+def test_failed_load_persists_error_in_health() -> None:
+    service = fake_service()
+
+    def fail_checkpoint(_profile: str) -> None:
+        raise RuntimeError("synthetic checkpoint failure")
+
+    service._validate_local_checkpoint = fail_checkpoint
+    with_error = False
+    try:
+        ProfileService.load(service, "laya-uk-tech-v1")
+    except RuntimeError as exc:
+        with_error = True
+        assert str(exc) == "synthetic checkpoint failure"
+    assert with_error, "the real ProfileService.load method must raise"
+
+    payload = ProfileService.health(service)
+    assert payload["load_error"] == (
+        "RuntimeError: synthetic checkpoint failure"
+    ), "failed ProfileService.load must persist its exact reason in /health"
 
 
 def test_auto_task_detection_is_surfaced() -> None:

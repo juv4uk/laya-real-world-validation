@@ -422,10 +422,12 @@ begin
   FDefaultProfile := '';
   FStartupLoadError := '';
   FDevice := '—';
+  FLastDomainLabel := '';
+  FLastFailureLabel := '';
+  FLastRawJson := '';
   FOnline := False;
   BuildWorkspace;
   RefreshBackend;
-  RefreshSchema;
 end;
 
 destructor TLayaApp.Done;
@@ -808,6 +810,54 @@ begin
   Dialog^.Insert(New(PButton, Init(R, 'OK', cmOK, bfDefault)));
   DeskTop^.ExecView(Dialog);
   Dispose(Dialog, Done);
+end;
+
+procedure TLayaApp.ShowSchema;
+var
+  R: Objects.TRect;
+  Dialog: PDialog;
+  Scroll: PScrollBar;
+  Viewer: PListBox;
+  Data: TJSONData;
+  SchemaText: UnicodeString;
+begin
+  if not FOnline then
+  begin
+    FLastStatus := 'Backend недоступний: неможливо отримати /schema.';
+    UpdateInfo;
+    Exit;
+  end;
+
+  try
+    Data := ParseJson(HttpGet('/schema'));
+    try
+      SchemaText := SchemaPanel(Data, FLastDomainLabel, FLastFailureLabel);
+    finally
+      Data.Free;
+    end;
+
+    R.Assign(2, 1, 78, 23);
+    Dialog := New(PDialog, Init(R, 'Канонічна схема запитань Laya'));
+    if Dialog = nil then
+      Exit;
+    R.Assign(73, 3, 74, 20);
+    Scroll := New(PScrollBar, Init(R));
+    R.Assign(2, 3, 73, 20);
+    Viewer := New(PListBox, Init(R, 1, Scroll));
+    Dialog^.Insert(Scroll);
+    Dialog^.Insert(Viewer);
+    Viewer^.NewList(BuildTextLines(SchemaText, 68));
+    Viewer^.FocusItemNum(0);
+    R.Assign(31, 20, 45, 22);
+    Dialog^.Insert(New(PButton, Init(R, '~З~акрити', cmCancel, bfDefault)));
+    Desktop^.ExecView(Dialog);
+    Dispose(Dialog, Done);
+    FLastStatus := 'Огляд канонічної схеми /schema завершено.';
+  except
+    on E: Exception do
+      FLastStatus := 'Не вдалося відобразити /schema: ' + UnicodeString(E.Message);
+  end;
+  UpdateInfo;
 end;
 
 procedure TLayaApp.RefreshBackend;

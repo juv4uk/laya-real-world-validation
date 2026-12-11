@@ -32,12 +32,42 @@ tui = (ROOT / "tui" / "laya-tui.pas").read_text(encoding="utf-8")
 menu = tui.split("procedure TLayaApp.InitMenuBar;", 1)[1].split(
     "procedure TLayaApp.InitStatusLine;", 1
 )[0]
-assert "NewSubMenu('o-o ~V~yshnia'" in menu, "Vyshnia must be the leftmost brand menu"
-assert menu.index("NewSubMenu('o-o ~V~yshnia'") < menu.index(
+assert "NewSubMenu(VyshniaMenuCaption, hcNoContext" in menu, "Vyshnia must use the native menu caption as the leftmost item"
+assert menu.index("NewSubMenu(VyshniaMenuCaption") < menu.index(
     "NewSubMenu('~М~одель'"
 ) < menu.index("NewSubMenu('~З~апит'"), "brand menu must precede application menus"
 assert "NewItem('~П~ро Vyshnia Terminal'" in menu
 assert "Vyshnia Terminal — Laya" in tui
+
+# The chosen logo is a literal 1-bit 8x4 mask carried by four one-cell Braille glyphs.
+import re
+mark_match = re.search(
+    r"VYSHNIA_MENU_CAPTION_BRAILLE\s*=\s*'([^']*)'", tui
+)
+assert mark_match, "the native Braille brand caption must be declared"
+mark = mark_match.group(1).split(" ", 1)[0]
+assert len(mark) == 4, "the compact logo must use four Braille cells"
+assert all(0x2800 <= ord(char) <= 0x28FF for char in mark), "logo must use Braille Pattern code points"
+dot_bits = ((0x01, 0x08), (0x02, 0x10), (0x04, 0x20), (0x40, 0x80))
+decoded_rows = []
+for row in range(4):
+    line = ""
+    for char in mark:
+        value = ord(char) - 0x2800
+        for col, bit in enumerate(dot_bits[row]):
+            line += "#" if value & bit else "."
+    decoded_rows.append(line)
+assert decoded_rows == [
+    "....##..",
+    "...###..",
+    "..##.##.",
+    ".###.###",
+], "Braille code points must decode to the ratified 8x4 pixel mark"
+assert "VYSHNIA_ASCII_BRAND" in tui, "an explicit ASCII fallback must be available"
+assert "GetConsoleOutputCP = 65001" in tui, "Windows must check UTF-8 console output"
+assert "LC_ALL" in tui and "LC_CTYPE" in tui and "TERM" in tui, "Linux locale/terminal fallback checks must exist"
+for shortcut in ("kbF2", "kbF3", "kbF4", "kbF5", "kbF6", "kbF7", "kbAltX"):
+    assert shortcut in tui, f"existing shortcut must remain present: {shortcut}"
 http_get = tui.split("function HttpGet(const Path: string): UTF8String;", 1)[1].split(
     "function HttpPost(const Path: string; const Body: UTF8String): UTF8String;", 1
 )[0]

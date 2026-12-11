@@ -1,5 +1,7 @@
 """Source-contract checks for the Free Vision TUI/backend boundary."""
 import ast
+import subprocess
+import sys
 import re
 from pathlib import Path
 
@@ -93,9 +95,13 @@ for constant in ("BRAND_BRAILLE", "BRAND_BLOCKS", "BRAND_ASCII"):
 braille_line = next(
     line for line in tui_source.splitlines() if line.strip().startswith("BRAND_BRAILLE")
 )
-assert braille_line.count("#$28") == 5, (
-    "знак мусить бути рівно 5 символів braille — по одній клітинці кожен"
+assert braille_line.count("#$28") == 3, (
+    "знак мусить бути рівно 3 символи braille — по одній клітинці кожен"
 )
+# Клітинка braille вміщає рівно 4 рядки пікселів. П'ятий загубився б мовчки,
+# тому висота сітки мусить бути не більша за 4.
+assert "6x4" in braille_line or "6x4" in tui_source, "у коментарі немає розміру сітки"
+assert "ЧОТИРИ рядки" in tui_source, "мусить бути застереження про 4 рядки"
 
 # 4. Відкат доступний і через аргумент, і через середовище.
 assert "LAYA_BRAND" in tui_source, "немає змінної середовища для відкату"
@@ -105,7 +111,7 @@ assert "--brand braille|blocks|ascii" in tui_source, "--help мусить зга
 # 5. README показує той самий знак, що й код — інакше документація бреше.
 readme = (ROOT / "tui" / "README.md").read_text(encoding="utf-8")
 codes = re.findall(r"#\$([0-9A-Fa-f]{4})", braille_line)
-assert len(codes) == 5, "у константі мусить бути п'ять кодів"
+assert len(codes) == 3, "у константі мусить бути три коди"
 mark = "".join(chr(int(code, 16)) for code in codes)
 assert mark in readme, f"README мусить показувати той самий знак: {mark!r}"
 
@@ -125,5 +131,14 @@ brand_body = decoded.split("function BrandMark: UnicodeString;", 1)[1].split(
 assert brand_body.lower().count("begin") == brand_body.lower().count("end"), (
     "у BrandMark незбалансовані begin/end"
 )
+
+# Знак мусить відтворюватися зі своєї піксельної сітки й збігатися з Pascal.
+mark_preview = ROOT / "tui" / "mark_preview.py"
+assert mark_preview.is_file(), "немає tui/mark_preview.py — знак не перевірити"
+preview = subprocess.run(
+    [sys.executable, str(mark_preview)], capture_output=True, text=True, timeout=60
+)
+assert preview.returncode == 0, f"mark_preview.py впав: {preview.stderr[:300]}"
+assert "збігається" in preview.stdout, "сітка й константа в Pascal розійшлися"
 
 print("VYSHNIA_BRAND_CONTRACT=PASS")

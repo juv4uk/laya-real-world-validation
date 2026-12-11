@@ -87,16 +87,9 @@ def test_profile_details_carry_metadata() -> None:
     assert entry["source"] == "artifacts/laya-multilingual-uk-tech-v1"
     assert details["laya-uk-tech-v1-seed43"]["enabled"] is False
     assert set(details) == set(SPECS), "disabled profiles must remain visible"
-    assert "laya-uk-tech-v1-seed43" not in ProfileService.health(
-        SimpleNamespace(**{
-            **vars(fake_service()),
-            "configured_profile_specs": {
-                "multilingual": SPECS["multilingual"],
-                "laya-uk-tech-v1": SPECS["laya-uk-tech-v1"],
-                "laya-uk-tech-v1-seed43": SPECS["laya-uk-tech-v1-seed43"],
-            },
-        })
-    )["profiles"], "existing profiles list keeps its enabled-only semantics"
+    assert "laya-uk-tech-v1-seed43" not in payload["profiles"], (
+        "the existing profiles list must retain enabled-only semantics"
+    )
 
 
 def test_missing_metadata_keys_are_omitted_not_invented() -> None:

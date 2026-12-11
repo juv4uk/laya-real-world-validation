@@ -64,6 +64,7 @@ jobs:
           fpc -va -B -FE"$RUNNER_TEMP" -FU"$RUNNER_TEMP/fpc-units" \
             -otui-laya tui/laya-tui.pas 2>&1 | tee "$RUNNER_TEMP/fpc-build.log"
           grep -q "UDrivers" "$RUNNER_TEMP/fpc-build.log"
+          "$RUNNER_TEMP/tui-laya" --brand-selftest
 
   # Use the official Win64-native compiler snapshot on a hosted Windows runner.
   # The archive contains fpc.exe and ppcx64.exe under bin/x86_64-win64.
@@ -137,6 +138,12 @@ jobs:
             throw "The Win64 TUI executable failed its --help smoke test."
           }
           Write-Host ($Help -join "`n")
+
+          $BrandTest = & $Exe --brand-selftest 2>&1
+          if ($LASTEXITCODE -ne 0 -or (($BrandTest -join "`n") -notmatch "PASS: Braille mark")) {
+            throw "The Vyshnia brand mark width/fallback self-test failed."
+          }
+          Write-Host ($BrandTest -join "`n")
 
       - name: Run canonical TUI in offline Windows console
         shell: pwsh

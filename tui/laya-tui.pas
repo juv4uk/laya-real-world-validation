@@ -351,23 +351,23 @@ begin
   FProfiles.Free;
 end;
 
+function BrandMenuCaption: UnicodeString;
+begin
+  if UseAsciiBrand then
+    Result := BRAND_MARK_ASCII + ' ~V~yshnia'
+  else
+    Result := BRAND_MARK_BRAILLE + ' ~V~yshnia';
+end;
 procedure TLayaApp.InitMenuBar;
 var
   R: Objects.TRect;
   Items: PMenuItem;
-  BrandLabel: UnicodeString;
 begin
   GetExtent(R);
   R.B.Y := R.A.Y + 1;
 
-  // The brand menu remains first. Braille Patterns render the 8x4 1-bit mark;
-  // --brand-ascii / VYSHNIA_BRAND=ascii preserves a plain-text fallback.
-  if UseAsciiBrand then
-    BrandLabel := BRAND_MARK_ASCII + ' ~V~yshnia'
-  else
-    BrandLabel := BRAND_MARK_BRAILLE + ' ~V~yshnia';
-
-  Items := NewSubMenu(BrandLabel, hcNoContext,
+  // The brand menu remains first; both display and self-test use one caption helper.
+  Items := NewSubMenu(BrandMenuCaption, hcNoContext,
     NewMenu(
       NewItem('~П~ро Vyshnia Terminal', '', kbNoKey, cmLayaAbout, hcNoContext,
       NewItem('~В~ихід', '', kbAltX, cmQuit, hcNoContext, nil))),
@@ -1112,9 +1112,27 @@ begin
       UseAsciiBrand := True
     else if ParamStr(I) = '--brand-braille' then
       UseAsciiBrand := False
+    else if ParamStr(I) = '--brand-selftest' then
+    begin
+      UseAsciiBrand := False;
+      if CStrLen(BrandMenuCaption) <> 12 then
+      begin
+        WriteLn('FAIL: Braille mark must occupy 4 cells plus space and 7 letters.');
+        Halt(2);
+      end;
+      UseAsciiBrand := True;
+      if CStrLen(BrandMenuCaption) <> 11 then
+      begin
+        WriteLn('FAIL: ASCII fallback label width is unexpected.');
+        Halt(3);
+      end;
+      WriteLn('PASS: Braille mark is 4 terminal cells; ASCII fallback is 3 cells.');
+      Halt(0);
+    end
     else if ParamStr(I) = '--help' then
     begin
       WriteLn('Usage: LayaTui [--url http://127.0.0.1:8765] [--brand-ascii|--brand-braille]');
+      WriteLn('       LayaTui --brand-selftest');
       Halt(0);
     end;
     Inc(I);

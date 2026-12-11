@@ -70,6 +70,10 @@ assert "NewItem('~П~ро Vyshnia Terminal'" in menu
 for key in ("kbF2", "kbF3", "kbF4", "kbF5", "kbF6", "kbF7", "kbAltX"):
     assert key in menu, f"menu hotkey was removed: {key}"
 assert "cmLayaCopy" in menu, "F7 copy command must remain available"
+assert "function BrandMenuCaption: UnicodeString;" in tui
+assert "CStrLen(BrandMenuCaption) <> 12" in tui
+assert "CStrLen(BrandMenuCaption) <> 11" in tui
+assert "'--brand-selftest'" in tui
 assert "Vyshnia Terminal — Laya" in tui
 http_get = tui.split("function HttpGet(const Path: string): UTF8String;", 1)[1].split(
     "function HttpPost(const Path: string; const Body: UTF8String): UTF8String;", 1

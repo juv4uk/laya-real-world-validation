@@ -330,7 +330,6 @@ procedure TLayaApp.BuildWorkspace;
 var
   R, ScreenRect: Objects.TRect;
   ProfileScroll, ResultScroll: PScrollBar;
-  List: PUnicodeStringCollection;
   ScreenWidth, ScreenHeight, WindowWidth, WindowHeight: Integer;
   ContentRight, ContentBottom, ButtonTop, ButtonWidth, X: Integer;
 begin

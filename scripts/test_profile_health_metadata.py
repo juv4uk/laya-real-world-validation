@@ -62,6 +62,7 @@ class ProfileHealthMetadataTests(unittest.TestCase):
             },
         }
         laya_module = types.ModuleType("laya")
+        laya_module.__path__ = []
         router_module = types.ModuleType("laya.router")
         router_module.Router = StubRouter
         laya_module.router = router_module

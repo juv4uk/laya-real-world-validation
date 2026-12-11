@@ -21,6 +21,7 @@ def load_server_module():
     fake_common.load_yaml = lambda _path: {}
 
     fake_laya = types.ModuleType("laya")
+    fake_laya.__path__ = []
     fake_router_module = types.ModuleType("laya.router")
 
     class FakeRouter:

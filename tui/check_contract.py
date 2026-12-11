@@ -32,11 +32,32 @@ tui = (ROOT / "tui" / "laya-tui.pas").read_text(encoding="utf-8")
 menu = tui.split("procedure TLayaApp.InitMenuBar;", 1)[1].split(
     "procedure TLayaApp.InitStatusLine;", 1
 )[0]
-assert "NewSubMenu('o-o ~V~yshnia'" in menu, "Vyshnia must be the leftmost brand menu"
-assert menu.index("NewSubMenu('o-o ~V~yshnia'") < menu.index(
+assert "NewSubMenu(BrandMenuCaption, hcNoContext" in menu, "Vyshnia must remain the leftmost brand menu"
+assert menu.index("NewSubMenu(BrandMenuCaption") < menu.index(
     "NewSubMenu('~М~одель'"
 ) < menu.index("NewSubMenu('~З~апит'"), "brand menu must precede application menus"
 assert "NewItem('~П~ро Vyshnia Terminal'" in menu
+assert "NewItem('~В~ихід', '', kbAltX, cmQuit" in menu
+assert "function DoubleCherryBrailleMark: UnicodeString;" in tui
+assert "SetLength(Result, 6);" in tui, "brand mark must occupy six single-cell glyphs"
+for codepoint in ("$2880", "$28FD", "$2845", "$28A2", "$28E4", "$2840"):
+    assert f"WideChar({codepoint})" in tui, f"missing Braille Pattern code point {codepoint}"
+assert "SameText(GetEnvironmentVariable('VYSHNIA_BRAND'), 'ascii')" in tui
+assert "BrandAsciiFallback := True;" in tui
+assert "'o-o ~V~yshnia'" in tui, "the legacy text marker must remain available as fallback"
+assert "--brand-ascii" in tui
+assert "VYSHNIA_BRAND=ascii" in tui
+assert "{$codepage utf8}" in tui
+assert "🍒" not in menu, "do not use a colored emoji as the brand mark"
+for required_key in (
+    "kbF2, cmLayaRefresh",
+    "kbF3, cmLayaAsk",
+    "kbF4, cmLayaSelect",
+    "kbF5, cmLayaLoad",
+    "kbF6, cmLayaUnload",
+    "kbF7, cmLayaCopy",
+):
+    assert required_key in menu, f"existing menu hotkey changed: {required_key}"
 assert "Vyshnia Terminal — Laya" in tui
 http_get = tui.split("function HttpGet(const Path: string): UTF8String;", 1)[1].split(
     "function HttpPost(const Path: string; const Body: UTF8String): UTF8String;", 1

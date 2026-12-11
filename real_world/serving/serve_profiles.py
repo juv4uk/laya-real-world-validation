@@ -236,23 +236,27 @@ def make_handler(service: ProfileService):
             sys.stderr.write("%s - %s\n" % (self.address_string(), fmt % args))
 
         def _send(self, code: int, payload: Mapping[str, Any]) -> None:
-            # Лічильники й тривалість вимірюються для кожної HTTP-відповіді.
-            started = getattr(self, "_request_started_at", None)
-            elapsed_ms = None
-            if started is not None:
-                elapsed_ms = (time.perf_counter() - started) * 1000.0
-            with service.metrics_lock:
-                service.requests_total += 1
-                if code >= 400:
-                    service.requests_failed += 1
-                if elapsed_ms is not None:
-                    service.last_response_ms = round(elapsed_ms, 3)
+            # Час рахується до фактичного запису тіла відповіді в сокет.
             body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
-            self.send_response(code)
-            self.send_header("Content-Type", "application/json; charset=utf-8")
-            self.send_header("Content-Length", str(len(body)))
-            self.end_headers()
-            self.wfile.write(body)
+            delivered = False
+            try:
+                self.send_response(code)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                delivered = True
+            finally:
+                started = getattr(self, "_request_started_at", None)
+                elapsed_ms = None
+                if started is not None:
+                    elapsed_ms = (time.perf_counter() - started) * 1000.0
+                with service.metrics_lock:
+                    service.requests_total += 1
+                    if code >= 400 or not delivered:
+                        service.requests_failed += 1
+                    if elapsed_ms is not None:
+                        service.last_response_ms = round(elapsed_ms, 3)
 
         def _read(self) -> Dict[str, Any]:
             length = int(self.headers.get("Content-Length", "0"))

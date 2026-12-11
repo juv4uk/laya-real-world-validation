@@ -27,7 +27,8 @@ type
     FProfiles: TStringList;
     FLoaded: TStringList;
     FProfileList: PListBox;
-    FInfoView: PStaticText;
+    FInfoView: PListBox;
+    FInfoScroll: PScrollBar;
     FPromptList: PListBox;
     FResultList: PListBox;
     FPromptWrapWidth: Integer;
@@ -373,6 +374,7 @@ begin
   FFailureCount := 0;
   FProfileList := nil;
   FInfoView := nil;
+  FInfoScroll := nil;
   FPromptList := nil;
   FResultList := nil;
   FPromptWrapWidth := 70;
@@ -497,8 +499,14 @@ begin
   R.Assign(30, 2, ContentRight, 3);
   FMainWindow^.Insert(New(PStaticText, Init(R, 'СТАН BACKEND')));
 
-  R.Assign(30, 3, ContentRight, 8);
-  FInfoView := New(PStaticText, Init(R, 'Backend ще не перевірено.'));
+  // Панель стану показує всі поля /health, а їх більше, ніж рядків у
+  // відведеній смузі (5). Тому це прокручуваний список, а не статичний
+  // текст: інакше половина полів просто обрізалася б.
+  R.Assign(ContentRight - 1, 3, ContentRight, 8);
+  FInfoScroll := New(PScrollBar, Init(R));
+  R.Assign(30, 3, ContentRight - 1, 8);
+  FInfoView := New(PListBox, Init(R, 1, FInfoScroll));
+  FMainWindow^.Insert(FInfoScroll);
   FMainWindow^.Insert(FInfoView);
 
   R.Assign(2, 8, ContentRight, 9);
@@ -588,6 +596,9 @@ procedure TLayaApp.UpdateInfo;
 var
   S: UnicodeString;
   Flag: UnicodeString;
+  LineList: TStringList;
+  LineItems: PUnicodeStringCollection;
+  I: Integer;
 begin
   S := 'API: ' + UnicodeString(ApiUrl) + #13#10;
   if FOnline then
@@ -638,8 +649,19 @@ begin
 
   if FInfoView <> nil then
   begin
-    FInfoView^.Text := S;
-    FInfoView^.DrawView;
+    LineList := TStringList.Create;
+    try
+      SplitLines(S, LineList);
+      LineItems := New(PUnicodeStringCollection, Init(LineList.Count + 1, 0));
+      if LineItems <> nil then
+      begin
+        for I := 0 to LineList.Count - 1 do
+          LineItems^.AtInsert(I, UnicodeString(LineList[I]));
+        FInfoView^.NewList(LineItems);
+      end;
+    finally
+      LineList.Free;
+    end;
   end;
   UpdateQueryView;
   UpdateResultView;
@@ -1177,6 +1199,24 @@ begin
 end;
 
 // Розбиває довгий рядок на частини, щоб він умістився у список діалогу.
+procedure SplitLines(const Text: UnicodeString; Lines: TStrings);
+var
+  Rest: UnicodeString;
+  P: Integer;
+begin
+  Rest := Text;
+  repeat
+    P := Pos(#13#10, Rest);
+    if P = 0 then
+    begin
+      Lines.Add(Rest);
+      Break;
+    end;
+    Lines.Add(Copy(Rest, 1, P - 1));
+    Rest := Copy(Rest, P + 2, Length(Rest));
+  until False;
+end;
+
 procedure WrapInto(Lines: TStrings; const Text: UnicodeString;
   Width: Integer; const Prefix: UnicodeString);
 var

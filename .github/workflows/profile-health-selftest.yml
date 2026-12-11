@@ -1,0 +1,29 @@
+name: Profile health metadata self-test
+
+on:
+  push:
+    paths:
+      - "real_world/serving/serve_profiles.py"
+      - "scripts/test_serve_profiles_health.py"
+      - ".github/workflows/profile-health-selftest.yml"
+  pull_request:
+    paths:
+      - "real_world/serving/serve_profiles.py"
+      - "scripts/test_serve_profiles_health.py"
+      - ".github/workflows/profile-health-selftest.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  profile-health-selftest:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Test profile metadata contract without loading Laya or weights
+        run: python scripts/test_serve_profiles_health.py

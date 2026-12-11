@@ -178,4 +178,27 @@ assert "status.AsciiOnly" in tui and "schema_view.AsciiOnly" in tui, (
     "one flag must switch every panel, not just the brand mark"
 )
 
+
+# 11. Regression guards for the gaps found during integration review.
+assert 'self.profile_details = build_profile_details(profiles)' in health_src, (
+    "profile_details must include disabled profiles from the complete YAML mapping"
+)
+assert '"enabled": spec.get("enabled")' in health_src, (
+    "missing enabled metadata must remain null rather than being invented as true"
+)
+assert "FLastFailureLabel" in tui, "the last failure prediction must be retained independently"
+assert "FLastDomainLabel, FLastFailureLabel" in tui, (
+    "the schema inspector must receive both prediction choices"
+)
+assert "SchemaPanel(Data, FLastDomainLabel, FLastFailureLabel)" in tui
+assert "!!! ПОМИЛКА АВТОЗАВАНТАЖЕННЯ:" in tui, (
+    "a non-empty load_error must be pinned in the persistent main status view"
+)
+assert "ShowScrollableText" in tui, "full health/schema/raw JSON views must be scrollable"
+for shortcut in ("kbF8", "kbF9", "kbF12"):
+    assert shortcut in tui, f"{shortcut} inspection shortcut missing"
+for command in ("cmLayaStatus", "cmLayaSchema", "cmLayaRawJson"):
+    assert command in tui, f"{command} inspection command missing"
+assert "джерело: " in status_src, "profile source metadata must be visible"
+
 print("TUI completeness contract: OK")

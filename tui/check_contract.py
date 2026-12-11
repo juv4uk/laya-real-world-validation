@@ -71,6 +71,41 @@ assert not (set(_label_literals) - _known_ok), (
     f"labels must come from /schema"
 )
 
+# The schema view must match the REAL structure of /schema. This check exists
+# because a first version assumed questions.<name> was a map of labels, when
+# in fact the labels are the keys of questions.<name>.criteria.
+import importlib.util as _ilu
+
+_spec = _ilu.spec_from_file_location("laya_schema", ROOT / "scripts" / "schema.py")
+_schema = _ilu.module_from_spec(_spec)
+_spec.loader.exec_module(_schema)
+
+assert set(_schema.QUESTIONS) == {"domain", "failure"}, (
+    f"/schema must expose domain and failure, got {set(_schema.QUESTIONS)}"
+)
+for _name, _expected in (("domain", 6), ("failure", 8)):
+    _q = _schema.QUESTIONS[_name]
+    assert isinstance(_q.get("criteria"), dict), (
+        f"questions.{_name}.criteria must be a label->description map"
+    )
+    assert len(_q["criteria"]) == _expected, (
+        f"questions.{_name} must carry {_expected} labels, got {len(_q['criteria'])}"
+    )
+    assert _q.get("type") and _q.get("instructions"), (
+        f"questions.{_name} must carry type and instructions"
+    )
+
+# The Pascal side must read criteria as an object, not as a string.
+assert "CriteriaOf" in schema_src, "schema_view.pas must resolve criteria explicitly"
+assert "jtObject" in schema_src, "criteria is an object; the view must treat it as one"
+
+# The label chosen by the last prediction must be marked, not merely stored.
+assert "'> '" in schema_src, (
+    "schema_view.pas must mark the selected label so the user can see the choice"
+)
+assert "SelectedLabel" in schema_src, "the selected label must reach the view"
+assert "FLastLabel" in tui, "the TUI must record which label the prediction chose"
+
 # Prediction details: profile, elapsed time and response size.
 assert "BuildPredictionLines" in status_src, "prediction details must exist"
 for part in ("Профіль:", "Час відповіді:", "Розмір:"):

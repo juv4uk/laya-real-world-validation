@@ -2,7 +2,17 @@
 //
 // Джерело істини — scripts/schema.py через GET /schema. Цей модуль НЕ
 // містить жодного задубльованого підпису мітки: усі назви, типи й описи
-// приходять із JSON. Якщо бекенд додасть мітку, вона зʼявиться тут сама.
+// приходять із JSON.
+//
+// Реальна форма /schema (перевірено на scripts/schema.py):
+//
+//   {"questions": {
+//      "domain":  {"type": "choice", "instructions": "...",
+//                  "criteria": {"build_toolchain": "Компілятор, ...", ...}},
+//      "failure": {"type": "choice", "instructions": "...",
+//                  "criteria": {...}}}}
+//
+// Тобто мітки — це КЛЮЧІ обʼєкта criteria, а описи — його значення.
 unit SchemaView;
 
 {$mode objfpc}{$H+}
@@ -35,29 +45,45 @@ begin
   if Item = nil then
     Exit;
   Data := Item.Find(Name);
-  if Data <> nil then
+  if (Data <> nil) and (Data.JSONType = jtString) then
     Result := Trim(Data.AsString);
+end;
+
+function CriteriaOf(Item: TJSONObject): TJSONObject;
+var
+  Data: TJSONData;
+begin
+  Result := nil;
+  if Item = nil then
+    Exit;
+  Data := Item.Find('criteria');
+  if (Data <> nil) and (Data.JSONType = jtObject) then
+    Result := TJSONObject(Data);
 end;
 
 function CountLabels(Questions: TJSONObject; const Question: string): Integer;
 var
   Node: TJSONData;
+  Criteria: TJSONObject;
 begin
   Result := 0;
   if Questions = nil then
     Exit;
   Node := Questions.Find(Question);
-  if (Node <> nil) and (Node.JSONType = jtObject) then
-    Result := TJSONObject(Node).Count;
+  if (Node = nil) or (Node.JSONType <> jtObject) then
+    Exit;
+  Criteria := CriteriaOf(TJSONObject(Node));
+  if Criteria <> nil then
+    Result := Criteria.Count;
 end;
 
 function BuildSchemaLines(Questions: TJSONObject;
   const SelectedQuestion, SelectedLabel: string): TStringList;
 var
   QIndex, LIndex: Integer;
-  Question, LabelNode: TJSONObject;
-  LabelData: TJSONData;
-  Marker: string;
+  Question, Criteria: TJSONObject;
+  QuestionData: TJSONData;
+  Marker, LabelName: string;
 begin
   Result := TStringList.Create;
   if Questions = nil then
@@ -68,33 +94,32 @@ begin
 
   for QIndex := 0 to Questions.Count - 1 do
   begin
-    Question := TJSONObject(Questions.Items[QIndex]);
-    if Question = nil then
+    QuestionData := Questions.Items[QIndex];
+    if (QuestionData = nil) or (QuestionData.JSONType <> jtObject) then
       Continue;
+    Question := TJSONObject(QuestionData);
+    Criteria := CriteriaOf(Question);
+
     Result.Add('');
-    Result.Add(Format('%s — міток: %d', [Questions.Names[QIndex], Question.Count]));
-    Result.Add(StringOfChar('─', 60));
+    Result.Add(Format('%s — %s, міток: %d',
+      [Questions.Names[QIndex], FieldText(Question, 'type'),
+       CountLabels(Questions, Questions.Names[QIndex])]));
+    Result.Add(StringOfChar('-', 60));
+    if FieldText(Question, 'instructions') <> '' then
+      Result.Add('  ' + FieldText(Question, 'instructions'));
 
-    for LIndex := 0 to Question.Count - 1 do
+    if Criteria = nil then
+      Continue;
+    for LIndex := 0 to Criteria.Count - 1 do
     begin
-      LabelData := Question.Items[LIndex];
-      if (LabelData = nil) or (LabelData.JSONType <> jtObject) then
-        Continue;
-      LabelNode := TJSONObject(LabelData);
-
+      LabelName := Criteria.Names[LIndex];
       Marker := '  ';
       if SameText(Questions.Names[QIndex], SelectedQuestion) and
-         SameText(Question.Names[LIndex], SelectedLabel) then
+         SameText(LabelName, SelectedLabel) then
         Marker := '> ';
-
-      Result.Add(Format('%s%s  [%s]', [Marker, Question.Names[LIndex],
-        FieldText(LabelNode, 'type')]));
-      if FieldText(LabelNode, 'description') <> '' then
-        Result.Add('      ' + FieldText(LabelNode, 'description'));
-      if FieldText(LabelNode, 'instructions') <> '' then
-        Result.Add('      інструкція: ' + FieldText(LabelNode, 'instructions'));
-      if FieldText(LabelNode, 'criteria') <> '' then
-        Result.Add('      критерії: ' + FieldText(LabelNode, 'criteria'));
+      Result.Add(Format('%s%s', [Marker, LabelName]));
+      if Criteria.Items[LIndex].JSONType = jtString then
+        Result.Add('      ' + Trim(Criteria.Items[LIndex].AsString));
     end;
   end;
 end;

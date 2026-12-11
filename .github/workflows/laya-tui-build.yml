@@ -11,6 +11,7 @@ on:
     paths:
       - "tui/**"
       - "real_world/serving/serve_profiles.py"
+      - "scripts/test_profile_health_metadata.py"
       - ".github/workflows/laya-tui-build.yml"
 
 permissions:

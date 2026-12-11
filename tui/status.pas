@@ -137,6 +137,14 @@ begin
   AddLine(Result, 'Автовизначення задачі (auto_task_detection): ' +
     FieldText(Health, 'auto_task_detection'));
   AddProfileDetails(Result, Details);
+
+  AddLine(Result, '');
+  AddLine(Result, 'ДІАГНОСТИКА — поля, яких API поки не віддає');
+  AddLine(Result, 'server_version: NOT_VERIFIED');
+  AddLine(Result, 'requests_total: NOT_VERIFIED');
+  AddLine(Result, 'requests_failed: NOT_VERIFIED');
+  AddLine(Result, 'last_response_ms: NOT_VERIFIED (час прогнозу показано в результаті)');
+  AddLine(Result, 'profiles_yaml_path: NOT_VERIFIED');
 end;
 
 end.

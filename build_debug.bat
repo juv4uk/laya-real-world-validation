@@ -1,1 +1,0 @@
-C:\fpcupdeluxe\fpc\bin\x86_64-win64\fpc.exe -Pi386 -gl -gw3 -O1 -vaC:\fpcupdeluxe\fpcsrc\tui -oLayaTui_debug.exe "C:\Users\juv4u\AI\Laya\tui\laya-tui.pas"

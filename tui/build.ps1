@@ -32,6 +32,7 @@ New-Item -ItemType Directory -Force -Path $Bin, $Units | Out-Null
 $CompilerArgs = @(
     "-FE$Bin",
     "-FU$Units",
+    "-Fu$PSScriptRoot",
     "-oLayaTui.exe"
 )
 

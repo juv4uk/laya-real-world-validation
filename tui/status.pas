@@ -1,4 +1,4 @@
-unit LayaStatus;
+unit Status;
 
 {$mode objfpc}{$H+}
 {$codepage utf8}

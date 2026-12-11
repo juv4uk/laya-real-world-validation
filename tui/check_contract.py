@@ -75,12 +75,14 @@ assert '"profile_details": self.profile_details' in source
 assert '"auto_task_detection": self.auto_task_detection' in source
 assert "self.profile_details = _profile_details(profiles)" in source
 assert "self.auto_task_detection = bool(router_cfg.get(\"auto_task_detection\", False))" in source
-assert '"source": spec.get("source")' in source
-assert '"role": spec.get("role")' in source
-assert '"description": spec.get("description")' in source
-assert '"enabled": bool(spec.get("enabled", True))' in source
-assert '"profile_details"' in (ROOT / "scripts" / "test_profile_health.py").read_text(encoding="utf-8")
-assert "disabled-control" in (ROOT / "scripts" / "test_profile_health.py").read_text(encoding="utf-8")
+assert 'for key in ("source", "role", "description", "enabled")' in source
+assert "_jsonable(spec[key])" in source
+assert "if key in spec" in source
+assert '"enabled": bool(spec.get("enabled", True))' not in source
+backend_tests = (ROOT / "scripts" / "test_profile_health.py").read_text(encoding="utf-8")
+assert '"profile_details"' in backend_tests
+assert "disabled-control" in backend_tests
+assert "test_absent_metadata_keys_are_not_invented" in backend_tests
 
 # Health screen renders every field; a failing load is first and therefore visible
 # immediately after a refresh rather than being buried in the status log.
@@ -112,8 +114,20 @@ assert "TJSONObject(Criteria).Items[I]" in schema_view
 assert "JsonText(Question, 'type'" in schema_view
 assert "JsonText(Question, 'instructions'" in schema_view
 assert "Choice = LabelName" in schema_view
-for label in schema_module.DOMAIN_LABELS + schema_module.FAILURE_LABELS:
-    assert label not in schema_view, f"Pascal must not duplicate schema label {label!r}"
+for question in schema_module.QUESTIONS.values():
+    for label, description in question["criteria"].items():
+        assert label not in schema_view, f"Pascal must not duplicate schema label {label!r}"
+        assert description not in schema_view, f"Pascal must not duplicate schema description {description!r}"
+
+# The current TUI uses textual markers only; it must not depend on block glyph rendering.
+for unit_name, unit_source in (
+    ("laya-tui.pas", tui),
+    ("status.pas", status_view),
+    ("schema_view.pas", schema_view),
+):
+    assert not any("\\u2580" <= char <= "\\u259f" for char in unit_source), (
+        f"{unit_name} must not require Unicode block glyphs; keep text/ASCII markers"
+    )
 
 # Integration consumes the two dedicated modules and retains old key bindings.
 assert "status, schema_view" in tui, "TUI must link the status and schema units by their filenames"

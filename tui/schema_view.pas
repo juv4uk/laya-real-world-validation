@@ -13,7 +13,7 @@
 //                  "criteria": {...}}}}
 //
 // Тобто мітки — це КЛЮЧІ обʼєкта criteria, а описи — його значення.
-unit SchemaView;
+unit Schema_View;
 
 {$mode objfpc}{$H+}
 {$codepage utf8}

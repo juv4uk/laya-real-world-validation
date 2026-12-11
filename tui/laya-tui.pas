@@ -36,6 +36,29 @@ const
   // Попередній знак лишається доступним для порівняння та відкату.
   BRAND_MARK_LEGACY = 'o-o';
 
+  // Справжній текстовий рендеринг знака для вікна «Про Vyshnia Terminal».
+  // У меню-барі вміщується лише триклітинний знак, тому повний малюнок
+  // живе тут — у діалозі, де є місце на десять рядків.
+  // Чистий ASCII: жодної залежності від шрифту.
+  ABOUT_ART =
+    '        .-.' +
+    #13#10 +
+    '       ( o )' +
+    #13#10 +
+    '        `-''' +
+    #13#10 +
+    '      _.-''-._' +
+    #13#10 +
+    '    .''       ''.' +
+    #13#10 +
+    '   /===========\' +
+    #13#10 +
+    '   |  Vyshnia  |' +
+    #13#10 +
+    '   |  Terminal |' +
+    #13#10 +
+    '   |___________|';
+
 type
   TLayaApp = object(TApplication)
     FProfiles: TStringList;
@@ -372,8 +395,10 @@ begin
 
   // The brand menu is the leftmost item, like the Apple menu in macOS.
   // BrandMark is the cherry-on-the-cake sign `(o)`; it is pure ASCII, so it
-  // renders in every terminal without a fallback path.
-  Items := NewSubMenu(BrandMark + ' ~V~yshnia', hcNoContext,
+  // renders in every terminal without a fallback path. The menu shows the
+  // mark alone — the full art lives in the About dialog.
+  // Лише знак, без підпису — як яблуко в меню macOS.
+  Items := NewSubMenu(BrandMark, hcNoContext,
     NewMenu(
       NewItem('~П~ро Vyshnia Terminal', '', kbNoKey, cmLayaAbout, hcNoContext,
       NewItem('~В~ихід', '', kbAltX, cmQuit, hcNoContext, nil))),
@@ -1069,14 +1094,49 @@ begin
 end;
 
 procedure TLayaApp.ShowAbout;
+var
+  R, DesktopRect: Objects.TRect;
+  Dialog: PDialog;
+  Info: UnicodeString;
+  W, H, X, Y, ArtX: Integer;
 begin
-  FResultText := '';
-  FLastStatus :=
-    'Vyshnia Terminal — локальна консоль Laya' + #13#10 +
-    'Інтерфейс: Vyshnia / Free Vision Unicode / Free Pascal' + #13#10 +
-    'Backend: локальний Python/Laya API' + #13#10 +
+  // Справжній малюнок знака живе тут, а не в меню-барі: у меню-барі
+  // вміщується лише триклітинний знак, а тут є місце на десять рядків.
+  Desktop^.GetExtent(DesktopRect);
+  W := 64;
+  H := 22;
+  X := DesktopRect.A.X + ((DesktopRect.B.X - DesktopRect.A.X) - W) div 2;
+  Y := DesktopRect.A.Y + ((DesktopRect.B.Y - DesktopRect.A.Y) - H) div 2;
+  if X < DesktopRect.A.X then
+    X := DesktopRect.A.X;
+  if Y < DesktopRect.A.Y then
+    Y := DesktopRect.A.Y;
+
+  R.Assign(X, Y, X + W, Y + H);
+  Dialog := New(PDialog, Init(R, 'Про Vyshnia Terminal'));
+  if Dialog = nil then
+    Exit;
+
+  // Малюнок центруємо: він — головне у цьому вікні.
+  ArtX := 3 + ((W - 6) - 15) div 2;
+  R.Assign(ArtX, 2, ArtX + 15, 11);
+  Dialog^.Insert(New(PStaticText, Init(R, UnicodeString(ABOUT_ART))));
+
+  Info :=
+    'Інтерфейс: Vyshnia / Free Vision Unicode' + #13#10 +
+    'Рушій: локальний Python/Laya API' + #13#10 +
     'Адреса: ' + UnicodeString(ApiUrl) + #13#10#13#10 +
     'Інтерфейс не тренує модель і не змінює ваги.';
+  R.Assign(3, 12, W - 3, 17);
+  Dialog^.Insert(New(PStaticText, Init(R, Info)));
+
+  R.Assign((W - 12) div 2, H - 3, (W - 12) div 2 + 12, H - 1);
+  Dialog^.Insert(New(PButton, Init(R, '~О~К', cmOK, bfDefault)));
+
+  Desktop^.ExecView(Dialog);
+  Dispose(Dialog, Done);
+
+  FLastStatus := 'Vyshnia Terminal — локальна консоль Laya.';
   UpdateInfo;
 end;
 

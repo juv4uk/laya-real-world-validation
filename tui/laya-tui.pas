@@ -716,7 +716,7 @@ var
   Items: PUnicodeStringCollection;
   Lines: TStringList;
   ScreenWidth, ScreenHeight, WindowWidth, WindowHeight: Integer;
-  I, ItemCount, TextWidth: Integer;
+  I, ItemCount, WrapWidth: Integer;
 begin
   Lines := TStringList.Create;
   try
@@ -755,12 +755,12 @@ begin
 
     Items := New(PUnicodeStringCollection, Init(Lines.Count + 1, 8));
     ItemCount := 0;
-    TextWidth := WindowWidth - 8;
+    WrapWidth := WindowWidth - 8;
     if Items <> nil then
     begin
       for I := 0 to Lines.Count - 1 do
         AppendWrappedLine(Items, ItemCount,
-          UnicodeString(UTF8Decode(UTF8String(Lines[I]))), TextWidth);
+          UnicodeString(UTF8Decode(UTF8String(Lines[I]))), WrapWidth);
       ListBox^.NewList(Items);
     end;
 

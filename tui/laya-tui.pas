@@ -20,6 +20,27 @@ const
   cmLayaSelect = 1106;
   cmLayaCopy = 1107;
 
+  { Знак Vyshnia: дві вишні, стебла сходяться, листок між ними.
+
+    Чому braille (U+2800..U+28FF). Кожен символ цього блоку — матриця 2x4
+    точки в ОДНІЙ текстовій клітинці. Тобто п'ять символів дають справжню
+    картинку 10x4 пікселі, і при цьому ширина в меню лишається рівно п'ять
+    клітинок. Для PMenuBar це критично: він малює заголовок в один рядок і
+    рахує ширину в символах UnicodeString, а не в байтах.
+
+    Чому не emoji: емодзі — це сурогатна пара (дві одиниці UnicodeString) і
+    дві клітинки на екрані. Заголовок поїхав би, а в частині терміналів
+    знак узагалі не намалювався б.
+
+    Ширина кожного символу тут — 1 клітинка (East Asian Width: Neutral). }
+  BRAND_BRAILLE: UnicodeString = #$28A0#$28E6#$280B#$28E6#$2846;
+  BRAND_BLOCKS: UnicodeString = #$2584#$2588#$2584;
+  BRAND_ASCII: UnicodeString = 'o-o';
+
+  { Ім'я змінної середовища, що вибирає спосіб показу знака.
+    Порожнє або невідоме значення — braille. }
+  BRAND_ENV = 'LAYA_BRAND';
+
 type
   TLayaApp = object(TApplication)
     FProfiles: TStringList;
@@ -345,6 +366,37 @@ begin
   FProfiles.Free;
 end;
 
+{ Знак бренду для верхнього меню.
+
+  Порядок вибору:
+    1. --brand=<режим> у командному рядку;
+    2. змінна середовища LAYA_BRAND;
+    3. braille.
+
+  Режими: braille (типово), blocks, ascii.
+
+  Навіщо це потрібно. Braille є в Cascadia Code, Consolas і більшості
+  сучасних моноширинних шрифтів, але не в усіх. Якщо термінал показує
+  порожні прямокутники замість точок — розробник перемикає режим, не
+  перезбираючи програму. }
+function BrandMark: UnicodeString;
+var
+  Mode: String;
+  I: Integer;
+begin
+  Mode := LowerCase(Trim(GetEnvironmentVariable(BRAND_ENV)));
+  for I := 1 to ParamCount do
+    if Pos('--brand=', ParamStr(I)) = 1 then
+      Mode := LowerCase(Trim(Copy(ParamStr(I), Length('--brand=') + 1, MaxInt)));
+
+  if (Mode = 'ascii') or (Mode = 'plain') then
+    Result := BRAND_ASCII
+  else if Mode = 'blocks' then
+    Result := BRAND_BLOCKS
+  else
+    Result := BRAND_BRAILLE;
+end;
+
 procedure TLayaApp.InitMenuBar;
 var
   R: Objects.TRect;
@@ -353,9 +405,10 @@ begin
   GetExtent(R);
   R.B.Y := R.A.Y + 1;
 
-  // The brand menu is the leftmost item, like the Apple menu in macOS.
-  // Keep the mark ASCII-only so it remains readable in Windows Terminal.
-  Items := NewSubMenu('o-o ~V~yshnia', hcNoContext,
+  // Меню бренду — найперше зліва, як меню Apple у macOS.
+  // Знак вибирається BrandMark: braille за замовчуванням, з відкатом
+  // на blocks або ascii через --brand= або LAYA_BRAND.
+  Items := NewSubMenu(BrandMark + ' ~V~yshnia', hcNoContext,
     NewMenu(
       NewItem('~П~ро Vyshnia Terminal', '', kbNoKey, cmLayaAbout, hcNoContext,
       NewItem('~В~ихід', '', kbAltX, cmQuit, hcNoContext, nil))),
@@ -1097,7 +1150,7 @@ begin
     end
     else if ParamStr(I) = '--help' then
     begin
-      WriteLn('Usage: LayaTui [--url http://127.0.0.1:8765]');
+      WriteLn('Usage: LayaTui [--url http://127.0.0.1:8765] [--brand braille|blocks|ascii]');
       Halt(0);
     end;
     Inc(I);

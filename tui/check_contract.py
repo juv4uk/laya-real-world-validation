@@ -1,5 +1,6 @@
 """Source-contract checks for the Free Vision TUI/backend boundary."""
 import ast
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -32,8 +33,9 @@ tui = (ROOT / "tui" / "laya-tui.pas").read_text(encoding="utf-8")
 menu = tui.split("procedure TLayaApp.InitMenuBar;", 1)[1].split(
     "procedure TLayaApp.InitStatusLine;", 1
 )[0]
-assert "NewSubMenu('o-o ~V~yshnia'" in menu, "Vyshnia must be the leftmost brand menu"
-assert menu.index("NewSubMenu('o-o ~V~yshnia'") < menu.index(
+BRAND_HEAD = "NewSubMenu(BrandMark + ' ~V~yshnia'"
+assert BRAND_HEAD in menu, "Vyshnia must be the leftmost brand menu"
+assert menu.index(BRAND_HEAD) < menu.index(
     "NewSubMenu('~М~одель'"
 ) < menu.index("NewSubMenu('~З~апит'"), "brand menu must precede application menus"
 assert "NewItem('~П~ро Vyshnia Terminal'" in menu
@@ -73,3 +75,38 @@ workflow = (ROOT / ".github" / "workflows" / "laya-tui-build.yml").read_text(enc
 assert "fpc-3.3.1.x86_64-linux.tar.gz" in workflow, "CI must install the FPC 3.3.1 Unicode Free Vision toolchain"
 
 print("Free Vision TUI/backend source contract: PASS")
+
+# --- Знак бренду Vyshnia у верхньому меню ---------------------------------
+#
+# Перевіряємо джерело, а не картинку: збірка тут неможлива, тож контракт
+# тримається на тексті програми.
+
+tui_source = (ROOT / "tui" / "laya-tui.pas").read_text(encoding="utf-8")
+
+# 1. Меню бренду лишається найпершим зліва і використовує знак, не літерал.
+
+# 2. Три режими показані й усі три мають константу.
+for constant in ("BRAND_BRAILLE", "BRAND_BLOCKS", "BRAND_ASCII"):
+    assert f"{constant}: UnicodeString" in tui_source, f"немає константи {constant}"
+
+# 3. Типовий режим — braille: п'ять символів U+2800..U+28FF.
+braille_line = next(
+    line for line in tui_source.splitlines() if line.strip().startswith("BRAND_BRAILLE")
+)
+assert braille_line.count("#$28") == 5, (
+    "знак мусить бути рівно 5 символів braille — по одній клітинці кожен"
+)
+
+# 4. Відкат доступний і через аргумент, і через середовище.
+assert "LAYA_BRAND" in tui_source, "немає змінної середовища для відкату"
+assert "'--brand='" in tui_source, "немає аргументу --brand="
+assert "--brand braille|blocks|ascii" in tui_source, "--help мусить згадувати --brand"
+
+# 5. README показує той самий знак, що й код — інакше документація бреше.
+readme = (ROOT / "tui" / "README.md").read_text(encoding="utf-8")
+codes = re.findall(r"#\$([0-9A-Fa-f]{4})", braille_line)
+assert len(codes) == 5, "у константі мусить бути п'ять кодів"
+mark = "".join(chr(int(code, 16)) for code in codes)
+assert mark in readme, f"README мусить показувати той самий знак: {mark!r}"
+
+print("VYSHNIA_BRAND_CONTRACT=PASS")

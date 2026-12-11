@@ -24,6 +24,8 @@ type
     FLoaded: TStringList;
     FProfileList: PListBox;
     FInfoView: PStaticText;
+    FResultList: PListBox;
+    FResultWrapWidth: Integer;
     FMainWindow: PWindow;
     FLastStatus: UnicodeString;
     FResultText: UnicodeString;
@@ -40,6 +42,7 @@ type
     procedure RebuildProfileList;
     procedure SelectProfile;
     procedure UpdateInfo;
+    procedure UpdateResultView;
     function SelectedProfile: UnicodeString;
     procedure LoadSelectedProfile;
     procedure UnloadSelectedProfile;
@@ -210,6 +213,47 @@ begin
     Result := Result + #13#10 + '  Найімовірніші: ' + ProbabilityText;
 end;
 
+procedure AppendWrappedLine(Items: PUnicodeStringCollection;
+  var ItemCount: Integer; const Value: UnicodeString; MaxWidth: Integer);
+var
+  Remaining, Line: UnicodeString;
+  BreakAt: Integer;
+begin
+  Remaining := Value;
+  if MaxWidth < 1 then
+    MaxWidth := 1;
+
+  if Remaining = '' then
+  begin
+    Items^.AtInsert(ItemCount, '');
+    Inc(ItemCount);
+    Exit;
+  end;
+
+  while Length(Remaining) > MaxWidth do
+  begin
+    BreakAt := MaxWidth;
+    while (BreakAt > 1) and (Remaining[BreakAt] <> ' ') do
+      Dec(BreakAt);
+    if BreakAt <= 1 then
+      BreakAt := MaxWidth;
+
+    Line := Copy(Remaining, 1, BreakAt);
+    while (Length(Line) > 0) and (Line[Length(Line)] = ' ') do
+      Delete(Line, Length(Line), 1);
+
+    Items^.AtInsert(ItemCount, Line);
+    Inc(ItemCount);
+
+    Delete(Remaining, 1, BreakAt);
+    while (Length(Remaining) > 0) and (Remaining[1] = ' ') do
+      Delete(Remaining, 1, 1);
+  end;
+
+  Items^.AtInsert(ItemCount, Remaining);
+  Inc(ItemCount);
+end;
+
 constructor TLayaApp.Init;
 begin
   // Free Vision's inherited TObject.Init clears object data fields.
@@ -219,6 +263,8 @@ begin
   FLoaded := TStringList.Create;
   FProfileList := nil;
   FInfoView := nil;
+  FResultList := nil;
+  FResultWrapWidth := 70;
   FMainWindow := nil;
   FLastStatus := 'Початкове підключення до локального backend...';
   FResultText := '';
@@ -282,6 +328,92 @@ end;
 
 procedure TLayaApp.BuildWorkspace;
 var
+  R, ScreenRect: Objects.TRect;
+  ProfileScroll, ResultScroll: PScrollBar;
+  List: PUnicodeStringCollection;
+  ScreenWidth, ScreenHeight, WindowWidth, WindowHeight: Integer;
+  ContentRight, ContentBottom, ButtonTop, ButtonWidth, X: Integer;
+begin
+  Desktop^.GetExtent(ScreenRect);
+  ScreenWidth := ScreenRect.B.X - ScreenRect.A.X;
+  ScreenHeight := ScreenRect.B.Y - ScreenRect.A.Y;
+
+  // Use the available terminal area instead of a fixed 79x22 window.
+  R.Assign(ScreenRect.A.X + 1, ScreenRect.A.Y + 1,
+    ScreenRect.B.X - 1, ScreenRect.B.Y - 3);
+  WindowWidth := R.B.X - R.A.X;
+  WindowHeight := R.B.Y - R.A.Y;
+  ContentRight := WindowWidth - 3;
+  ContentBottom := WindowHeight - 1;
+  ButtonTop := ContentBottom - 2;
+
+  if (ScreenWidth < 76) or (ScreenHeight < 21) then
+  begin
+    // The normal Windows console minimum remains a usable fallback.
+    R.Assign(1, 1, 79, 22);
+    WindowWidth := 78;
+    WindowHeight := 21;
+    ContentRight := 75;
+    ContentBottom := 20;
+    ButtonTop := 18;
+  end;
+
+  FMainWindow := New(PWindow, Init(R, 'Laya — локальна консоль', 0));
+  if FMainWindow = nil then
+    Exit;
+  Desktop^.Insert(FMainWindow);
+
+  R.Assign(2, 2, 27, 3);
+  FMainWindow^.Insert(New(PStaticText, Init(R, 'ДОСТУПНІ МОДЕЛІ')));
+
+  R.Assign(27, 3, 28, 8);
+  ProfileScroll := New(PScrollBar, Init(R));
+  R.Assign(2, 3, 27, 8);
+  FProfileList := New(PListBox, Init(R, 1, ProfileScroll));
+  FMainWindow^.Insert(ProfileScroll);
+  FMainWindow^.Insert(FProfileList);
+
+  R.Assign(30, 2, ContentRight, 3);
+  FMainWindow^.Insert(New(PStaticText, Init(R, 'СТАН BACKEND')));
+
+  R.Assign(30, 3, ContentRight, 8);
+  FInfoView := New(PStaticText, Init(R, 'Backend ще не перевірено.'));
+  FMainWindow^.Insert(FInfoView);
+
+  R.Assign(2, 9, ContentRight, 10);
+  FMainWindow^.Insert(New(PStaticText, Init(R,
+    'ВІДПОВІДЬ МОДЕЛІ  |  PgUp/PgDn або смуга праворуч — прокручування')));
+
+  R.Assign(ContentRight, 10, ContentRight + 1, ButtonTop);
+  ResultScroll := New(PScrollBar, Init(R));
+  R.Assign(2, 10, ContentRight, ButtonTop);
+  FResultList := New(PListBox, Init(R, 1, ResultScroll));
+  FMainWindow^.Insert(ResultScroll);
+  FMainWindow^.Insert(FResultList);
+  FResultWrapWidth := ContentRight - 5;
+
+  ButtonWidth := (ContentRight - 2) div 5;
+  X := 2;
+  R.Assign(X, ButtonTop, X + ButtonWidth, ContentBottom);
+  FMainWindow^.Insert(New(PButton, Init(R, '~В~ибрати', cmLayaSelect, bfNormal)));
+  Inc(X, ButtonWidth);
+  R.Assign(X, ButtonTop, X + ButtonWidth, ContentBottom);
+  FMainWindow^.Insert(New(PButton, Init(R, '~З~авантажити', cmLayaLoad, bfNormal)));
+  Inc(X, ButtonWidth);
+  R.Assign(X, ButtonTop, X + ButtonWidth, ContentBottom);
+  FMainWindow^.Insert(New(PButton, Init(R, '~З~апит', cmLayaAsk, bfNormal)));
+  Inc(X, ButtonWidth);
+  R.Assign(X, ButtonTop, X + ButtonWidth, ContentBottom);
+  FMainWindow^.Insert(New(PButton, Init(R, '~В~ивантажити', cmLayaUnload, bfNormal)));
+  Inc(X, ButtonWidth);
+  R.Assign(X, ButtonTop, ContentRight, ContentBottom);
+  FMainWindow^.Insert(New(PButton, Init(R, '~О~новити', cmLayaRefresh, bfNormal)));
+
+  RebuildProfileList;
+  UpdateResultView;
+end;
+
+
   R: Objects.TRect;
   Scroll: PScrollBar;
   List: PUnicodeStringCollection;
@@ -386,15 +518,59 @@ begin
     S := S + #13#10;
   end;
 
-  S := S + #13#10 + FLastStatus;
-  if FResultText <> '' then
-    S := S + #13#10#13#10 + FResultText;
+  S := S + 'Статус: ' + FLastStatus;
 
   if FInfoView <> nil then
   begin
     FInfoView^.Text := S;
     FInfoView^.DrawView;
   end;
+  UpdateResultView;
+end;
+
+procedure TLayaApp.UpdateResultView;
+var
+  Items: PUnicodeStringCollection;
+  TextValue, Paragraph: UnicodeString;
+  I, StartAt, ItemCount: Integer;
+begin
+  if FResultList = nil then
+    Exit;
+
+  Items := New(PUnicodeStringCollection, Init(16, 8));
+  if Items = nil then
+    Exit;
+
+  ItemCount := 0;
+  TextValue := FResultText;
+  if TextValue = '' then
+    AppendWrappedLine(Items, ItemCount,
+      'Відповідь моделі з’явиться тут після виконання запиту.',
+      FResultWrapWidth)
+  else
+  begin
+    StartAt := 1;
+    I := 1;
+    while I <= Length(TextValue) do
+    begin
+      if (TextValue[I] = #10) or (TextValue[I] = #13) then
+      begin
+        Paragraph := Copy(TextValue, StartAt, I - StartAt);
+        AppendWrappedLine(Items, ItemCount, Paragraph, FResultWrapWidth);
+        if (TextValue[I] = #13) and (I < Length(TextValue)) and
+          (TextValue[I + 1] = #10) then
+          Inc(I);
+        StartAt := I + 1;
+      end;
+      Inc(I);
+    end;
+    Paragraph := Copy(TextValue, StartAt, Length(TextValue) - StartAt + 1);
+    AppendWrappedLine(Items, ItemCount, Paragraph, FResultWrapWidth);
+  end;
+
+  FResultList^.NewList(Items);
+  FResultList^.FocusItemNum(0);
+  FResultList^.DrawView;
 end;
 
 procedure TLayaApp.RefreshBackend;

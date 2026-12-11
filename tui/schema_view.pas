@@ -34,13 +34,14 @@ end;
 procedure AddWrapped(Lines: TStrings; const Prefix, Value: UnicodeString;
   MaxWidth: Integer);
 var
-  Remaining, Part, Continuation: UnicodeString;
+  Remaining, Part, Continuation, CurrentPrefix: UnicodeString;
   Width, BreakAt: Integer;
 begin
   Width := MaxWidth;
   if Width < 24 then
     Width := 24;
   Remaining := Value;
+  CurrentPrefix := Prefix;
   Continuation := StringOfChar(' ', Length(Prefix));
 
   if Remaining = '' then
@@ -49,28 +50,26 @@ begin
     Exit;
   end;
 
-  while Length(Prefix) + Length(Remaining) > Width do
+  while Length(CurrentPrefix) + Length(Remaining) > Width do
   begin
-    BreakAt := Width - Length(Prefix);
-    if Length(Prefix) = Length(Continuation) then
-      BreakAt := Width - Length(Continuation);
+    BreakAt := Width - Length(CurrentPrefix);
     while (BreakAt > 1) and (Remaining[BreakAt] <> ' ') do
       Dec(BreakAt);
     if BreakAt <= 1 then
-      BreakAt := Width - Length(Prefix);
+      BreakAt := Width - Length(CurrentPrefix);
     if BreakAt < 1 then
       BreakAt := 1;
 
     Part := Copy(Remaining, 1, BreakAt);
     while (Length(Part) > 0) and (Part[Length(Part)] = ' ') do
       Delete(Part, Length(Part), 1);
-    Lines.Add(UTF8Encode(Prefix + Part));
+    Lines.Add(UTF8Encode(CurrentPrefix + Part));
     Delete(Remaining, 1, BreakAt);
     while (Length(Remaining) > 0) and (Remaining[1] = ' ') do
       Delete(Remaining, 1, 1);
-    Prefix := Continuation;
+    CurrentPrefix := Continuation;
   end;
-  Lines.Add(UTF8Encode(Prefix + Remaining));
+  Lines.Add(UTF8Encode(CurrentPrefix + Remaining));
 end;
 
 function LastChoice(LastPrediction: TJSONData;
@@ -88,7 +87,7 @@ procedure AppendSchemaLines(Lines: TStrings; Schema,
   LastPrediction: TJSONData; MaxWidth: Integer);
 var
   Questions, Question, Criteria: TJSONData;
-  I: Integer;
+  I, J: Integer;
   TaskKey, Chosen, LabelName, Description, TypeName, Instructions,
     Prefix: UnicodeString;
 begin
@@ -126,10 +125,10 @@ begin
       Continue;
     end;
 
-    for I := 0 to TJSONObject(Criteria).Count - 1 do
+    for J := 0 to TJSONObject(Criteria).Count - 1 do
     begin
-      LabelName := UnicodeString(TJSONObject(Criteria).Names[I]);
-      Description := UnicodeString(TJSONObject(Criteria).Items[I].AsString);
+      LabelName := UnicodeString(TJSONObject(Criteria).Names[J]);
+      Description := UnicodeString(TJSONObject(Criteria).Items[J].AsString);
       if (Chosen <> '') and (Chosen = LabelName) then
         Prefix := '>>> [ОБРАНО] ' + LabelName + ': '
       else

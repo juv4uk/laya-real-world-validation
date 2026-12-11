@@ -1064,6 +1064,11 @@ begin
   end;
 
   FLastQuery := Query;
+  FLastRawJson := '';
+  FLastAnswersJson := '';
+  FLastPredictProfile := '';
+  FLastPredictDurationMs := 0;
+  FLastPredictBytes := 0;
   UpdateQueryView;
   FResultText := '';
   UpdateResultView;
@@ -1128,7 +1133,7 @@ begin
       Routing := FindData(ResponseData, 'routing');
 
       Stage := 'формування результату: domain';
-      ResultText := 'Профіль: ' + Profile + #13#10 +
+      ResultText := 'Профіль: ' + FLastPredictProfile + #13#10 +
         'Час /predict: ' + IntToStr(Int64(FLastPredictDurationMs)) + ' ms' +
         '  |  Розмір JSON: ' + IntToStr(FLastPredictBytes) + ' байт' + #13#10 +
         'Маршрут: ' + JsonText(Routing, 'model', '—') + #13#10#13#10 +
@@ -1302,6 +1307,66 @@ begin
   end;
 end;
 
+procedure RunPanelsSelfTest;
+var
+  HealthData, SchemaData, AnswersData: TJSONData;
+  HealthItems, ProfileItems, SchemaItems: PUnicodeStringCollection;
+  ErrorText: UnicodeString;
+begin
+  HealthItems := nil;
+  ProfileItems := nil;
+  SchemaItems := nil;
+  HealthData := ParseJson(
+    '{"device":"cpu","max_loaded":1,"default_profile":"sample",' +
+    '"auto_load_default":true,' +
+    '"load_error":"SyntheticLoadFailure: checkpoint missing",' +
+    '"loaded":[],"registered":["sample"],"profiles":["sample"],' +
+    '"auto_task_detection":false,' +
+    '"profile_details":{"sample":{"source":"fixture","role":"test",' +
+    '"description":"synthetic fixture","enabled":true}}}'
+  );
+  SchemaData := ParseJson(
+    '{"questions":{"synthetic_task":{"type":"choice",' +
+    '"instructions":"Select one synthetic option.",' +
+    '"criteria":{"positive":"Positive synthetic label",' +
+    '"negative":"Negative synthetic label"}}}}'
+  );
+  AnswersData := ParseJson(
+    '{"synthetic_task":{"choice":"positive"}}'
+  );
+  try
+    HealthItems := BuildHealthLines(HealthData,
+      'http://127.0.0.1:8765', 'panel self-test', True);
+    if HealthItems = nil then
+      raise Exception.Create('health panel did not create a list');
+
+    ErrorText := BuildLoadErrorText(HealthData, True);
+    if (Pos('SyntheticLoadFailure', ErrorText) = 0) or
+      (Pos('!!!', ErrorText) = 0) then
+      raise Exception.Create('synthetic load_error is not persistently emphasized');
+
+    ProfileItems := BuildProfileDetailLines(HealthData);
+    if ProfileItems = nil then
+      raise Exception.Create('profile details view did not create a list');
+
+    SchemaItems := BuildSchemaLines(SchemaData, AnswersData);
+    if SchemaItems = nil then
+      raise Exception.Create('schema view did not create a list');
+
+    WriteLn('PASS: health, schema, metadata and synthetic load error');
+  finally
+    if HealthItems <> nil then
+      Dispose(HealthItems, Done);
+    if ProfileItems <> nil then
+      Dispose(ProfileItems, Done);
+    if SchemaItems <> nil then
+      Dispose(SchemaItems, Done);
+    HealthData.Free;
+    SchemaData.Free;
+    AnswersData.Free;
+  end;
+end;
+
 procedure ParseArguments;
 var
   I: Integer;
@@ -1315,9 +1380,15 @@ begin
       Inc(I);
       ApiUrl := ParamStr(I);
     end
+    else if ParamStr(I) = '--panels-selftest' then
+    begin
+      RunPanelsSelfTest;
+      Halt(0);
+    end
     else if ParamStr(I) = '--help' then
     begin
       WriteLn('Usage: LayaTui [--url http://127.0.0.1:8765]');
+      WriteLn('       LayaTui --panels-selftest');
       Halt(0);
     end;
     Inc(I);

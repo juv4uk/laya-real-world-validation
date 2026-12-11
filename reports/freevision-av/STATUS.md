@@ -20,9 +20,8 @@ Correction: call `inherited Init` first, then initialize TLayaApp-owned fields a
 - Win64 canonical build and `--help`: PASS.
 - Canonical Win64 TUI with backend intentionally offline remained alive for 10 seconds; process was then stopped intentionally: PASS.
 - Source-instrumented Win64 diagnostic showed a non-nil `FProfiles`, successful `PListBox.NewList`, and successful `FInfoView.DrawView`: PASS.
-- Latest full TUI pipeline for the unchanged TUI source/workflow: [run 48738323667](https://github.com/juv4uk/laya-real-world-validation/actions/runs/48738323667) — Linux and Win64 jobs passed, including the 10-second canonical offline-startup check.
-- Fixture self-test on that same code revision: [run 48738323480](https://github.com/juv4uk/laya-real-world-validation/actions/runs/48738323480) — PASS.
-- Later branch self-test after documentation cleanup: [run 48740727718](https://github.com/juv4uk/laya-real-world-validation/actions/runs/48740727718) — PASS.
+- Exact-head full TUI pipeline: [run 48741194330](https://github.com/juv4uk/laya-real-world-validation/actions/runs/48741194330) — Linux and Win64 jobs passed, including the 10-second canonical offline-startup check.
+- Exact-head fixture self-test: [run 48741194400](https://github.com/juv4uk/laya-real-world-validation/actions/runs/48741194400) — PASS.
 - Original pointer-probe evidence: [run 48737253401](https://github.com/juv4uk/laya-real-world-validation/actions/runs/48737253401).
 
 ## Remaining validation
@@ -34,15 +33,14 @@ The 10-second offline startup test confirms the startup crash is resolved for th
 - `/load → /predict → /unload` from the TUI;
 - standalone Unicode Free Vision sample and isolated JSON parser test as independent controls.
 
-## Repository hygiene and PR dependency
+## Repository hygiene and merge state
 
-- Draft PR #15 is based on `chore/repo-artifacts-provenance-cleanup`, the head branch of draft PR #14.
-- The current PR #15 diff contains eight files: the TUI source, its CI workflow, this status file, and Run #1–#5 investigation reports. It does not reintroduce generated TUI executables, object/unit files, or temporary local diagnostic scripts removed by PR #14.
-- The stale generated `issue4_comment_final.md` was removed; it repeated superseded claims that the TUI still crashed and that historical incident records were verified.
+- Cleanup PR #14 has been merged into `master` as commit `fa4694c2b98b349d0caaac6a0ee4061a73aa007b`.
+- TUI fix PR #15 has been retargeted directly to `master`; it carries the constructor-order fix and eight reviewed files.
+- The diff does not reintroduce generated TUI executables, object/unit files, temporary local diagnostic scripts, the stale `FINAL_REPORT.md`, or `issue4_comment_final.md`.
 - Run #1–#3 are retained as historical diagnostics only. Their empty-list/guard hypotheses are superseded by the pointer probe. Run #4's coordinator addendum and the corrected Run #5 summary document the established cause and current test scope.
-- The current repository provenance audit classifies the old LW and FX incident examples as `unverified`. They are not evidence-backed real incidents or a real-world evaluation set.
-- PR #14 must be reviewed and merged before PR #15. Neither PR is merged.
+- The repository provenance audit classifies the old LW and FX incident examples as `unverified`. They are not evidence-backed real incidents or a real-world evaluation set.
 
 ## Current decision
 
-The minimal constructor-order correction is in draft PR #15 and passed the hosted Win64 offline-startup check, Linux compile, and fixture self-test. Keep both PRs in draft until their diffs and provenance notes are reviewed. After PR #14 is merged, review PR #15 again and complete the remaining interactive/backend-online validation before claiming full TUI acceptance.
+The minimal constructor-order correction passed hosted Win64 offline startup, Linux compilation, and fixture self-test on the exact PR #15 head before the final documentation alignment. PR #15 is the remaining merge. The interactive/backend-online validation items above remain separate follow-up work and must be completed before claiming full TUI acceptance.

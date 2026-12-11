@@ -59,6 +59,7 @@ def fake_service() -> SimpleNamespace:
         config_path="real_world/serving/profiles.yaml",
         profile_names=sorted(SPECS),
         profile_specs=SPECS,
+        profile_details=build_profile_details(SPECS),
         router=SimpleNamespace(loaded=["laya-uk-tech-v1"],
                                registered=sorted(SPECS)),
     )
@@ -80,12 +81,13 @@ def test_profile_details_carry_metadata() -> None:
     assert entry["enabled"] is True
     assert entry["source"] == "artifacts/laya-multilingual-uk-tech-v1"
     assert details["laya-uk-tech-v1-seed43"]["enabled"] is False
+    assert "laya-uk-tech-v1-seed43" in details, "disabled profiles must remain visible in /health"
 
 
 def test_missing_metadata_becomes_none_not_invented() -> None:
     details = build_profile_details({"bare": {"source": "x"}})
     assert details["bare"] == {
-        "role": None, "description": None, "enabled": True, "source": "x",
+        "role": None, "description": None, "enabled": None, "source": "x",
     }, "absent metadata must be None, never invented"
 
 
@@ -111,6 +113,16 @@ def test_diagnostics_fields_are_present() -> None:
     assert payload["requests_failed"] == 0
     assert payload["last_response_ms"] is None
     assert payload["config_path"].endswith("profiles.yaml")
+
+
+def test_real_profiles_yaml_includes_disabled_profile_metadata() -> None:
+    from rw_common import load_yaml
+
+    config = load_yaml(str(ROOT / "real_world" / "serving" / "profiles.yaml"))
+    details = build_profile_details(config["profiles"])
+    assert set(details) == set(config["profiles"])
+    assert details["laya-uk-tech-v1-seed43"]["enabled"] is False
+    assert details["laya-uk-tech-v1-seed43"]["role"] == "replication_control"
 
 
 def test_server_version_is_a_single_constant() -> None:

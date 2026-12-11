@@ -23,6 +23,7 @@ import ipaddress
 import json
 import sys
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Dict, Mapping, Optional
@@ -103,7 +104,9 @@ class ProfileService:
         self.max_loaded = int(router_cfg.get("max_loaded", 1))
         self.device = str(device_override or router_cfg.get("device", "cuda"))
         self.profile_names = sorted(enabled)
-        self.profile_specs = enabled
+        # Keep every configured profile for read-only API metadata. Only the
+        # enabled subset is passed to Router and exposed as selectable profiles.
+        self.profile_specs = profiles
         self.questions = _load_questions()
         self.auto_task_detection = bool(router_cfg.get("auto_task_detection", False))
         self.router = Router(
@@ -218,6 +221,15 @@ class ProfileService:
             answer = self.router.predict(state, dict(questions), model=profile)
             return _jsonable(answer)
 
+    def record_http_response(self, status_code: int, started_at: float) -> None:
+        """Record one HTTP response and its server-side handling time."""
+        elapsed_ms = max(0.0, (time.perf_counter() - started_at) * 1000.0)
+        with self.lock:
+            self.requests_total += 1
+            if status_code >= 400:
+                self.requests_failed += 1
+            self.last_response_ms = round(elapsed_ms, 2)
+
 
 def make_handler(service: ProfileService):
     class Handler(BaseHTTPRequestHandler):
@@ -225,12 +237,10 @@ def make_handler(service: ProfileService):
         def log_message(self, fmt: str, *args: Any) -> None:
             sys.stderr.write("%s - %s\n" % (self.address_string(), fmt % args))
 
-        def _send(self, code: int, payload: Mapping[str, Any]) -> None:
-            # Лічильники живуть тут, у єдиній точці відповіді, тому
-            # не залежать від того, який маршрут відпрацював.
-            service.requests_total += 1
-            if code >= 400:
-                service.requests_failed += 1
+        def _send(self, code: int, payload: Mapping[str, Any],
+                  started_at: float) -> None:
+            # Єдина точка обліку: лічильники й час охоплюють усі HTTP-маршрути.
+            service.record_http_response(code, started_at)
             body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
             self.send_response(code)
             self.send_header("Content-Type", "application/json; charset=utf-8")
@@ -248,32 +258,35 @@ def make_handler(service: ProfileService):
             return value
 
         def do_GET(self) -> None:
+            started_at = time.perf_counter()
             try:
                 if self.path == "/health":
-                    self._send(200, service.health())
+                    self._send(200, service.health(), started_at)
                 elif self.path == "/schema":
-                    self._send(200, service.schema())
+                    self._send(200, service.schema(), started_at)
                 else:
-                    self._send(404, {"error": "not found"})
+                    self._send(404, {"error": "not found"}, started_at)
             except Exception as exc:
-                self._send(500, {"error": str(exc)})
+                self._send(500, {"error": str(exc)}, started_at)
 
         def do_POST(self) -> None:
+            started_at = time.perf_counter()
             try:
                 payload = self._read()
                 if self.path == "/load":
-                    self._send(200, service.load(str(payload["profile"])))
+                    self._send(200, service.load(str(payload["profile"])), started_at)
                 elif self.path == "/unload":
-                    self._send(200, service.unload(payload.get("profile")))
+                    self._send(200, service.unload(payload.get("profile")), started_at)
                 elif self.path == "/predict":
                     self._send(200, service.predict(
-                        str(payload["profile"]), payload["state"], payload["questions"]))
+                        str(payload["profile"]), payload["state"], payload["questions"]),
+                        started_at)
                 else:
-                    self._send(404, {"error": "not found"})
+                    self._send(404, {"error": "not found"}, started_at)
             except KeyError as exc:
-                self._send(400, {"error": "missing or unknown field: %s" % exc})
+                self._send(400, {"error": "missing or unknown field: %s" % exc}, started_at)
             except Exception as exc:
-                self._send(500, {"error": str(exc)})
+                self._send(500, {"error": str(exc)}, started_at)
 
     return Handler
 

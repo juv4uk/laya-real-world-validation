@@ -1,4 +1,4 @@
-name: Pascal TUI build
+name: Free Vision TUI build
 
 on:
   push:
@@ -30,12 +30,12 @@ jobs:
       - name: Check TUI/backend contract
         run: python tui/check_contract.py
 
-      - name: Install Free Pascal
+      - name: Install Free Pascal and Free Vision
         run: |
           sudo apt-get update
-          sudo apt-get install -y fp-compiler fp-units-fcl fp-units-net
+          sudo apt-get install -y fp-compiler fp-units-fcl fp-units-net fp-units-fv
 
-      - name: Compile Laya TUI
+      - name: Compile Unicode Free Vision TUI
         run: |
           mkdir -p "$RUNNER_TEMP/fpc-units"
           fpc -B -FE"$RUNNER_TEMP" -FU"$RUNNER_TEMP/fpc-units" -otui-laya tui/laya-tui.pas

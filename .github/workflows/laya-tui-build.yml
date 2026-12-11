@@ -64,3 +64,84 @@ jobs:
           fpc -va -B -FE"$RUNNER_TEMP" -FU"$RUNNER_TEMP/fpc-units" \
             -otui-laya tui/laya-tui.pas 2>&1 | tee "$RUNNER_TEMP/fpc-build.log"
           grep -q "UDrivers" "$RUNNER_TEMP/fpc-build.log"
+
+  # Use the official Win64-native compiler snapshot on a hosted Windows runner.
+  # The archive contains fpc.exe and ppcx64.exe under bin/x86_64-win64.
+  build-win64:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Download and configure official FPC 3.3.1 Win64 snapshot
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $FpcRoot = Join-Path $env:RUNNER_TEMP "fpc-3.3.1-win64"
+          $Archive = Join-Path $env:RUNNER_TEMP "fpc-3.3.1.x86_64-win64.tar.gz"
+          New-Item -ItemType Directory -Force -Path $FpcRoot | Out-Null
+
+          Invoke-WebRequest -Uri "https://downloads.freepascal.org/fpc/snapshot/trunk/x86_64-win64/fpc-3.3.1.x86_64-win64.built.on.x86_64-linux.tar.gz" -OutFile $Archive
+          tar.exe -xzf $Archive -C $FpcRoot
+          if ($LASTEXITCODE -ne 0) {
+            throw "Could not extract the official FPC Win64 snapshot."
+          }
+
+          $FpcBin = Join-Path $FpcRoot "bin\x86_64-win64"
+          $Compiler = Join-Path $FpcBin "fpc.exe"
+          $SystemUnit = Get-ChildItem -Path $FpcRoot -Filter "system.ppu" -Recurse -File | Select-Object -First 1
+          if ($null -eq $SystemUnit) {
+            throw "FPC RTL unit system.ppu was not found in the Win64 snapshot."
+          }
+          $UnitsRoot = $SystemUnit.Directory.Parent.FullName
+          Write-Host "Win64 units root: $UnitsRoot"
+          Write-Host "RTL unit directory: $($SystemUnit.Directory.FullName)"
+
+          $ConfigDirectory = Join-Path $env:RUNNER_TEMP "fpc-config"
+          New-Item -ItemType Directory -Force -Path $ConfigDirectory | Out-Null
+          $Config = Join-Path $ConfigDirectory "fpc.cfg"
+          @(
+            "-Fu$UnitsRoot"
+            "-Fu$UnitsRoot\*"
+            "-Fu$($SystemUnit.Directory.FullName)"
+          ) | Set-Content -Path $Config -Encoding ascii
+
+          $env:Path = "$FpcBin;$FpcRoot\bin;$env:Path"
+          $env:PPC_CONFIG_PATH = $ConfigDirectory
+          $env:PPC_EXEC_PATH = $FpcBin
+          $env:FPCDIR = $FpcRoot
+          "FPC_WIN64_COMPILER=$Compiler" >> $env:GITHUB_ENV
+          "FPC_WIN64_ROOT=$FpcRoot" >> $env:GITHUB_ENV
+          "PPC_CONFIG_PATH=$ConfigDirectory" >> $env:GITHUB_ENV
+          "PPC_EXEC_PATH=$FpcBin" >> $env:GITHUB_ENV
+          "FPCDIR=$FpcRoot" >> $env:GITHUB_ENV
+          "$FpcBin" >> $env:GITHUB_PATH
+          "$FpcRoot\bin" >> $env:GITHUB_PATH
+
+      - name: Build and smoke-test the canonical Free Vision TUI
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          & .\tui\build.ps1 -FpcCompiler $env:FPC_WIN64_COMPILER -FpcSourceRoot $env:FPC_WIN64_ROOT
+          if ($LASTEXITCODE -ne 0) {
+            throw "The canonical Free Vision TUI build failed."
+          }
+
+          $Exe = Join-Path $PWD "tui\bin\LayaTui.exe"
+          if (-not (Test-Path $Exe)) {
+            throw "Build script did not create $Exe"
+          }
+
+          $Help = & $Exe --help 2>&1
+          if ($LASTEXITCODE -ne 0 -or (($Help -join "`n") -notmatch "Usage:")) {
+            throw "The Win64 TUI executable failed its --help smoke test."
+          }
+          Write-Host ($Help -join "`n")
+
+      - name: Upload Win64 executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: laya-freevision-tui-win64
+          path: tui/bin/LayaTui.exe
+          if-no-files-found: error
+          retention-days: 7

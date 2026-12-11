@@ -24,7 +24,7 @@ var
 { Повний огляд схеми: кожне питання, його тип, інструкція та всі мітки.
   Selected — мітка, обрана в останньому прогнозі (порожній рядок = немає).
   Обрана мітка позначається маркером '>'. }
-function SchemaPanel(Data: TJSONData; const Selected: UnicodeString): UnicodeString;
+function SchemaPanel(Data: TJSONData; const DomainSelected, FailureSelected: UnicodeString): UnicodeString;
 
 { Скільки міток у питанні — для перевірок і для рядка стану. }
 function SchemaLabelCount(Data: TJSONData; const Question: string): Integer;
@@ -91,13 +91,13 @@ begin
   Result := FindData(Questions, Question) <> nil;
 end;
 
-function SchemaPanel(Data: TJSONData; const Selected: UnicodeString): UnicodeString;
+function SchemaPanel(Data: TJSONData; const DomainSelected, FailureSelected: UnicodeString): UnicodeString;
 var
   S: UnicodeString;
   Questions, Node, Labels, Item: TJSONData;
   Names, LabelNames: TStringList;
   I, J: Integer;
-  Name, Marker: UnicodeString;
+  Name, Marker, Selected: UnicodeString;
   Description: UnicodeString;
 begin
   if Data = nil then
@@ -125,6 +125,13 @@ begin
       Description := JsonText(Node, 'instructions', '');
       if Description <> '' then
         S := S + '  ' + Description + #13#10;
+
+      if Name = 'domain' then
+        Selected := DomainSelected
+      else if Name = 'failure' then
+        Selected := FailureSelected
+      else
+        Selected := '';
 
       Labels := LabelsOf(Node);
       if (Labels <> nil) and (Labels.JSONType = jtObject) then

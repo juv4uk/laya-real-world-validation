@@ -9,6 +9,14 @@ Run: python scripts/test_health_contract.py
 """
 from __future__ import annotations
 
+try:  # the serving module imports rw_common, which imports PyYAML
+    import yaml  # noqa: F401
+except ImportError:  # pragma: no cover - environment guard
+    raise SystemExit(
+        "PyYAML is required by real_world/serving/rw_common.py.\n"
+        "Install it first: python -m pip install pyyaml"
+    )
+
 import json
 import sys
 import types

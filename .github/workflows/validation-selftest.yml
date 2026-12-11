@@ -27,6 +27,10 @@ jobs:
         shell: pwsh
         run: python scripts/test_health_details.py
 
+      - name: Test load_error from a genuine missing checkpoint (no model, no GPU)
+        shell: pwsh
+        run: python scripts/test_load_error_forced.py
+
       - name: Run fixture self-test (no model, no GPU)
         shell: pwsh
         run: python real_world/tools/rw_selftest.py

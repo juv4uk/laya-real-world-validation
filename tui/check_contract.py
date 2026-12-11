@@ -1,6 +1,42 @@
 """Source-contract checks for the Free Vision TUI/backend boundary."""
 import ast
+import unicodedata
 from pathlib import Path
+
+# Each Braille Pattern character encodes a 2x4 monochrome dot cell.
+# Three candidate 8x4 marks are kept here as deterministic design fixtures.
+BRAND_VARIANTS = {
+    "A": ("...###..", "...#.#..", "..##.##.", ".###.###"),
+    "B": ("...##...", "..#..#..", "..##.##.", ".###.###"),
+    "C": ("....###.", "...#.#..", "..##.##.", ".###.###"),
+}
+BRAILLE_DOTS = {
+    (0, 0): 1, (1, 0): 4,
+    (0, 1): 2, (1, 1): 5,
+    (0, 2): 3, (1, 2): 6,
+    (0, 3): 7, (1, 3): 8,
+}
+
+
+def encode_braille(rows):
+    assert len(rows) == 4, "brand marks must be four pixels high"
+    assert all(len(row) == 8 for row in rows), "brand marks must be eight pixels wide"
+    encoded = []
+    for cell_x in range(0, 8, 2):
+        bits = 0
+        for (dot_x, dot_y), dot_number in BRAILLE_DOTS.items():
+            if rows[dot_y][cell_x + dot_x] == "#":
+                bits |= 1 << (dot_number - 1)
+        encoded.append(chr(0x2800 + bits))
+    return "".join(encoded)
+
+
+BRAND_MARK = encode_braille(BRAND_VARIANTS["A"])
+assert BRAND_MARK == "⢀⣼⢹⣄", "selected A sketch must match the integrated Braille mark"
+assert len(BRAND_MARK) == 4, "the menu logo must occupy four character cells"
+assert all(0x2800 <= ord(char) <= 0x28FF for char in BRAND_MARK)
+assert all(unicodedata.east_asian_width(char) not in ("W", "F") for char in BRAND_MARK)
+assert len({encode_braille(rows) for rows in BRAND_VARIANTS.values()}) == 3
 
 ROOT = Path(__file__).resolve().parents[1]
 source = (ROOT / "real_world" / "serving" / "serve_profiles.py").read_text(encoding="utf-8")
@@ -32,10 +68,19 @@ tui = (ROOT / "tui" / "laya-tui.pas").read_text(encoding="utf-8")
 menu = tui.split("procedure TLayaApp.InitMenuBar;", 1)[1].split(
     "procedure TLayaApp.InitStatusLine;", 1
 )[0]
-assert "NewSubMenu('o-o ~V~yshnia'" in menu, "Vyshnia must be the leftmost brand menu"
-assert menu.index("NewSubMenu('o-o ~V~yshnia'") < menu.index(
+assert "NewSubMenu(BrandCaption" in menu, "Vyshnia must use the selected brand caption"
+assert "BrandCaption := VYSHNIA_BRAND_MARK + ' ~V~yshnia'" in menu
+assert "BrandCaption := 'o-o ~V~yshnia'" in menu, "ASCII fallback must remain available"
+assert menu.index("NewSubMenu(BrandCaption") < menu.index(
     "NewSubMenu('~М~одель'"
 ) < menu.index("NewSubMenu('~З~апит'"), "brand menu must precede application menus"
+assert "VYSHNIA_BRAND_MARK: UnicodeString = '⢀⣼⢹⣄';" in tui
+assert "GetEnvironmentVariable('VYSHNIA_BRAND_TEXT')" in tui
+assert "GetEnvironmentVariable('WT_SESSION')" in tui
+assert "GetConsoleOutputCP = 65001" in tui
+assert "Pos('UTF-8', LocaleValue)" in tui
+for preserved_key in ("kbF2", "kbF3", "kbF4", "kbF5", "kbF6", "kbF7", "kbAltX"):
+    assert preserved_key in menu, f"preserved menu shortcut missing: {preserved_key}"
 assert "NewItem('~П~ро Vyshnia Terminal'" in menu
 assert "Vyshnia Terminal — Laya" in tui
 http_get = tui.split("function HttpGet(const Path: string): UTF8String;", 1)[1].split(

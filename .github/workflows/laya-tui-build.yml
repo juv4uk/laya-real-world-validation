@@ -138,27 +138,140 @@ jobs:
           }
           Write-Host ($Help -join "`n")
 
-      - name: Run canonical TUI in offline console session
+      - name: Build and run source-level Win64 TUI diagnostic
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          $Exe = Join-Path $PWD "tui\bin\LayaTui.exe"
-          $OfflineApi = "http://127.0.0.1:65534"
-          Write-Host "Starting the canonical TUI with the backend intentionally offline."
-          Write-Host "This test checks real process startup, not only --help."
-          $Process = Start-Process -FilePath $Exe -ArgumentList @("--url", $OfflineApi) -WorkingDirectory (Join-Path $PWD "tui") -NoNewWindow -PassThru
-          try {
-            if ($Process.WaitForExit(10000)) {
-              $Process.Refresh()
-              throw "TUI exited before the 10-second startup hold. Exit code: $($Process.ExitCode)"
+          $TuiDir = Join-Path $PWD "tui"
+          $DebugDir = Join-Path $env:RUNNER_TEMP "laya-tui-debug"
+          $UnitsDir = Join-Path $DebugDir "units"
+          New-Item -ItemType Directory -Force -Path $DebugDir, $UnitsDir | Out-Null
+
+          $FreeVisionSource = Join-Path $env:FPC_WIN64_ROOT "packages\fv\src"
+          $Source = Join-Path $TuiDir "laya-tui.pas"
+          $DiagnosticSource = Join-Path $DebugDir "laya-tui-diagnostic.pas"
+          $DebugExe = Join-Path $DebugDir "LayaTui-debug.exe"
+
+          # Instrument a temporary copy only. The tracked canonical source is not edited.
+          $SourceText = [System.IO.File]::ReadAllText($Source, [System.Text.Encoding]::UTF8)
+          $Patches = @(
+            @{
+              Old = "  FProfiles := TStringList.Create;"
+              New = "  FProfiles := TStringList.Create;`r`n  WriteLn(ErrOutput, 'AVTRACE after FProfiles.Create ptr=', PtrUInt(FProfiles));"
+            },
+            @{
+              Old = "  inherited Init;"
+              New = "  WriteLn(ErrOutput, 'AVTRACE before inherited Init ptr=', PtrUInt(FProfiles));`r`n  inherited Init;`r`n  WriteLn(ErrOutput, 'AVTRACE after inherited Init ptr=', PtrUInt(FProfiles));"
+            },
+            @{
+              Old = "  if FProfiles.Count = 0 then"
+              New = "  WriteLn(ErrOutput, 'AVTRACE RebuildProfileList FProfiles ptr=', PtrUInt(FProfiles), ' FProfileList ptr=', PtrUInt(FProfileList));`r`n  WriteLn(ErrOutput, 'AVTRACE immediately before FProfiles.Count');`r`n  if FProfiles.Count = 0 then"
+            },
+            @{
+              Old = "  List := New(PUnicodeStringCollection, Init(FProfiles.Count + 1, 4));"
+              New = "  WriteLn(ErrOutput, 'AVTRACE after empty-list guard');`r`n  List := New(PUnicodeStringCollection, Init(FProfiles.Count + 1, 4));"
+            },
+            @{
+              Old = "  FProfileList^.NewList(List);"
+              New = "  WriteLn(ErrOutput, 'AVTRACE before PListBox.NewList');`r`n  FProfileList^.NewList(List);`r`n  WriteLn(ErrOutput, 'AVTRACE after PListBox.NewList');"
+            },
+            @{
+              Old = "    FInfoView^.DrawView;"
+              New = "    WriteLn(ErrOutput, 'AVTRACE before FInfoView.DrawView; ptr=', PtrUInt(FInfoView));`r`n    FInfoView^.DrawView;`r`n    WriteLn(ErrOutput, 'AVTRACE after FInfoView.DrawView');"
             }
-            Write-Host "PASS: canonical TUI process remained alive for 10 seconds."
-          } finally {
-            if (-not $Process.HasExited) {
-              Stop-Process -Id $Process.Id -Force
-              Write-Host "TUI process stopped after the diagnostic startup hold."
+          )
+          foreach ($Patch in $Patches) {
+            if (-not $SourceText.Contains($Patch.Old)) {
+              throw "AV_TRACE instrumentation anchor not found: $($Patch.Old)"
             }
+            $SourceText = $SourceText.Replace($Patch.Old, $Patch.New)
           }
+          [System.IO.File]::WriteAllText($DiagnosticSource, $SourceText, [System.Text.UTF8Encoding]::new($false))
+
+          $CanonicalSha = (Get-FileHash -Algorithm SHA256 $Source).Hash
+          $DiagnosticSha = (Get-FileHash -Algorithm SHA256 $DiagnosticSource).Hash
+          Write-Host "Canonical source path: $Source"
+          Write-Host "Canonical Git blob recorded separately; file SHA256: $CanonicalSha"
+          Write-Host "Diagnostic copy path: $DiagnosticSource"
+          Write-Host "Diagnostic copy SHA256: $DiagnosticSha"
+
+          $CompilerArgs = @(
+            "-gl", "-gw3", "-gh", "-O-", "-Cr", "-Co", "-Ct",
+            "-FE$DebugDir",
+            "-FU$UnitsDir",
+            "-Fu$(Join-Path $TuiDir 'build')",
+            "-Fu$FreeVisionSource",
+            "-Fi$FreeVisionSource",
+            "-o$DebugExe",
+            $DiagnosticSource
+          )
+
+          Write-Host "Compiling instrumented diagnostic copy with line info and runtime checks:"
+          & $env:FPC_WIN64_COMPILER @CompilerArgs
+          if ($LASTEXITCODE -ne 0) {
+            throw "Source-level diagnostic build failed with exit code $LASTEXITCODE."
+          }
+
+          $TracePath = Join-Path $env:RUNNER_TEMP "laya-tui-startup-debug.log"
+          $Psi = [System.Diagnostics.ProcessStartInfo]::new()
+          $Psi.FileName = $DebugExe
+          $Psi.Arguments = "--url http://127.0.0.1:65534"
+          $Psi.WorkingDirectory = $TuiDir
+          $Psi.UseShellExecute = $false
+          $Psi.RedirectStandardOutput = $true
+          $Psi.RedirectStandardError = $true
+
+          $Process = [System.Diagnostics.Process]::new()
+          $Process.StartInfo = $Psi
+          if (-not $Process.Start()) {
+            throw "Could not start the source-level diagnostic executable."
+          }
+          $StdoutTask = $Process.StandardOutput.ReadToEndAsync()
+          $StderrTask = $Process.StandardError.ReadToEndAsync()
+          $Exited = $Process.WaitForExit(10000)
+
+          if (-not $Exited) {
+            $Process.Kill()
+            $Process.WaitForExit()
+            $Stdout = $StdoutTask.GetAwaiter().GetResult()
+            $Stderr = $StderrTask.GetAwaiter().GetResult()
+            @(
+              "RESULT: process remained alive for 10 seconds; stopped intentionally."
+              "EXIT_CODE: intentional termination"
+              "STDOUT:"
+              $Stdout
+              "STDERR:"
+              $Stderr
+            ) | Set-Content -Path $TracePath -Encoding utf8
+            Write-Host "PASS: diagnostic TUI remained alive for 10 seconds."
+            Write-Host "Process was stopped intentionally after the startup hold."
+          } else {
+            $Process.WaitForExit()
+            $Stdout = $StdoutTask.GetAwaiter().GetResult()
+            $Stderr = $StderrTask.GetAwaiter().GetResult()
+            @(
+              "RESULT: process exited before 10 seconds."
+              "EXIT_CODE: $($Process.ExitCode)"
+              "STDOUT:"
+              $Stdout
+              "STDERR:"
+              $Stderr
+            ) | Set-Content -Path $TracePath -Encoding utf8
+            Write-Host "TUI diagnostic stdout:"
+            Write-Host $Stdout
+            Write-Host "TUI diagnostic stderr / backtrace:"
+            Write-Host $Stderr
+            throw "Diagnostic TUI exited before startup hold; exit code $($Process.ExitCode)."
+          }
+
+      - name: Upload Win64 startup diagnostic log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: laya-tui-win64-startup-diagnostic
+          path: ${{ runner.temp }}/laya-tui-startup-debug.log
+          if-no-files-found: warn
+          retention-days: 7
 
       - name: Upload Win64 executable
         uses: actions/upload-artifact@v4

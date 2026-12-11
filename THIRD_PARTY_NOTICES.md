@@ -11,9 +11,10 @@
 - Ліцензія вихідного коду Laya: Apache License 2.0.
 - Upstream multilingual checkpoint: https://huggingface.co/convaiinnovations/laya
 - Model card вказує apache-2.0 та прямо зазначає Apache 2.0 для ваг і пакета Laya.
-- У звіті навчання зафіксовано encoder jhu-clsp/mmBERT-base.
+- У звіті навчання зафіксовано encoder `jhu-clsp/mmBERT-base`; його upstream model card вказує ліцензію MIT.
+- Копія MIT License для encoder `jhu-clsp/mmBERT-base` збережена в `LICENSES/MIT-mmBERT.txt`.
 
-Копія Apache License 2.0 міститься в LICENSES/Apache-2.0.txt.
+Копія Apache License 2.0 міститься в `LICENSES/Apache-2.0.txt`. Encoder `jhu-clsp/mmBERT-base` має окрему upstream MIT License; її копія — `LICENSES/MIT-mmBERT.txt`.
 
 Дослідницькі fine-tuned checkpoint-и в artifacts/ походять від upstream multilingual checkpoint. Їх не слід трактувати як матеріали, що автоматично переходять під кореневу ВОЛЬНІСТЬ. Для відповідних ваг та похідних модельних артефактів зберігайте застосовні умови Apache-2.0, upstream attribution і будь-які notices, що супроводжують вихідну модель.
 
@@ -26,6 +27,7 @@
 ## Правило межі
 
 - Авторські інструменти та документація цього репозиторію: ВОЛЬНІСТЬ.
-- Laya software, upstream model weights та їхні похідні: Apache-2.0 відповідно до upstream notices.
+- Laya software і multilingual checkpoint: Apache-2.0 відповідно до upstream notices.
+- Encoder `jhu-clsp/mmBERT-base`: MIT відповідно до upstream model card і LICENSE.
 - Інші сторонні компоненти та набори даних: їхні власні умови.
 - Реальні інциденти: локальні дані; цей репозиторій не надає дозволу на їх публікацію.

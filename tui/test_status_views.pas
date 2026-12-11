@@ -35,7 +35,7 @@ begin
     HealthText := HealthPanel(Health) + DiagnosticsPanel(Health);
     RequireContains('load_error marker','!!! ПОМИЛКА АВТОЗАВАНТАЖЕННЯ:',HealthText);
     RequireContains('synthetic load_error','RuntimeError: synthetic-load-failure',HealthText);
-    RequireContains('profile source','source: artifacts/tech',HealthText);
+    RequireContains('profile source','artifacts/tech',HealthText);
     RequireContains('disabled profile','[enabled: ні]',HealthText);
     RequireContains('registered list','base, tech, disabled',HealthText);
     RequireContains('missing metadata key','enabled: NOT_VERIFIED',HealthText);

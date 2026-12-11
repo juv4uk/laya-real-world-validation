@@ -140,20 +140,19 @@ def test_synthetic_load_error_is_returned_by_health() -> None:
     assert "synthetic load failure" in service.health()["load_error"]
 
 
-def test_http_counters_and_last_response_time_are_recorded() -> None:
+def test_http_counters_are_recorded_without_changing_predict_time() -> None:
     service = make_service()
-    started_at = time.perf_counter() - 0.02
-    service.record_http_response(200, started_at)
+    service.record_http_response(200, time.perf_counter() - 0.02)
     health = service.health()
     assert health["requests_total"] == 1
     assert health["requests_failed"] == 0
-    assert health["last_response_ms"] > 0
+    assert health["last_response_ms"] is None
 
     service.record_http_response(500, time.perf_counter() - 0.01)
     health = service.health()
     assert health["requests_total"] == 2
     assert health["requests_failed"] == 1
-    assert health["last_response_ms"] > 0
+    assert health["last_response_ms"] is None
 
 
 def test_metadata_does_not_fabricate_missing_yaml_keys() -> None:

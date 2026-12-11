@@ -71,6 +71,10 @@ jobs:
             -otui-laya tui/laya-tui.pas 2>&1 | tee "$RUNNER_TEMP/fpc-build.log"
           grep -q "UDrivers" "$RUNNER_TEMP/fpc-build.log"
 
+          fpc -B -Fu"tui" -FE"$RUNNER_TEMP" -FU"$RUNNER_TEMP/fpc-units" \
+            -otui-view-tests tui/test_status_views.pas
+          "$RUNNER_TEMP/tui-view-tests"
+
   # Use the official Win64-native compiler snapshot on a hosted Windows runner.
   # The archive contains fpc.exe and ppcx64.exe under bin/x86_64-win64.
   build-win64:
@@ -136,6 +140,18 @@ jobs:
           $Exe = Join-Path $PWD "tui\bin\LayaTui.exe"
           if (-not (Test-Path $Exe)) {
             throw "Build script did not create $Exe"
+          }
+
+          $TestUnits = Join-Path $env:RUNNER_TEMP "tui-view-test-units"
+          New-Item -ItemType Directory -Force -Path $TestUnits | Out-Null
+          $TestExe = Join-Path $env:RUNNER_TEMP "tui-view-tests.exe"
+          & $env:FPC_WIN64_COMPILER -B -Fu".\tui" "-FU$TestUnits" "-FE$env:RUNNER_TEMP" "-o$TestExe" ".\tui\test_status_views.pas"
+          if ($LASTEXITCODE -ne 0) {
+            throw "Could not compile status/schema formatter tests."
+          }
+          & $TestExe
+          if ($LASTEXITCODE -ne 0) {
+            throw "Status/schema formatter tests failed."
           }
 
           $Help = & $Exe --help 2>&1

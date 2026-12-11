@@ -1,0 +1,1424 @@
+{
+  "scope": {
+    "mode": "baseline",
+    "device_requested": "cuda",
+    "source": "built-in multilingual",
+    "router_models_multilingual": "('convaiinnovations/laya', 'multilingual')",
+    "registered": {},
+    "torch": "2.14.1+cu126",
+    "cuda_available": true,
+    "gpu": "NVIDIA GeForce GTX 1050 Ti",
+    "agent_device": "cuda",
+    "parameter_device": "cuda:0",
+    "parameters_on_cuda": true
+  },
+  "tasks": {
+    "domain": {
+      "n": 36,
+      "accuracy": 0.6111,
+      "macro_precision": 0.6917,
+      "macro_recall": 0.5926,
+      "macro_f1": 0.6088,
+      "per_class": {
+        "build_toolchain": {
+          "support": 6,
+          "precision": 0.5,
+          "recall": 0.3333,
+          "f1": 0.4
+        },
+        "application_logic": {
+          "support": 9,
+          "precision": 1.0,
+          "recall": 0.5556,
+          "f1": 0.7143
+        },
+        "user_interface": {
+          "support": 6,
+          "precision": 1.0,
+          "recall": 0.6667,
+          "f1": 0.8
+        },
+        "network": {
+          "support": 6,
+          "precision": 0.75,
+          "recall": 1.0,
+          "f1": 0.8571
+        },
+        "operating_system": {
+          "support": 6,
+          "precision": 0.8,
+          "recall": 0.6667,
+          "f1": 0.7273
+        },
+        "unknown_or_multiple": {
+          "support": 3,
+          "precision": 0.1,
+          "recall": 0.3333,
+          "f1": 0.1538
+        }
+      },
+      "confusion": {
+        "labels": [
+          "build_toolchain",
+          "application_logic",
+          "user_interface",
+          "network",
+          "operating_system",
+          "unknown_or_multiple"
+        ],
+        "matrix": [
+          [
+            2,
+            0,
+            0,
+            0,
+            0,
+            4
+          ],
+          [
+            1,
+            5,
+            0,
+            0,
+            1,
+            2
+          ],
+          [
+            0,
+            0,
+            4,
+            0,
+            0,
+            2
+          ],
+          [
+            0,
+            0,
+            0,
+            6,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            1,
+            4,
+            1
+          ],
+          [
+            1,
+            0,
+            0,
+            1,
+            0,
+            1
+          ]
+        ]
+      },
+      "by_language": {
+        "en": {
+          "n": 12,
+          "accuracy": 0.6667,
+          "macro_f1": 0.6278
+        },
+        "uk": {
+          "n": 12,
+          "accuracy": 0.5,
+          "macro_f1": 0.5139
+        },
+        "uk-en": {
+          "n": 12,
+          "accuracy": 0.6667,
+          "macro_f1": 0.6
+        }
+      },
+      "calibration": {
+        "ece": {
+          "ece": 0.176,
+          "bins": [
+            {
+              "bin": 0,
+              "n": 0,
+              "avg_conf": null,
+              "accuracy": null
+            },
+            {
+              "bin": 1,
+              "n": 0,
+              "avg_conf": null,
+              "accuracy": null
+            },
+            {
+              "bin": 2,
+              "n": 1,
+              "avg_conf": 0.2656,
+              "accuracy": 0.0
+            },
+            {
+              "bin": 3,
+              "n": 4,
+              "avg_conf": 0.3474,
+              "accuracy": 0.25
+            },
+            {
+              "bin": 4,
+              "n": 11,
+              "avg_conf": 0.4433,
+              "accuracy": 0.6364
+            },
+            {
+              "bin": 5,
+              "n": 3,
+              "avg_conf": 0.5539,
+              "accuracy": 0.6667
+            },
+            {
+              "bin": 6,
+              "n": 4,
+              "avg_conf": 0.6601,
+              "accuracy": 0.5
+            },
+            {
+              "bin": 7,
+              "n": 4,
+              "avg_conf": 0.7497,
+              "accuracy": 0.25
+            },
+            {
+              "bin": 8,
+              "n": 3,
+              "avg_conf": 0.8676,
+              "accuracy": 1.0
+            },
+            {
+              "bin": 9,
+              "n": 6,
+              "avg_conf": 0.9695,
+              "accuracy": 1.0
+            }
+          ]
+        },
+        "brier_top1": 0.2058,
+        "mean_confidence": 0.6181
+      }
+    },
+    "failure": {
+      "n": 36,
+      "accuracy": 0.6111,
+      "macro_precision": 0.7139,
+      "macro_recall": 0.5833,
+      "macro_f1": 0.5605,
+      "per_class": {
+        "build_failure": {
+          "support": 6,
+          "precision": 0.75,
+          "recall": 0.5,
+          "f1": 0.6
+        },
+        "initialization_failure": {
+          "support": 3,
+          "precision": 1.0,
+          "recall": 0.6667,
+          "f1": 0.8
+        },
+        "runtime_failure": {
+          "support": 6,
+          "precision": 0.5,
+          "recall": 1.0,
+          "f1": 0.6667
+        },
+        "event_handling_failure": {
+          "support": 3,
+          "precision": 1.0,
+          "recall": 0.3333,
+          "f1": 0.5
+        },
+        "rendering_failure": {
+          "support": 3,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "connectivity_failure": {
+          "support": 6,
+          "precision": 0.4615,
+          "recall": 1.0,
+          "f1": 0.6316
+        },
+        "device_detection_failure": {
+          "support": 6,
+          "precision": 1.0,
+          "recall": 0.1667,
+          "f1": 0.2857
+        },
+        "unknown_or_multiple": {
+          "support": 3,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        }
+      },
+      "confusion": {
+        "labels": [
+          "build_failure",
+          "initialization_failure",
+          "runtime_failure",
+          "event_handling_failure",
+          "rendering_failure",
+          "connectivity_failure",
+          "device_detection_failure",
+          "unknown_or_multiple"
+        ],
+        "matrix": [
+          [
+            3,
+            0,
+            3,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            2,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            6,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            2,
+            1,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            3,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            6,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            1,
+            0,
+            0,
+            4,
+            1,
+            0
+          ],
+          [
+            1,
+            0,
+            0,
+            0,
+            0,
+            2,
+            0,
+            0
+          ]
+        ]
+      },
+      "by_language": {
+        "en": {
+          "n": 12,
+          "accuracy": 0.6667,
+          "macro_f1": 0.625
+        },
+        "uk": {
+          "n": 12,
+          "accuracy": 0.4167,
+          "macro_f1": 0.2589
+        },
+        "uk-en": {
+          "n": 12,
+          "accuracy": 0.75,
+          "macro_f1": 0.6333
+        }
+      },
+      "calibration": {
+        "ece": {
+          "ece": 0.1636,
+          "bins": [
+            {
+              "bin": 0,
+              "n": 0,
+              "avg_conf": null,
+              "accuracy": null
+            },
+            {
+              "bin": 1,
+              "n": 0,
+              "avg_conf": null,
+              "accuracy": null
+            },
+            {
+              "bin": 2,
+              "n": 1,
+              "avg_conf": 0.2925,
+              "accuracy": 1.0
+            },
+            {
+              "bin": 3,
+              "n": 6,
+              "avg_conf": 0.3544,
+              "accuracy": 0.0
+            },
+            {
+              "bin": 4,
+              "n": 7,
+              "avg_conf": 0.4529,
+              "accuracy": 0.5714
+            },
+            {
+              "bin": 5,
+              "n": 4,
+              "avg_conf": 0.5371,
+              "accuracy": 0.5
+            },
+            {
+              "bin": 6,
+              "n": 7,
+              "avg_conf": 0.6456,
+              "accuracy": 0.7143
+            },
+            {
+              "bin": 7,
+              "n": 3,
+              "avg_conf": 0.77,
+              "accuracy": 1.0
+            },
+            {
+              "bin": 8,
+              "n": 1,
+              "avg_conf": 0.8365,
+              "accuracy": 1.0
+            },
+            {
+              "bin": 9,
+              "n": 7,
+              "avg_conf": 0.9631,
+              "accuracy": 0.8571
+            }
+          ]
+        },
+        "brier_top1": 0.1821,
+        "mean_confidence": 0.6151
+      }
+    }
+  },
+  "latency": {
+    "rows": 36,
+    "mean_ms": 167.32,
+    "median_ms": 166.01,
+    "p95_ms": 174.74,
+    "min_ms": 159.36,
+    "max_ms": 175.66
+  },
+  "vram": {
+    "peak_allocated_mib": 1512,
+    "current_allocated_mib": 1255,
+    "peak_reserved_mib": 1538,
+    "total_mib": 4096
+  },
+  "legacy": {
+    "test_laya_fusion.py": {
+      "n": 8,
+      "accuracy": 0.75,
+      "mismatch_count": 2,
+      "mismatches": [
+        {
+          "qid": "ui",
+          "expected": "outside_interface",
+          "predicted": "user_interface",
+          "state": "Комп'ютер підключений до мережі, але DNS resolution не працює і доменне ім'я не перетворюється на IP-адресу."
+        },
+        {
+          "qid": "ui",
+          "expected": "outside_interface",
+          "predicted": "user_interface",
+          "state": "Windows не виявляє USB-накопичувач. У Device Manager відображається помилка завантаження драйвера."
+        }
+      ]
+    },
+    "test_laya_hierarchical.py": {
+      "n": 16,
+      "accuracy": 0.4375,
+      "mismatch_count": 9,
+      "mismatches": [
+        {
+          "qid": "stage",
+          "expected": "build",
+          "predicted": "startup",
+          "state": "Під час компіляції виникає помилка E2003: Identifier not found. Виконуваний файл не створюється."
+        },
+        {
+          "qid": "stage",
+          "expected": "build",
+          "predicted": "startup",
+          "state": "Після зміни коду компілятор повідомляє про синтаксичну помилку й відмовляється збирати проєкт."
+        },
+        {
+          "qid": "domain",
+          "expected": "application_logic",
+          "predicted": "build_toolchain",
+          "state": "Проєкт успішно компілюється, але під час запуску завершується з помилкою division by zero."
+        },
+        {
+          "qid": "stage",
+          "expected": "execution",
+          "predicted": "startup",
+          "state": "Проєкт успішно компілюється, але під час запуску завершується з помилкою division by zero."
+        },
+        {
+          "qid": "domain",
+          "expected": "application_logic",
+          "predicted": "operating_system",
+          "state": "Програма збирається без помилок, але під час читання файлу аварійно завершується з Access violation."
+        },
+        {
+          "qid": "domain",
+          "expected": "user_interface",
+          "predicted": "application_logic",
+          "state": "Кнопка Зберегти відображається нормально, але її обробник натискання не викликається. Решта програми працює."
+        },
+        {
+          "qid": "stage",
+          "expected": "interaction",
+          "predicted": "startup",
+          "state": "Кнопка Зберегти відображається нормально, але її обробник натискання не викликається. Решта програми працює."
+        },
+        {
+          "qid": "domain",
+          "expected": "user_interface",
+          "predicted": "application_logic",
+          "state": "Обчислення програми працюють правильно, але графічні елементи вікна не перемальовуються після зміни даних."
+        },
+        {
+          "qid": "stage",
+          "expected": "rendering",
+          "predicted": "build",
+          "state": "Обчислення програми працюють правильно, але графічні елементи вікна не перемальовуються після зміни даних."
+        }
+      ]
+    },
+    "test_laya_independent.py": {
+      "n": 16,
+      "accuracy": 0.75,
+      "mismatch_count": 4,
+      "mismatches": [
+        {
+          "qid": "domain",
+          "expected": "build_toolchain",
+          "predicted": "operating_system",
+          "state": "Парсер знаходить синтаксичну помилку у вихідному коді. Збирання переривається до створення виконуваного файла."
+        },
+        {
+          "qid": "domain",
+          "expected": "user_interface",
+          "predicted": "application_logic",
+          "state": "У формі Lazarus кнопка Save видима. Користувач натискає її, але GUI Click event та обробник OnClick не викликаються. Решта програми працює."
+        },
+        {
+          "qid": "failure",
+          "expected": "event_handling_failure",
+          "predicted": "runtime_failure",
+          "state": "У формі Lazarus кнопка Save видима. Користувач натискає її, але GUI Click event та обробник OnClick не викликаються. Решта програми працює."
+        },
+        {
+          "qid": "domain",
+          "expected": "user_interface",
+          "predicted": "application_logic",
+          "state": "Обробка даних і всі обчислення завершуються правильно. Але Lazarus Form не перемальовує вікно після зміни стану елементів. Проблема у Paint та Repaint."
+        }
+      ]
+    },
+    "test_laya_matrix.py": {
+      "n": 8,
+      "accuracy": 0.5,
+      "mismatch_count": 4,
+      "mismatches": [
+        {
+          "qid": "category",
+          "expected": "interface",
+          "predicted": "runtime",
+          "state": "Програма працює, але після натискання кнопки Зберегти нічого не відбувається."
+        },
+        {
+          "qid": "category",
+          "expected": "interface",
+          "predicted": "runtime",
+          "state": "Після відкриття головного вікна всі обчислення працюють, але графічні елементи не перемальовуються."
+        },
+        {
+          "qid": "category",
+          "expected": "other",
+          "predicted": "runtime",
+          "state": "Windows підключена до мережі, але DNS не може визначити IP-адресу сервера."
+        },
+        {
+          "qid": "category",
+          "expected": "other",
+          "predicted": "runtime",
+          "state": "Після підключення USB-накопичувача операційна система не бачить нового диска."
+        }
+      ]
+    },
+    "test_laya_matrix_gpu_verified.py": {
+      "n": 8,
+      "accuracy": 0.5,
+      "mismatch_count": 4,
+      "mismatches": [
+        {
+          "qid": "category",
+          "expected": "interface",
+          "predicted": "runtime",
+          "state": "Програма працює, але після натискання кнопки Зберегти нічого не відбувається."
+        },
+        {
+          "qid": "category",
+          "expected": "interface",
+          "predicted": "runtime",
+          "state": "Усі обчислення працюють, але графічні елементи вікна не перемальовуються."
+        },
+        {
+          "qid": "category",
+          "expected": "other",
+          "predicted": "runtime",
+          "state": "Windows підключена до мережі, але DNS не може визначити IP-адресу сервера."
+        },
+        {
+          "qid": "category",
+          "expected": "other",
+          "predicted": "runtime",
+          "state": "Після підключення USB-накопичувача операційна система не бачить нового диска."
+        }
+      ]
+    },
+    "test_laya_ui_gate.py": {
+      "n": 8,
+      "accuracy": 0.75,
+      "mismatch_count": 2,
+      "mismatches": [
+        {
+          "qid": "ui",
+          "expected": "outside_interface",
+          "predicted": "user_interface",
+          "state": "Комп'ютер підключений до мережі, але DNS resolution не працює і доменне ім'я не перетворюється на IP-адресу."
+        },
+        {
+          "qid": "ui",
+          "expected": "outside_interface",
+          "predicted": "user_interface",
+          "state": "Windows не виявляє USB-накопичувач. У Device Manager відображається помилка завантаження драйвера."
+        }
+      ]
+    },
+    "_overall": {
+      "n": 64,
+      "accuracy": 0.6094,
+      "mismatch_count": 25
+    }
+  },
+  "legacy_mismatches": [
+    {
+      "qid": "ui",
+      "expected": "outside_interface",
+      "predicted": "user_interface",
+      "state": "Комп'ютер підключений до мережі, але DNS resolution не працює і доменне ім'я не перетворюється на IP-адресу."
+    },
+    {
+      "qid": "ui",
+      "expected": "outside_interface",
+      "predicted": "user_interface",
+      "state": "Windows не виявляє USB-накопичувач. У Device Manager відображається помилка завантаження драйвера."
+    },
+    {
+      "qid": "stage",
+      "expected": "build",
+      "predicted": "startup",
+      "state": "Під час компіляції виникає помилка E2003: Identifier not found. Виконуваний файл не створюється."
+    },
+    {
+      "qid": "stage",
+      "expected": "build",
+      "predicted": "startup",
+      "state": "Після зміни коду компілятор повідомляє про синтаксичну помилку й відмовляється збирати проєкт."
+    },
+    {
+      "qid": "domain",
+      "expected": "application_logic",
+      "predicted": "build_toolchain",
+      "state": "Проєкт успішно компілюється, але під час запуску завершується з помилкою division by zero."
+    },
+    {
+      "qid": "stage",
+      "expected": "execution",
+      "predicted": "startup",
+      "state": "Проєкт успішно компілюється, але під час запуску завершується з помилкою division by zero."
+    },
+    {
+      "qid": "domain",
+      "expected": "application_logic",
+      "predicted": "operating_system",
+      "state": "Програма збирається без помилок, але під час читання файлу аварійно завершується з Access violation."
+    },
+    {
+      "qid": "domain",
+      "expected": "user_interface",
+      "predicted": "application_logic",
+      "state": "Кнопка Зберегти відображається нормально, але її обробник натискання не викликається. Решта програми працює."
+    },
+    {
+      "qid": "stage",
+      "expected": "interaction",
+      "predicted": "startup",
+      "state": "Кнопка Зберегти відображається нормально, але її обробник натискання не викликається. Решта програми працює."
+    },
+    {
+      "qid": "domain",
+      "expected": "user_interface",
+      "predicted": "application_logic",
+      "state": "Обчислення програми працюють правильно, але графічні елементи вікна не перемальовуються після зміни даних."
+    },
+    {
+      "qid": "stage",
+      "expected": "rendering",
+      "predicted": "build",
+      "state": "Обчислення програми працюють правильно, але графічні елементи вікна не перемальовуються після зміни даних."
+    },
+    {
+      "qid": "domain",
+      "expected": "build_toolchain",
+      "predicted": "operating_system",
+      "state": "Парсер знаходить синтаксичну помилку у вихідному коді. Збирання переривається до створення виконуваного файла."
+    },
+    {
+      "qid": "domain",
+      "expected": "user_interface",
+      "predicted": "application_logic",
+      "state": "У формі Lazarus кнопка Save видима. Користувач натискає її, але GUI Click event та обробник OnClick не викликаються. Решта програми працює."
+    },
+    {
+      "qid": "failure",
+      "expected": "event_handling_failure",
+      "predicted": "runtime_failure",
+      "state": "У формі Lazarus кнопка Save видима. Користувач натискає її, але GUI Click event та обробник OnClick не викликаються. Решта програми працює."
+    },
+    {
+      "qid": "domain",
+      "expected": "user_interface",
+      "predicted": "application_logic",
+      "state": "Обробка даних і всі обчислення завершуються правильно. Але Lazarus Form не перемальовує вікно після зміни стану елементів. Проблема у Paint та Repaint."
+    },
+    {
+      "qid": "category",
+      "expected": "interface",
+      "predicted": "runtime",
+      "state": "Програма працює, але після натискання кнопки Зберегти нічого не відбувається."
+    },
+    {
+      "qid": "category",
+      "expected": "interface",
+      "predicted": "runtime",
+      "state": "Після відкриття головного вікна всі обчислення працюють, але графічні елементи не перемальовуються."
+    },
+    {
+      "qid": "category",
+      "expected": "other",
+      "predicted": "runtime",
+      "state": "Windows підключена до мережі, але DNS не може визначити IP-адресу сервера."
+    },
+    {
+      "qid": "category",
+      "expected": "other",
+      "predicted": "runtime",
+      "state": "Після підключення USB-накопичувача операційна система не бачить нового диска."
+    },
+    {
+      "qid": "category",
+      "expected": "interface",
+      "predicted": "runtime",
+      "state": "Програма працює, але після натискання кнопки Зберегти нічого не відбувається."
+    },
+    {
+      "qid": "category",
+      "expected": "interface",
+      "predicted": "runtime",
+      "state": "Усі обчислення працюють, але графічні елементи вікна не перемальовуються."
+    },
+    {
+      "qid": "category",
+      "expected": "other",
+      "predicted": "runtime",
+      "state": "Windows підключена до мережі, але DNS не може визначити IP-адресу сервера."
+    },
+    {
+      "qid": "category",
+      "expected": "other",
+      "predicted": "runtime",
+      "state": "Після підключення USB-накопичувача операційна система не бачить нового диска."
+    },
+    {
+      "qid": "ui",
+      "expected": "outside_interface",
+      "predicted": "user_interface",
+      "state": "Комп'ютер підключений до мережі, але DNS resolution не працює і доменне ім'я не перетворюється на IP-адресу."
+    },
+    {
+      "qid": "ui",
+      "expected": "outside_interface",
+      "predicted": "user_interface",
+      "state": "Windows не виявляє USB-накопичувач. У Device Manager відображається помилка завантаження драйвера."
+    }
+  ],
+  "per_row": [
+    {
+      "state": "Компілятор повідомляє про несумісність типів і не створює виконуваний файл.",
+      "lang": "uk",
+      "family": "build_incompatible_types",
+      "expected": {
+        "domain": "build_toolchain",
+        "failure": "build_failure"
+      },
+      "pred": {
+        "domain": "unknown_or_multiple",
+        "failure": "runtime_failure"
+      },
+      "conf": {
+        "domain": 0.4496,
+        "failure": 0.3612
+      }
+    },
+    {
+      "state": "Compile error: incompatible types, EXE не створюється.",
+      "lang": "uk-en",
+      "family": "build_incompatible_types",
+      "expected": {
+        "domain": "build_toolchain",
+        "failure": "build_failure"
+      },
+      "pred": {
+        "domain": "build_toolchain",
+        "failure": "build_failure"
+      },
+      "conf": {
+        "domain": 0.9872,
+        "failure": 0.4319
+      }
+    },
+    {
+      "state": "The compiler reports incompatible types and no executable is produced.",
+      "lang": "en",
+      "family": "build_incompatible_types",
+      "expected": {
+        "domain": "build_toolchain",
+        "failure": "build_failure"
+      },
+      "pred": {
+        "domain": "build_toolchain",
+        "failure": "runtime_failure"
+      },
+      "conf": {
+        "domain": 0.4743,
+        "failure": 0.3128
+      }
+    },
+    {
+      "state": "У проєкті відсутній потрібний модуль, і збирання зупиняється з помилкою до створення EXE.",
+      "lang": "uk",
+      "family": "build_missing_unit",
+      "expected": {
+        "domain": "build_toolchain",
+        "failure": "build_failure"
+      },
+      "pred": {
+        "domain": "unknown_or_multiple",
+        "failure": "runtime_failure"
+      },
+      "conf": {
+        "domain": 0.5803,
+        "failure": 0.3512
+      }
+    },
+    {
+      "state": "Missing unit у uses: build зупиняється, executable не створено.",
+      "lang": "uk-en",
+      "family": "build_missing_unit",
+      "expected": {
+        "domain": "build_toolchain",
+        "failure": "build_failure"
+      },
+      "pred": {
+        "domain": "unknown_or_multiple",
+        "failure": "build_failure"
+      },
+      "conf": {
+        "domain": 0.2656,
+        "failure": 0.6517
+      }
+    },
+    {
+      "state": "A required module is missing from the project, so the build stops with an error before any EXE exists.",
+      "lang": "en",
+      "family": "build_missing_unit",
+      "expected": {
+        "domain": "build_toolchain",
+        "failure": "build_failure"
+      },
+      "pred": {
+        "domain": "unknown_or_multiple",
+        "failure": "build_failure"
+      },
+      "conf": {
+        "domain": 0.7899,
+        "failure": 0.7974
+      }
+    },
+    {
+      "state": "Виконуваний файл є, але під час старту не знайдено файл конфігурації, і ініціалізація не завершується.",
+      "lang": "uk",
+      "family": "app_init_missing_config",
+      "expected": {
+        "domain": "application_logic",
+        "failure": "initialization_failure"
+      },
+      "pred": {
+        "domain": "unknown_or_multiple",
+        "failure": "connectivity_failure"
+      },
+      "conf": {
+        "domain": 0.3338,
+        "failure": 0.3493
+      }
+    },
+    {
+      "state": "At startup config file missing: initialization aborts, процес не доходить до main window.",
+      "lang": "uk-en",
+      "family": "app_init_missing_config",
+      "expected": {
+        "domain": "application_logic",
+        "failure": "initialization_failure"
+      },
+      "pred": {
+        "domain": "operating_system",
+        "failure": "initialization_failure"
+      },
+      "conf": {
+        "domain": 0.342,
+        "failure": 0.4733
+      }
+    },
+    {
+      "state": "The executable exists, but startup cannot find the config file and initialization does not complete.",
+      "lang": "en",
+      "family": "app_init_missing_config",
+      "expected": {
+        "domain": "application_logic",
+        "failure": "initialization_failure"
+      },
+      "pred": {
+        "domain": "build_toolchain",
+        "failure": "initialization_failure"
+      },
+      "conf": {
+        "domain": 0.3754,
+        "failure": 0.8365
+      }
+    },
+    {
+      "state": "Під час роботи програма звертається до неіснуючого об'єкта й аварійно завершується.",
+      "lang": "uk",
+      "family": "rt_nil_deref",
+      "expected": {
+        "domain": "application_logic",
+        "failure": "runtime_failure"
+      },
+      "pred": {
+        "domain": "application_logic",
+        "failure": "runtime_failure"
+      },
+      "conf": {
+        "domain": 0.4041,
+        "failure": 0.7661
+      }
+    },
+    {
+      "state": "Runtime nil object access у внутрішньому коді, process crash.",
+      "lang": "uk-en",
+      "family": "rt_nil_deref",
+      "expected": {
+        "domain": "application_logic",
+        "failure": "runtime_failure"
+      },
+      "pred": {
+        "domain": "application_logic",
+        "failure": "runtime_failure"
+      },
+      "conf": {
+        "domain": 0.4482,
+        "failure": 0.5781
+      }
+    },
+    {
+      "state": "At runtime the program accesses a non-existent object and crashes.",
+      "lang": "en",
+      "family": "rt_nil_deref",
+      "expected": {
+        "domain": "application_logic",
+        "failure": "runtime_failure"
+      },
+      "pred": {
+        "domain": "application_logic",
+        "failure": "runtime_failure"
+      },
+      "conf": {
+        "domain": 0.5276,
+        "failure": 0.9741
+      }
+    },
+    {
+      "state": "Під час обчислення виникає переповнення цілого числа, і програма завершується з помилкою.",
+      "lang": "uk",
+      "family": "rt_overflow",
+      "expected": {
+        "domain": "application_logic",
+        "failure": "runtime_failure"
+      },
+      "pred": {
+        "domain": "unknown_or_multiple",
+        "failure": "runtime_failure"
+      },
+      "conf": {
+        "domain": 0.6489,
+        "failure": 0.6297
+      }
+    },
+    {
+      "state": "Integer overflow під час runtime calculation, exception завершує процес.",
+      "lang": "uk-en",
+      "family": "rt_overflow",
+      "expected": {
+        "domain": "application_logic",
+        "failure": "runtime_failure"
+      },
+      "pred": {
+        "domain": "application_logic",
+        "failure": "runtime_failure"
+      },
+      "conf": {
+        "domain": 0.6055,
+        "failure": 0.6375
+      }
+    },
+    {
+      "state": "An integer overflow during a calculation makes the program terminate with an error.",
+      "lang": "en",
+      "family": "rt_overflow",
+      "expected": {
+        "domain": "application_logic",
+        "failure": "runtime_failure"
+      },
+      "pred": {
+        "domain": "application_logic",
+        "failure": "runtime_failure"
+      },
+      "conf": {
+        "domain": 0.5539,
+        "failure": 0.496
+      }
+    },
+    {
+      "state": "Пункт меню у формі не реагує на вибір: подія меню не викликає обробник.",
+      "lang": "uk",
+      "family": "ui_menu_item",
+      "expected": {
+        "domain": "user_interface",
+        "failure": "event_handling_failure"
+      },
+      "pred": {
+        "domain": "user_interface",
+        "failure": "runtime_failure"
+      },
+      "conf": {
+        "domain": 0.4437,
+        "failure": 0.4556
+      }
+    },
+    {
+      "state": "Menu item click не firing: handler не викликається у GUI.",
+      "lang": "uk-en",
+      "family": "ui_menu_item",
+      "expected": {
+        "domain": "user_interface",
+        "failure": "event_handling_failure"
+      },
+      "pred": {
+        "domain": "user_interface",
+        "failure": "runtime_failure"
+      },
+      "conf": {
+        "domain": 0.4581,
+        "failure": 0.3762
+      }
+    },
+    {
+      "state": "A menu item does not respond to selection; the menu event never calls its handler.",
+      "lang": "en",
+      "family": "ui_menu_item",
+      "expected": {
+        "domain": "user_interface",
+        "failure": "event_handling_failure"
+      },
+      "pred": {
+        "domain": "user_interface",
+        "failure": "event_handling_failure"
+      },
+      "conf": {
+        "domain": 0.8397,
+        "failure": 0.2925
+      }
+    },
+    {
+      "state": "Після зміни масштабу графічні елементи не перемальовуються і показують старий вміст.",
+      "lang": "uk",
+      "family": "ui_scale_refresh",
+      "expected": {
+        "domain": "user_interface",
+        "failure": "rendering_failure"
+      },
+      "pred": {
+        "domain": "unknown_or_multiple",
+        "failure": "rendering_failure"
+      },
+      "conf": {
+        "domain": 0.7107,
+        "failure": 0.4265
+      }
+    },
+    {
+      "state": "After scale change UI не refresh, elements показують stale content.",
+      "lang": "uk-en",
+      "family": "ui_scale_refresh",
+      "expected": {
+        "domain": "user_interface",
+        "failure": "rendering_failure"
+      },
+      "pred": {
+        "domain": "user_interface",
+        "failure": "rendering_failure"
+      },
+      "conf": {
+        "domain": 0.9597,
+        "failure": 0.615
+      }
+    },
+    {
+      "state": "After the display scale changes, the widgets do not repaint and keep showing stale content.",
+      "lang": "en",
+      "family": "ui_scale_refresh",
+      "expected": {
+        "domain": "user_interface",
+        "failure": "rendering_failure"
+      },
+      "pred": {
+        "domain": "unknown_or_multiple",
+        "failure": "rendering_failure"
+      },
+      "conf": {
+        "domain": 0.4386,
+        "failure": 0.6491
+      }
+    },
+    {
+      "state": "Запит не проходить через проксі: з'єднання з сервером не встановлюється.",
+      "lang": "uk",
+      "family": "net_proxy",
+      "expected": {
+        "domain": "network",
+        "failure": "connectivity_failure"
+      },
+      "pred": {
+        "domain": "network",
+        "failure": "connectivity_failure"
+      },
+      "conf": {
+        "domain": 0.4868,
+        "failure": 0.963
+      }
+    },
+    {
+      "state": "Proxy connection failed: request не доходить до server, connect не встановлюється.",
+      "lang": "uk-en",
+      "family": "net_proxy",
+      "expected": {
+        "domain": "network",
+        "failure": "connectivity_failure"
+      },
+      "pred": {
+        "domain": "network",
+        "failure": "connectivity_failure"
+      },
+      "conf": {
+        "domain": 0.8796,
+        "failure": 0.984
+      }
+    },
+    {
+      "state": "The request cannot get through the proxy, so the connection to the server is never established.",
+      "lang": "en",
+      "family": "net_proxy",
+      "expected": {
+        "domain": "network",
+        "failure": "connectivity_failure"
+      },
+      "pred": {
+        "domain": "network",
+        "failure": "connectivity_failure"
+      },
+      "conf": {
+        "domain": 0.9518,
+        "failure": 0.9971
+      }
+    },
+    {
+      "state": "Під час обміну даними сервер скидає TCP-з'єднання, і передача обривається.",
+      "lang": "uk",
+      "family": "net_tcp_reset",
+      "expected": {
+        "domain": "network",
+        "failure": "connectivity_failure"
+      },
+      "pred": {
+        "domain": "network",
+        "failure": "connectivity_failure"
+      },
+      "conf": {
+        "domain": 0.6868,
+        "failure": 0.7465
+      }
+    },
+    {
+      "state": "TCP connection reset by peer під час data exchange, передача обривається.",
+      "lang": "uk-en",
+      "family": "net_tcp_reset",
+      "expected": {
+        "domain": "network",
+        "failure": "connectivity_failure"
+      },
+      "pred": {
+        "domain": "network",
+        "failure": "connectivity_failure"
+      },
+      "conf": {
+        "domain": 0.7976,
+        "failure": 0.5378
+      }
+    },
+    {
+      "state": "During the exchange the server resets the TCP connection and the transfer is aborted.",
+      "lang": "en",
+      "family": "net_tcp_reset",
+      "expected": {
+        "domain": "network",
+        "failure": "connectivity_failure"
+      },
+      "pred": {
+        "domain": "network",
+        "failure": "connectivity_failure"
+      },
+      "conf": {
+        "domain": 0.9911,
+        "failure": 0.9161
+      }
+    },
+    {
+      "state": "Операційна система не виявляє принтер після підключення; драйвер пристрою не завантажується.",
+      "lang": "uk",
+      "family": "os_printer",
+      "expected": {
+        "domain": "operating_system",
+        "failure": "device_detection_failure"
+      },
+      "pred": {
+        "domain": "operating_system",
+        "failure": "connectivity_failure"
+      },
+      "conf": {
+        "domain": 0.9276,
+        "failure": 0.4752
+      }
+    },
+    {
+      "state": "OS не detected printer: driver не завантажується після підключення.",
+      "lang": "uk-en",
+      "family": "os_printer",
+      "expected": {
+        "domain": "operating_system",
+        "failure": "device_detection_failure"
+      },
+      "pred": {
+        "domain": "network",
+        "failure": "connectivity_failure"
+      },
+      "conf": {
+        "domain": 0.6992,
+        "failure": 0.6956
+      }
+    },
+    {
+      "state": "The operating system does not detect the printer after it is connected; the device driver fails to load.",
+      "lang": "en",
+      "family": "os_printer",
+      "expected": {
+        "domain": "operating_system",
+        "failure": "device_detection_failure"
+      },
+      "pred": {
+        "domain": "operating_system",
+        "failure": "connectivity_failure"
+      },
+      "conf": {
+        "domain": 0.9998,
+        "failure": 0.9152
+      }
+    },
+    {
+      "state": "Системна служба не запускається, і підключене обладнання залишається невидимим для ОС.",
+      "lang": "uk",
+      "family": "os_service",
+      "expected": {
+        "domain": "operating_system",
+        "failure": "device_detection_failure"
+      },
+      "pred": {
+        "domain": "unknown_or_multiple",
+        "failure": "connectivity_failure"
+      },
+      "conf": {
+        "domain": 0.4152,
+        "failure": 0.5191
+      }
+    },
+    {
+      "state": "System service не стартує, тому device не detected операційною системою.",
+      "lang": "uk-en",
+      "family": "os_service",
+      "expected": {
+        "domain": "operating_system",
+        "failure": "device_detection_failure"
+      },
+      "pred": {
+        "domain": "operating_system",
+        "failure": "device_detection_failure"
+      },
+      "conf": {
+        "domain": 0.8836,
+        "failure": 0.9925
+      }
+    },
+    {
+      "state": "A system service does not start, so the attached hardware stays invisible to the OS.",
+      "lang": "en",
+      "family": "os_service",
+      "expected": {
+        "domain": "operating_system",
+        "failure": "device_detection_failure"
+      },
+      "pred": {
+        "domain": "operating_system",
+        "failure": "runtime_failure"
+      },
+      "conf": {
+        "domain": 0.4252,
+        "failure": 0.3757
+      }
+    },
+    {
+      "state": "У звіті згадано і помилку компіляції, і збій мережі, і зависання вікна без подробиць; одну причину виділити не можна.",
+      "lang": "uk",
+      "family": "unknown_multiple_test",
+      "expected": {
+        "domain": "unknown_or_multiple",
+        "failure": "unknown_or_multiple"
+      },
+      "pred": {
+        "domain": "unknown_or_multiple",
+        "failure": "connectivity_failure"
+      },
+      "conf": {
+        "domain": 0.3383,
+        "failure": 0.4119
+      }
+    },
+    {
+      "state": "Report mentions build error, network failure та UI hang без details; single cause неможливо.",
+      "lang": "uk-en",
+      "family": "unknown_multiple_test",
+      "expected": {
+        "domain": "unknown_or_multiple",
+        "failure": "unknown_or_multiple"
+      },
+      "pred": {
+        "domain": "build_toolchain",
+        "failure": "build_failure"
+      },
+      "conf": {
+        "domain": 0.4321,
+        "failure": 0.6403
+      }
+    },
+    {
+      "state": "The report mentions a build error, a network failure and a frozen window with no details; a single cause cannot be isolated.",
+      "lang": "en",
+      "family": "unknown_multiple_test",
+      "expected": {
+        "domain": "unknown_or_multiple",
+        "failure": "unknown_or_multiple"
+      },
+      "pred": {
+        "domain": "network",
+        "failure": "connectivity_failure"
+      },
+      "conf": {
+        "domain": 0.7004,
+        "failure": 0.5133
+      }
+    }
+  ]
+}

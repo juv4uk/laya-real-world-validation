@@ -1,0 +1,103 @@
+# Pre-registered evaluation gates for the Laya real-world validation.
+#
+# Freeze this file together with the locked split manifest. After `locked_test.jsonl`
+# exists, nothing here may be edited to fit the result. Any change is a new protocol
+# version (`protocol_version` below) and a new manifest, and must be re-registered
+# before the next locked-test evaluation. Tuning categories, thresholds, temperatures,
+# or configuration on the locked test is prohibited.
+preregistration:
+  protocol_version: "rwv-1.0.0"
+  created_at: "2026-03-13T00:00:00Z"
+  frozen: true
+  split_seed: 42
+  bootstrap:
+    unit: family_id
+    n_boot: 5000
+    seed: 20261211
+    confidence: 0.95
+  locked_manifest_sha256: "TO_BE_FILLED_AT_LOCK_TIME"
+  change_policy: >-
+    Any change to a metric, threshold, margin, split, or cost ordering requires a new
+    protocol_version and a fresh registration before the locked test is evaluated.
+
+gates:
+  - id: failure_macro_f1_positive
+    description: >-
+      Fine-tuned failure macro-F1 must improve over stock multilingual, with the paired
+      family-level bootstrap 95% CI lower bound strictly above zero.
+    metric: failure_macro_f1_delta
+    rule: ci_low > 0.0
+    source: compare.locked_test.tasks.failure.all.macro_f1
+
+  - id: domain_non_inferiority
+    description: >-
+      Domain macro-F1 must not degrade by more than the 2 percentage-point margin.
+    metric: domain_macro_f1_delta
+    rule: ci_low >= -0.02
+    source: compare.locked_test.tasks.domain.all.macro_f1
+
+  - id: english_degradation
+    description: >-
+      On incidents whose language is exactly `en`, target-task accuracy may degrade by
+      at most 3 percentage points. Measured on the English subset only.
+    metric: english_accuracy_delta
+    rule: point >= -0.03
+    applies_to: "language == 'en'"
+    source: compare.locked_test.tasks.*.english.accuracy
+
+  - id: legacy_degradation
+    description: >-
+      Legacy-schema regression accuracy may degrade by at most 2 percentage points
+      against the stock checkpoint. Evaluated on the immutable legacy_locked slice,
+      never on the real incident splits.
+    metric: legacy_accuracy_delta
+    rule: point >= -0.02
+    source: legacy report (legacy_locked.jsonl)
+
+  - id: ece_no_worse_after_calibration
+    description: >-
+      After external per-task temperature scaling fitted on calibration only, the
+      fine-tuned calibrated ECE must not exceed the stock calibrated ECE by more than
+      2 percentage points; the paired delta CI upper bound must stay at or below 0.02.
+    metric: calibrated_ece_delta
+    rule: ci_high <= 0.02
+    source: compare.locked_test.tasks.*.all.ece
+
+  - id: confident_error_gate
+    description: >-
+      Confident errors (accepted wrong answers at or above calibrated confidence 0.90)
+      must not increase versus stock, and must stay at or below 5% of incidents.
+    metric: confident_error_rate
+    rules:
+      - fine <= base
+      - fine <= 0.05
+    source: cost report, per task
+
+  - id: abstention_contract
+    description: >-
+      The abstention policy must be fitted on calibration with the target error and
+      minimum coverage fixed here, then applied unchanged to the locked test. The
+      observed selective risk must be <= target_error and coverage >= min_coverage.
+    metric: selective_risk_and_coverage
+    target_error: 0.10
+    min_coverage: 0.40
+    rules:
+      - selective_risk <= target_error
+      - coverage >= min_coverage
+    source: abstention report, per task
+
+reporting_requirements:
+  must_report_separately_from_accuracy:
+    - total_cost
+    - cost_per_incident
+    - confident_error_count_and_rate
+    - unnecessary_review_rate
+    - missed_critical_errors
+    - selective_risk
+    - coverage
+  must_preserve:
+    - raw_probabilities_and_logits_when_available
+    - raw_answer_confidence
+    - calibrated_confidence_and_parameters
+    - calibration_dataset_sha256
+    - split_manifest_sha256

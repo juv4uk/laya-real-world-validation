@@ -1,0 +1,250 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://local.laya/real_world/incident.schema.json",
+  "title": "Laya real-world incident annotation record",
+  "description": "One incident as ingested plus every independent annotation and the adjudication. The top-level domain/failure fields are the final labels and stay null until adjudication.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "incident_id",
+    "family_id",
+    "record_origin",
+    "source_system",
+    "source_version",
+    "language",
+    "state",
+    "evidence",
+    "annotator_id",
+    "annotations",
+    "status",
+    "multi_cause",
+    "insufficient_info",
+    "symptom_vs_root_cause",
+    "domain",
+    "failure",
+    "annotation_notes",
+    "adjudication",
+    "excluded_reason",
+    "redaction",
+    "incident_created_at",
+    "ingested_at"
+  ],
+  "properties": {
+    "schema_version": {"const": "1.0.0"},
+    "incident_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$",
+      "description": "Stable local identifier. Do not reuse an identifier for a different incident."
+    },
+    "family_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$",
+      "description": "Incident family used for grouped splitting and family-level bootstrap. Never split a family across train/calibration/validation/locked test."
+    },
+    "record_origin": {
+      "type": "string",
+      "enum": ["real_incident", "synthetic_fixture"],
+      "description": "Only real_incident rows may be written to real_world/train.jsonl, validation.jsonl, calibration.jsonl or locked_test.jsonl."
+    },
+    "source_system": {
+      "type": "string",
+      "enum": ["Lazarus", "FPC", "FastPlaz", "SENS", "Windows"]
+    },
+    "source_version": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+    },
+    "language": {
+      "type": "string",
+      "enum": ["uk", "uk-en", "en"]
+    },
+    "state": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 20000
+    },
+    "evidence": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 32,
+      "items": {"type": "string", "minLength": 1, "maxLength": 4000},
+      "description": "Redacted log lines, compiler output, screenshots described in text, or reproduction steps. Never raw credentials or personal data."
+    },
+    "annotator_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "The intake/owner annotator who registered the incident, not a replacement for the annotations array."
+    },
+    "annotations": {
+      "type": "array",
+      "maxItems": 8,
+      "items": {"$ref": "#/$defs/annotation"},
+      "description": "Independent annotations, kept separately until adjudication. Do not collapse disagreements here."
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "independently_annotated",
+        "disagreement",
+        "adjudicated",
+        "excluded"
+      ]
+    },
+    "multi_cause": {
+      "type": ["boolean", "null"],
+      "description": "Final adjudicated flag. True when more than one independent cause is plausible or present."
+    },
+    "insufficient_info": {
+      "type": ["boolean", "null"],
+      "description": "Final adjudicated flag. True when the incident cannot be labelled reliably from the evidence."
+    },
+    "symptom_vs_root_cause": {
+      "anyOf": [
+        {"$ref": "#/$defs/symptom_vs_root_cause"},
+        {"type": "null"}
+      ],
+      "description": "Final adjudicated judgement about whether the state describes a symptom, the root cause, both, or unclear."
+    },
+    "domain": {
+      "anyOf": [
+        {"$ref": "#/$defs/domain"},
+        {"type": "null"}
+      ]
+    },
+    "failure": {
+      "anyOf": [
+        {"$ref": "#/$defs/failure"},
+        {"type": "null"}
+      ]
+    },
+    "annotation_notes": {
+      "type": "string",
+      "maxLength": 8000,
+      "description": "Free-text notes about evidence quality, ambiguity or redaction. Empty string allowed."
+    },
+    "adjudication": {
+      "anyOf": [
+        {"$ref": "#/$defs/adjudication"},
+        {"type": "null"}
+      ]
+    },
+    "excluded_reason": {
+      "type": ["string", "null"],
+      "maxLength": 2000
+    },
+    "redaction": {"$ref": "#/$defs/redaction"},
+    "incident_created_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the incident occurred or was first reported, not when it was ingested. Used for time-ordered family splitting."
+    },
+    "ingested_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "$defs": {
+    "domain": {
+      "type": "string",
+      "enum": [
+        "build_toolchain",
+        "application_logic",
+        "user_interface",
+        "network",
+        "operating_system",
+        "unknown_or_multiple"
+      ]
+    },
+    "failure": {
+      "type": "string",
+      "enum": [
+        "build_failure",
+        "initialization_failure",
+        "runtime_failure",
+        "event_handling_failure",
+        "rendering_failure",
+        "connectivity_failure",
+        "device_detection_failure",
+        "unknown_or_multiple"
+      ]
+    },
+    "symptom_vs_root_cause": {
+      "type": "string",
+      "enum": ["symptom", "root_cause", "mixed", "unclear"]
+    },
+    "annotation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "annotator_id",
+        "annotated_at",
+        "domain",
+        "failure",
+        "multi_cause",
+        "insufficient_info",
+        "symptom_vs_root_cause",
+        "confidence",
+        "notes"
+      ],
+      "properties": {
+        "annotator_id": {"type": "string", "minLength": 1, "maxLength": 64},
+        "annotated_at": {"type": "string", "format": "date-time"},
+        "domain": {"$ref": "#/$defs/domain"},
+        "failure": {"$ref": "#/$defs/failure"},
+        "multi_cause": {"type": "boolean"},
+        "insufficient_info": {"type": "boolean"},
+        "symptom_vs_root_cause": {"$ref": "#/$defs/symptom_vs_root_cause"},
+        "confidence": {"type": "number", "minimum": 0, "maximum": 1},
+        "notes": {"type": "string", "maxLength": 4000}
+      }
+    },
+    "adjudication": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "adjudicator_id",
+        "adjudicated_at",
+        "domain",
+        "failure",
+        "multi_cause",
+        "insufficient_info",
+        "symptom_vs_root_cause",
+        "rationale",
+        "annotation_refs"
+      ],
+      "properties": {
+        "adjudicator_id": {"type": "string", "minLength": 1, "maxLength": 64},
+        "adjudicated_at": {"type": "string", "format": "date-time"},
+        "domain": {"$ref": "#/$defs/domain"},
+        "failure": {"$ref": "#/$defs/failure"},
+        "multi_cause": {"type": "boolean"},
+        "insufficient_info": {"type": "boolean"},
+        "symptom_vs_root_cause": {"$ref": "#/$defs/symptom_vs_root_cause"},
+        "rationale": {"type": "string", "minLength": 1, "maxLength": 8000},
+        "annotation_refs": {
+          "type": "array",
+          "minItems": 1,
+          "items": {"type": "string", "minLength": 1, "maxLength": 64}
+        }
+      }
+    },
+    "redaction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "reviewed_by", "reviewed_at", "findings"],
+      "properties": {
+        "status": {"type": "string", "enum": ["clean", "redacted"]},
+        "reviewed_by": {"type": "string", "minLength": 1, "maxLength": 64},
+        "reviewed_at": {"type": "string", "format": "date-time"},
+        "findings": {
+          "type": "array",
+          "items": {"type": "string", "maxLength": 500}
+        }
+      }
+    }
+  }
+}

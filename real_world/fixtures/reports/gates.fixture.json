@@ -1,0 +1,149 @@
+{
+  "gates": [
+    {
+      "detail": {
+        "ci_high": 0.0,
+        "ci_low": -0.33333333333333337,
+        "delta": -0.1777777777777777,
+        "rule": "ci_low > 0.0"
+      },
+      "id": "failure_macro_f1_positive",
+      "status": "fail"
+    },
+    {
+      "detail": {
+        "ci_high": 0.0,
+        "ci_low": -0.4666666666666667,
+        "delta": -0.2777777777777778,
+        "margin": -0.02,
+        "rule": "ci_low >= -0.02"
+      },
+      "id": "domain_non_inferiority",
+      "status": "fail"
+    },
+    {
+      "detail": {
+        "domain": {
+          "ci_high": 0.0,
+          "ci_low": 0.0,
+          "delta": 0.0,
+          "n": 2,
+          "ok": true,
+          "rule": "point >= -0.03"
+        },
+        "failure": {
+          "ci_high": 0.0,
+          "ci_low": 0.0,
+          "delta": 0.0,
+          "n": 2,
+          "ok": true,
+          "rule": "point >= -0.03"
+        }
+      },
+      "id": "english_degradation",
+      "status": "pass"
+    },
+    {
+      "detail": {
+        "accuracy_delta": -0.09,
+        "rule": "point >= -0.02",
+        "source": "fixture-only"
+      },
+      "id": "legacy_degradation",
+      "status": "fail"
+    },
+    {
+      "detail": {
+        "domain": {
+          "ci_high": 0.1408395725595567,
+          "ci_low": -0.18054252977107543,
+          "delta": -0.17097585360472756,
+          "ok": false,
+          "rule": "ci_high <= 0.02"
+        },
+        "failure": {
+          "ci_high": 0.02219467510948081,
+          "ci_low": -0.4511704935386944,
+          "delta": -0.14985839976731358,
+          "ok": false,
+          "rule": "ci_high <= 0.02"
+        }
+      },
+      "id": "ece_no_worse_after_calibration",
+      "status": "fail"
+    },
+    {
+      "detail": {
+        "domain": {
+          "base_rate": 0.0,
+          "fine_rate": 0.0,
+          "ok": true,
+          "rules": [
+            "fine <= base",
+            "fine <= 0.05"
+          ]
+        },
+        "failure": {
+          "base_rate": 0.0,
+          "fine_rate": 0.0,
+          "ok": true,
+          "rules": [
+            "fine <= base",
+            "fine <= 0.05"
+          ]
+        }
+      },
+      "id": "confident_error_gate",
+      "status": "pass"
+    },
+    {
+      "detail": {
+        "base": {
+          "domain": {
+            "accepted_errors": 0,
+            "coverage": 0.16666666666666666,
+            "ok": false,
+            "rule": "risk <= target_error and coverage >= min_coverage",
+            "selective_risk": 0.0
+          },
+          "failure": {
+            "accepted_errors": 0,
+            "coverage": 0.16666666666666666,
+            "ok": false,
+            "rule": "risk <= target_error and coverage >= min_coverage",
+            "selective_risk": 0.0
+          }
+        },
+        "fine": {
+          "domain": {
+            "accepted_errors": 0,
+            "coverage": 0.0,
+            "ok": false,
+            "rule": "risk <= target_error and coverage >= min_coverage",
+            "selective_risk": 0.0
+          },
+          "failure": {
+            "accepted_errors": 0,
+            "coverage": 0.0,
+            "ok": false,
+            "rule": "risk <= target_error and coverage >= min_coverage",
+            "selective_risk": 0.0
+          }
+        },
+        "min_coverage": 0.4,
+        "target_error": 0.1
+      },
+      "id": "abstention_contract",
+      "status": "fail"
+    }
+  ],
+  "gates_sha256": "f5fb6599154dc746eb59dd52e5767c22dd34b66efa094c2f491510283f4c5df0",
+  "manifest_protocol_version": "rwv-1.0.0",
+  "manifest_sha256": "d4edbc4ab2958640fbe060ed965a9187ec0371157c176f92000a283687f36d68",
+  "n_fail": 5,
+  "n_not_evaluated": 0,
+  "n_pass": 2,
+  "note": "This evaluates recorded reports; it never fits or re-tunes anything.",
+  "overall_status": "fail",
+  "protocol_version": "rwv-1.0.0"
+}

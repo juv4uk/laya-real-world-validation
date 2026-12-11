@@ -1,0 +1,408 @@
+{
+  "cost": {
+    "base": {
+      "per_incident": 1.25,
+      "tasks": {
+        "domain": {
+          "accepted_correct": 1,
+          "accuracy": 1.0,
+          "confident_error_rate": 0.0,
+          "confident_errors": 0,
+          "cost_per_incident": 1.25,
+          "macro_f1": 1.0,
+          "missed_critical_error_count": 0,
+          "missed_critical_errors": [],
+          "n": 6,
+          "ordinary_errors": 0,
+          "per_class": {
+            "application_logic": {
+              "f1": 0.0,
+              "precision": 0.0,
+              "recall": 0.0,
+              "support": 0
+            },
+            "build_toolchain": {
+              "f1": 0.0,
+              "precision": 0.0,
+              "recall": 0.0,
+              "support": 0
+            },
+            "network": {
+              "f1": 1.0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "support": 2
+            },
+            "operating_system": {
+              "f1": 0.0,
+              "precision": 0.0,
+              "recall": 0.0,
+              "support": 0
+            },
+            "unknown_or_multiple": {
+              "f1": 1.0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "support": 2
+            },
+            "user_interface": {
+              "f1": 1.0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "support": 2
+            }
+          },
+          "review_on_correct": 5,
+          "review_total": 5,
+          "task": "domain",
+          "total_cost": 7.5,
+          "unnecessary_review_rate": 1.0
+        },
+        "failure": {
+          "accepted_correct": 1,
+          "accuracy": 1.0,
+          "confident_error_rate": 0.0,
+          "confident_errors": 0,
+          "cost_per_incident": 1.25,
+          "macro_f1": 1.0,
+          "missed_critical_error_count": 0,
+          "missed_critical_errors": [],
+          "n": 6,
+          "ordinary_errors": 0,
+          "per_class": {
+            "build_failure": {
+              "f1": 0.0,
+              "precision": 0.0,
+              "recall": 0.0,
+              "support": 0
+            },
+            "connectivity_failure": {
+              "f1": 1.0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "support": 2
+            },
+            "device_detection_failure": {
+              "f1": 0.0,
+              "precision": 0.0,
+              "recall": 0.0,
+              "support": 0
+            },
+            "event_handling_failure": {
+              "f1": 0.0,
+              "precision": 0.0,
+              "recall": 0.0,
+              "support": 0
+            },
+            "initialization_failure": {
+              "f1": 0.0,
+              "precision": 0.0,
+              "recall": 0.0,
+              "support": 0
+            },
+            "rendering_failure": {
+              "f1": 1.0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "support": 2
+            },
+            "runtime_failure": {
+              "f1": 0.0,
+              "precision": 0.0,
+              "recall": 0.0,
+              "support": 0
+            },
+            "unknown_or_multiple": {
+              "f1": 1.0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "support": 2
+            }
+          },
+          "review_on_correct": 5,
+          "review_total": 5,
+          "task": "failure",
+          "total_cost": 7.5,
+          "unnecessary_review_rate": 1.0
+        }
+      },
+      "total": 15.0
+    },
+    "base_policy": "C:\\Users\\juv4u\\AI\\Laya\\real_world\\fixtures\\predictions\\multilingual.calibration.calibrated.jsonl",
+    "delta_per_incident": 0.25,
+    "fine": {
+      "per_incident": 1.5,
+      "tasks": {
+        "domain": {
+          "accepted_correct": 0,
+          "accuracy": 0.6666666666666666,
+          "confident_error_rate": 0.0,
+          "confident_errors": 0,
+          "cost_per_incident": 1.5,
+          "macro_f1": 0.7222222222222222,
+          "missed_critical_error_count": 0,
+          "missed_critical_errors": [],
+          "n": 6,
+          "ordinary_errors": 0,
+          "per_class": {
+            "application_logic": {
+              "f1": 0.0,
+              "precision": 0.0,
+              "recall": 0.0,
+              "support": 0
+            },
+            "build_toolchain": {
+              "f1": 0.0,
+              "precision": 0.0,
+              "recall": 0.0,
+              "support": 0
+            },
+            "network": {
+              "f1": 0.6666666666666666,
+              "precision": 1.0,
+              "recall": 0.5,
+              "support": 2
+            },
+            "operating_system": {
+              "f1": 0.0,
+              "precision": 0.0,
+              "recall": 0.0,
+              "support": 0
+            },
+            "unknown_or_multiple": {
+              "f1": 0.5,
+              "precision": 0.5,
+              "recall": 0.5,
+              "support": 2
+            },
+            "user_interface": {
+              "f1": 1.0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "support": 2
+            }
+          },
+          "review_on_correct": 4,
+          "review_total": 6,
+          "task": "domain",
+          "total_cost": 9.0,
+          "unnecessary_review_rate": 0.6666666666666666
+        },
+        "failure": {
+          "accepted_correct": 0,
+          "accuracy": 0.8333333333333334,
+          "confident_error_rate": 0.0,
+          "confident_errors": 0,
+          "cost_per_incident": 1.5,
+          "macro_f1": 0.8222222222222223,
+          "missed_critical_error_count": 0,
+          "missed_critical_errors": [],
+          "n": 6,
+          "ordinary_errors": 0,
+          "per_class": {
+            "build_failure": {
+              "f1": 0.0,
+              "precision": 0.0,
+              "recall": 0.0,
+              "support": 0
+            },
+            "connectivity_failure": {
+              "f1": 0.6666666666666666,
+              "precision": 1.0,
+              "recall": 0.5,
+              "support": 2
+            },
+            "device_detection_failure": {
+              "f1": 0.0,
+              "precision": 0.0,
+              "recall": 0.0,
+              "support": 0
+            },
+            "event_handling_failure": {
+              "f1": 0.0,
+              "precision": 0.0,
+              "recall": 0.0,
+              "support": 0
+            },
+            "initialization_failure": {
+              "f1": 0.0,
+              "precision": 0.0,
+              "recall": 0.0,
+              "support": 0
+            },
+            "rendering_failure": {
+              "f1": 1.0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "support": 2
+            },
+            "runtime_failure": {
+              "f1": 0.0,
+              "precision": 0.0,
+              "recall": 0.0,
+              "support": 0
+            },
+            "unknown_or_multiple": {
+              "f1": 0.8,
+              "precision": 0.6666666666666666,
+              "recall": 1.0,
+              "support": 2
+            }
+          },
+          "review_on_correct": 5,
+          "review_total": 6,
+          "task": "failure",
+          "total_cost": 9.0,
+          "unnecessary_review_rate": 0.8333333333333334
+        }
+      },
+      "total": 18.0
+    },
+    "fine_policy": "C:\\Users\\juv4u\\AI\\Laya\\real_world\\fixtures\\predictions\\laya-uk-tech-v1.calibration.calibrated.jsonl"
+  },
+  "inputs": {
+    "base": "C:\\Users\\juv4u\\AI\\Laya\\real_world\\fixtures\\predictions\\multilingual.locked_test.calibrated.jsonl",
+    "base_sha256": "3e164105c915cd29268f40a36a1c4cfec2dfe7ff804baf6548f3377acdccd57d",
+    "fine": "C:\\Users\\juv4u\\AI\\Laya\\real_world\\fixtures\\predictions\\laya-uk-tech-v1.locked_test.calibrated.jsonl",
+    "fine_sha256": "1e6bd638403e3e1591042d0d15533ea715ee78b332d815ae900b070972901e5b"
+  },
+  "n": 6,
+  "n_boot": 5000,
+  "seed": 20261211,
+  "tasks": {
+    "domain": {
+      "all": {
+        "accuracy": {
+          "base_point": 1.0,
+          "ci_high": 0.0,
+          "ci_low": -0.5,
+          "confidence": 0.95,
+          "delta": -0.33333333333333337,
+          "fine_point": 0.6666666666666666,
+          "n_boot": 5000,
+          "n_families": 3,
+          "seed": 20261211,
+          "share_gt_zero": 0.0
+        },
+        "ece": {
+          "base_point": 0.18189039137009688,
+          "ci_high": 0.1408395725595567,
+          "ci_low": -0.18054252977107543,
+          "confidence": 0.95,
+          "delta": -0.17097585360472756,
+          "fine_point": 0.010914537765369325,
+          "n_boot": 5000,
+          "n_families": 3,
+          "seed": 20261211,
+          "share_gt_zero": 0.039
+        },
+        "macro_f1": {
+          "base_point": 1.0,
+          "ci_high": 0.0,
+          "ci_low": -0.4666666666666667,
+          "confidence": 0.95,
+          "delta": -0.2777777777777778,
+          "fine_point": 0.7222222222222222,
+          "n_boot": 5000,
+          "n_families": 3,
+          "seed": 20261211,
+          "share_gt_zero": 0.0
+        }
+      },
+      "english": {
+        "accuracy": {
+          "base_point": 1.0,
+          "ci_high": 0.0,
+          "ci_low": 0.0,
+          "confidence": 0.95,
+          "delta": 0.0,
+          "fine_point": 1.0,
+          "n_boot": 5000,
+          "n_families": 1,
+          "seed": 20261211,
+          "share_gt_zero": 0.0
+        },
+        "macro_f1": {
+          "base_point": 1.0,
+          "ci_high": 0.0,
+          "ci_low": 0.0,
+          "confidence": 0.95,
+          "delta": 0.0,
+          "fine_point": 1.0,
+          "n_boot": 5000,
+          "n_families": 1,
+          "seed": 20261211,
+          "share_gt_zero": 0.0
+        },
+        "n": 2
+      }
+    },
+    "failure": {
+      "all": {
+        "accuracy": {
+          "base_point": 1.0,
+          "ci_high": 0.0,
+          "ci_low": -0.5,
+          "confidence": 0.95,
+          "delta": -0.16666666666666663,
+          "fine_point": 0.8333333333333334,
+          "n_boot": 5000,
+          "n_families": 3,
+          "seed": 20261211,
+          "share_gt_zero": 0.0
+        },
+        "ece": {
+          "base_point": 0.5987607155567335,
+          "ci_high": 0.02219467510948081,
+          "ci_low": -0.4511704935386944,
+          "confidence": 0.95,
+          "delta": -0.14985839976731358,
+          "fine_point": 0.4489023157894199,
+          "n_boot": 5000,
+          "n_families": 3,
+          "seed": 20261211,
+          "share_gt_zero": 0.1512
+        },
+        "macro_f1": {
+          "base_point": 1.0,
+          "ci_high": 0.0,
+          "ci_low": -0.33333333333333337,
+          "confidence": 0.95,
+          "delta": -0.1777777777777777,
+          "fine_point": 0.8222222222222223,
+          "n_boot": 5000,
+          "n_families": 3,
+          "seed": 20261211,
+          "share_gt_zero": 0.0
+        }
+      },
+      "english": {
+        "accuracy": {
+          "base_point": 1.0,
+          "ci_high": 0.0,
+          "ci_low": 0.0,
+          "confidence": 0.95,
+          "delta": 0.0,
+          "fine_point": 1.0,
+          "n_boot": 5000,
+          "n_families": 1,
+          "seed": 20261211,
+          "share_gt_zero": 0.0
+        },
+        "macro_f1": {
+          "base_point": 1.0,
+          "ci_high": 0.0,
+          "ci_low": 0.0,
+          "confidence": 0.95,
+          "delta": 0.0,
+          "fine_point": 1.0,
+          "n_boot": 5000,
+          "n_families": 1,
+          "seed": 20261211,
+          "share_gt_zero": 0.0
+        },
+        "n": 2
+      }
+    }
+  }
+}

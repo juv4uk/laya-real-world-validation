@@ -1,0 +1,209 @@
+{
+  "bootstrap_unit": "family_id",
+  "created_at": "2026-12-11T01:00:54Z",
+  "family_splits": {
+    "fx-ambiguous": "locked_test",
+    "fx-build-ident": "train",
+    "fx-build-link": "train",
+    "fx-dev-usb": "calibration",
+    "fx-init-config": "train",
+    "fx-net-dns": "calibration",
+    "fx-net-proxy": "locked_test",
+    "fx-runtime-div": "validation",
+    "fx-ui-click": "validation",
+    "fx-ui-render": "locked_test"
+  },
+  "files": {
+    "calibration": {
+      "families": [
+        "fx-dev-usb",
+        "fx-net-dns"
+      ],
+      "path": "calibration.jsonl",
+      "rows": 4,
+      "sha256": "12770e72cff1df3d6dac80492418ab6d74a1df9185a97c782e3a17ad304c30dc"
+    },
+    "locked_test": {
+      "families": [
+        "fx-ambiguous",
+        "fx-net-proxy",
+        "fx-ui-render"
+      ],
+      "path": "locked_test.jsonl",
+      "rows": 6,
+      "sha256": "3547f8f66cbf36b360115ed66eae859ed972a7aa9bfec7221ca6b380b2d62425"
+    },
+    "train": {
+      "families": [
+        "fx-build-ident",
+        "fx-build-link",
+        "fx-init-config"
+      ],
+      "path": "train.jsonl",
+      "rows": 6,
+      "sha256": "ef1fd450f4512325265d3dbbcfe24e6f194b8802f88ff3e82eb771d561d10e46"
+    },
+    "validation": {
+      "families": [
+        "fx-runtime-div",
+        "fx-ui-click"
+      ],
+      "path": "validation.jsonl",
+      "rows": 4,
+      "sha256": "bde7b2f6c676aedf74fd97c5e96de20200b3700bd3dfc28bd22440869b785209"
+    }
+  },
+  "incidents": [
+    {
+      "family_id": "fx-build-ident",
+      "incident_created_at": "2026-01-05T10:00:00Z",
+      "incident_id": "FX-BUILD-IDENT-01",
+      "split": "train",
+      "state_sha256": "f27d178a591d03ef500995fed864bb9f773f438a9bb0fe464ea925641ba71d63"
+    },
+    {
+      "family_id": "fx-build-ident",
+      "incident_created_at": "2026-01-05T11:00:00Z",
+      "incident_id": "FX-BUILD-IDENT-02",
+      "split": "train",
+      "state_sha256": "5bf2fa0d380177e2ed90896d70d37b6ad682c08f5f9214b96d102daa2137dd0d"
+    },
+    {
+      "family_id": "fx-build-link",
+      "incident_created_at": "2026-01-12T10:00:00Z",
+      "incident_id": "FX-BUILD-LINK-01",
+      "split": "train",
+      "state_sha256": "6b9ebbcc62495e973ea018281c388ea04a5fef1e0d831e2248b2927d4894e048"
+    },
+    {
+      "family_id": "fx-build-link",
+      "incident_created_at": "2026-01-12T11:00:00Z",
+      "incident_id": "FX-BUILD-LINK-02",
+      "split": "train",
+      "state_sha256": "5ca5a576f87548f18ead9886b12c95294e883b8d3ba0506f6ea27a6a96cf400b"
+    },
+    {
+      "family_id": "fx-init-config",
+      "incident_created_at": "2026-01-19T10:00:00Z",
+      "incident_id": "FX-INIT-CONFIG-01",
+      "split": "train",
+      "state_sha256": "d6c94e87a077e9fa5c7504ea8e832ac1cf30b3f5542bcc2d93a7711de1304e6a"
+    },
+    {
+      "family_id": "fx-init-config",
+      "incident_created_at": "2026-01-19T11:00:00Z",
+      "incident_id": "FX-INIT-CONFIG-02",
+      "split": "train",
+      "state_sha256": "8184f28ab52c7fa171484d45b317399c49a706db6d3b60811f84b2cfcf179424"
+    },
+    {
+      "family_id": "fx-runtime-div",
+      "incident_created_at": "2026-01-26T10:00:00Z",
+      "incident_id": "FX-RUNTIME-DIV-01",
+      "split": "validation",
+      "state_sha256": "bc60ba309a0071defb8c88566f2e2a2c1d4ffb7c33fb9b968695df2d0810c13c"
+    },
+    {
+      "family_id": "fx-runtime-div",
+      "incident_created_at": "2026-01-26T11:00:00Z",
+      "incident_id": "FX-RUNTIME-DIV-02",
+      "split": "validation",
+      "state_sha256": "bd9130a93fc30c999240b49305deda848962fd37dcf985d11df4caf822864a0d"
+    },
+    {
+      "family_id": "fx-ui-click",
+      "incident_created_at": "2026-02-02T10:00:00Z",
+      "incident_id": "FX-UI-CLICK-01",
+      "split": "validation",
+      "state_sha256": "d5e7da35375238d03171b03915dbe9daca7c02e13b840d6ddebd5a46e3aced3d"
+    },
+    {
+      "family_id": "fx-ui-click",
+      "incident_created_at": "2026-02-02T11:00:00Z",
+      "incident_id": "FX-UI-CLICK-02",
+      "split": "validation",
+      "state_sha256": "3f3ab22b3f759e3e675a2247b664ca9434fce0d06fb1bedd50a6424ba1533ba4"
+    },
+    {
+      "family_id": "fx-net-dns",
+      "incident_created_at": "2026-02-09T10:00:00Z",
+      "incident_id": "FX-NET-DNS-01",
+      "split": "calibration",
+      "state_sha256": "52a4de8ae7908c5ab3853c058c8d6e0d26ec162d95e07110cdc3d2f3cfd6792d"
+    },
+    {
+      "family_id": "fx-net-dns",
+      "incident_created_at": "2026-02-09T11:00:00Z",
+      "incident_id": "FX-NET-DNS-02",
+      "split": "calibration",
+      "state_sha256": "0393597e3ac29754e0609f7e7730c51374f6a1d2c569abbaadcc479f092baf66"
+    },
+    {
+      "family_id": "fx-dev-usb",
+      "incident_created_at": "2026-02-16T10:00:00Z",
+      "incident_id": "FX-DEV-USB-01",
+      "split": "calibration",
+      "state_sha256": "8881cc5a4aa9a5d79e68505dae25ac944934e3bb10ada08c6d312bd3f997db4b"
+    },
+    {
+      "family_id": "fx-dev-usb",
+      "incident_created_at": "2026-02-16T11:00:00Z",
+      "incident_id": "FX-DEV-USB-02",
+      "split": "calibration",
+      "state_sha256": "0d8aee0e79f1aadbb0e9849d20b11b49492d888b8e42b6508bb47374f63a7523"
+    },
+    {
+      "family_id": "fx-ui-render",
+      "incident_created_at": "2026-02-23T10:00:00Z",
+      "incident_id": "FX-UI-RENDER-01",
+      "split": "locked_test",
+      "state_sha256": "34e4c9a3a2535edcba70ddd2c87839bef2b59944e3f71dd9ce297b33e4226968"
+    },
+    {
+      "family_id": "fx-ui-render",
+      "incident_created_at": "2026-02-23T11:00:00Z",
+      "incident_id": "FX-UI-RENDER-02",
+      "split": "locked_test",
+      "state_sha256": "ba9b353e20ab7a3d2167cd727ff71ddc156fde486fdbc3840ec4181b47cf5289"
+    },
+    {
+      "family_id": "fx-net-proxy",
+      "incident_created_at": "2026-03-02T10:00:00Z",
+      "incident_id": "FX-NET-PROXY-01",
+      "split": "locked_test",
+      "state_sha256": "802b0a46d44b014cb7c5aef07f2e67d2796f85cdbe461dea038562e498ef59a3"
+    },
+    {
+      "family_id": "fx-net-proxy",
+      "incident_created_at": "2026-03-02T11:00:00Z",
+      "incident_id": "FX-NET-PROXY-02",
+      "split": "locked_test",
+      "state_sha256": "e4efc78f3904959a49060f5ff16cd63dd988bcb92ec1b711ac36cb10d1fe29a1"
+    },
+    {
+      "family_id": "fx-ambiguous",
+      "incident_created_at": "2026-03-09T10:00:00Z",
+      "incident_id": "FX-AMBIGUOUS-01",
+      "split": "locked_test",
+      "state_sha256": "bcc83e75645f453debeb2f9f2ce1f02e777d8f4c933fa1b036e905d5e2a8ed18"
+    },
+    {
+      "family_id": "fx-ambiguous",
+      "incident_created_at": "2026-03-09T11:00:00Z",
+      "incident_id": "FX-AMBIGUOUS-02",
+      "split": "locked_test",
+      "state_sha256": "93eabdb382196827ac8fc5d3eb8ab47867627fa881ef781e5fee8060d49de080"
+    }
+  ],
+  "locked": true,
+  "locked_at": "2026-12-11T01:00:54Z",
+  "manifest_version": "1.0",
+  "protocol_version": "rwv-1.0.0",
+  "record_origins": [
+    "synthetic_fixture"
+  ],
+  "seed": 42,
+  "source": "C:\\Users\\juv4u\\AI\\Laya\\real_world\\fixtures\\demo_incidents.jsonl",
+  "source_sha256": "dc20eb42a3be7eea6abbeb5590f50de5fb344be94e7350dcad6221f9cfc35f3f",
+  "split_policy": "whole_family_time_ordered"
+}

@@ -1,0 +1,57 @@
+{
+  "adjudication": null,
+  "annotation_notes": "Fixture row for infrastructure tests only.",
+  "annotations": [
+    {
+      "annotated_at": "2026-01-05T10:00:00Z",
+      "annotator_id": "annotator-a",
+      "confidence": 0.9,
+      "domain": "build_toolchain",
+      "failure": "build_failure",
+      "insufficient_info": false,
+      "multi_cause": false,
+      "notes": "Fixture annotation A.",
+      "symptom_vs_root_cause": "root_cause"
+    },
+    {
+      "annotated_at": "2026-01-05T10:00:00Z",
+      "annotator_id": "annotator-b",
+      "confidence": 0.86,
+      "domain": "build_toolchain",
+      "failure": "build_failure",
+      "insufficient_info": false,
+      "multi_cause": false,
+      "notes": "Fixture annotation B.",
+      "symptom_vs_root_cause": "root_cause"
+    }
+  ],
+  "annotator_id": "intake-fixture",
+  "domain": null,
+  "evidence": [
+    "E2003 Identifier not found",
+    "Build stopped before linking",
+    "No EXE produced"
+  ],
+  "excluded_reason": null,
+  "failure": null,
+  "family_id": "fx-build-ident",
+  "incident_created_at": "2026-01-05T10:00:00Z",
+  "incident_id": "FX-BUILD-IDENT-01",
+  "ingested_at": "2026-01-05T12:30:00Z",
+  "insufficient_info": null,
+  "language": "uk",
+  "multi_cause": null,
+  "record_origin": "synthetic_fixture",
+  "redaction": {
+    "findings": [],
+    "reviewed_at": "2026-03-10T09:00:00Z",
+    "reviewed_by": "fixture-redactor",
+    "status": "clean"
+  },
+  "schema_version": "1.0.0",
+  "source_system": "Lazarus",
+  "source_version": "3.6",
+  "state": "Під час компіляції виникає помилка E2003 Identifier not found. Виконуваний файл EXE не створюється; програму ще не запускали. (fixture case 1)",
+  "status": "independently_annotated",
+  "symptom_vs_root_cause": null
+}

@@ -1,0 +1,56 @@
+{
+  "adjudication": null,
+  "annotation_notes": "Synthetic fixture for framework tests only.",
+  "annotations": [
+    {
+      "annotated_at": "2026-03-11T10:00:00Z",
+      "annotator_id": "annotator-a",
+      "confidence": 0.72,
+      "domain": "user_interface",
+      "failure": "rendering_failure",
+      "insufficient_info": false,
+      "multi_cause": false,
+      "notes": "A says rendering.",
+      "symptom_vs_root_cause": "root_cause"
+    },
+    {
+      "annotated_at": "2026-03-11T10:00:00Z",
+      "annotator_id": "annotator-b",
+      "confidence": 0.61,
+      "domain": "user_interface",
+      "failure": "event_handling_failure",
+      "insufficient_info": false,
+      "multi_cause": false,
+      "notes": "B says event handling.",
+      "symptom_vs_root_cause": "symptom"
+    }
+  ],
+  "annotator_id": "intake-fixture",
+  "domain": null,
+  "evidence": [
+    "no repaint after click",
+    "calculation result is correct"
+  ],
+  "excluded_reason": null,
+  "failure": null,
+  "family_id": "fx-disagree-01",
+  "incident_created_at": "2026-03-11T10:00:00Z",
+  "incident_id": "FX-DISAGREE-01",
+  "ingested_at": "2026-03-11T11:00:00Z",
+  "insufficient_info": null,
+  "language": "uk",
+  "multi_cause": null,
+  "record_origin": "synthetic_fixture",
+  "redaction": {
+    "findings": [],
+    "reviewed_at": "2026-03-10T09:00:00Z",
+    "reviewed_by": "fixture-redactor",
+    "status": "clean"
+  },
+  "schema_version": "1.0.0",
+  "source_system": "Lazarus",
+  "source_version": "3.6",
+  "state": "Після натискання кнопки вікно не оновлюється, але обчислення завершуються правильно.",
+  "status": "disagreement",
+  "symptom_vs_root_cause": null
+}

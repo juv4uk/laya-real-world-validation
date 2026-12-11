@@ -1,0 +1,223 @@
+{
+  "decisions": [
+    {
+      "incident_id": "FX-UI-RENDER-01",
+      "outcome": "needs_review",
+      "reasons": [
+        "calibrated_confidence_below_threshold"
+      ],
+      "signals": {
+        "confidence": {
+          "domain": 0.806412,
+          "failure": 0.358468
+        },
+        "cross_task_contradiction": false,
+        "entropy": {
+          "domain": 0.331926,
+          "failure": 0.900197
+        },
+        "entropy_over_cutoff": true,
+        "evidence_sufficient": true,
+        "max_entropy": 0.900197,
+        "min_confidence": 0.358468,
+        "multi_cause_suspected": false,
+        "second_label_mass": {
+          "domain": 0.170324,
+          "failure": 0.165268
+        },
+        "symptom_root_uncertain": false
+      }
+    },
+    {
+      "incident_id": "FX-UI-RENDER-02",
+      "outcome": "needs_review",
+      "reasons": [
+        "calibrated_confidence_below_threshold"
+      ],
+      "signals": {
+        "confidence": {
+          "domain": 0.814813,
+          "failure": 0.388172
+        },
+        "cross_task_contradiction": false,
+        "entropy": {
+          "domain": 0.317881,
+          "failure": 0.873674
+        },
+        "entropy_over_cutoff": true,
+        "evidence_sufficient": true,
+        "max_entropy": 0.873674,
+        "min_confidence": 0.388172,
+        "multi_cause_suspected": false,
+        "second_label_mass": {
+          "domain": 0.165392,
+          "failure": 0.175084
+        },
+        "symptom_root_uncertain": false
+      }
+    },
+    {
+      "incident_id": "FX-NET-PROXY-01",
+      "outcome": "accepted",
+      "reasons": [],
+      "signals": {
+        "confidence": {
+          "domain": 0.810825,
+          "failure": 0.452781
+        },
+        "cross_task_contradiction": false,
+        "entropy": {
+          "domain": 0.325463,
+          "failure": 0.772255
+        },
+        "entropy_over_cutoff": false,
+        "evidence_sufficient": true,
+        "max_entropy": 0.772255,
+        "min_confidence": 0.452781,
+        "multi_cause_suspected": false,
+        "second_label_mass": {
+          "domain": 0.167285,
+          "failure": 0.245399
+        },
+        "symptom_root_uncertain": false
+      }
+    },
+    {
+      "incident_id": "FX-NET-PROXY-02",
+      "outcome": "needs_review",
+      "reasons": [
+        "calibrated_confidence_below_threshold"
+      ],
+      "signals": {
+        "confidence": {
+          "domain": 0.829095,
+          "failure": 0.379088
+        },
+        "cross_task_contradiction": false,
+        "entropy": {
+          "domain": 0.318251,
+          "failure": 0.878352
+        },
+        "entropy_over_cutoff": true,
+        "evidence_sufficient": true,
+        "max_entropy": 0.878352,
+        "min_confidence": 0.379088,
+        "multi_cause_suspected": false,
+        "second_label_mass": {
+          "domain": 0.143605,
+          "failure": 0.181076
+        },
+        "symptom_root_uncertain": false
+      }
+    },
+    {
+      "incident_id": "FX-AMBIGUOUS-01",
+      "outcome": "multiple_causes",
+      "reasons": [
+        "multi_cause_suspected"
+      ],
+      "signals": {
+        "confidence": {
+          "domain": 0.837743,
+          "failure": 0.410368
+        },
+        "cross_task_contradiction": false,
+        "entropy": {
+          "domain": 0.34164,
+          "failure": 0.839408
+        },
+        "entropy_over_cutoff": false,
+        "evidence_sufficient": true,
+        "max_entropy": 0.839408,
+        "min_confidence": 0.410368,
+        "multi_cause_suspected": true,
+        "second_label_mass": {
+          "domain": 0.112613,
+          "failure": 0.206335
+        },
+        "symptom_root_uncertain": true
+      }
+    },
+    {
+      "incident_id": "FX-AMBIGUOUS-02",
+      "outcome": "multiple_causes",
+      "reasons": [
+        "multi_cause_suspected"
+      ],
+      "signals": {
+        "confidence": {
+          "domain": 0.809769,
+          "failure": 0.41856
+        },
+        "cross_task_contradiction": false,
+        "entropy": {
+          "domain": 0.387022,
+          "failure": 0.816375
+        },
+        "entropy_over_cutoff": false,
+        "evidence_sufficient": true,
+        "max_entropy": 0.816375,
+        "min_confidence": 0.41856,
+        "multi_cause_suspected": true,
+        "second_label_mass": {
+          "domain": 0.127824,
+          "failure": 0.231574
+        },
+        "symptom_root_uncertain": true
+      }
+    }
+  ],
+  "n": 6,
+  "policy": {
+    "min_coverage": 0.4,
+    "protocol_version": "rwv-1.0.0",
+    "target_error": 0.1,
+    "thresholds": {
+      "confidence": 0.389172,
+      "entropy_cutoff": 0.85,
+      "second_mass_cutoff": 0.3
+    }
+  },
+  "policy_sha256": "ffff13437cdceff96086728f76b7d9c17acd1c366594194c80cfc2e5f864d4ae",
+  "policy_source": "C:\\Users\\juv4u\\AI\\Laya\\real_world\\fixtures\\calibration\\multilingual.abstention.json",
+  "predictions_sha256": "3e164105c915cd29268f40a36a1c4cfec2dfe7ff804baf6548f3377acdccd57d",
+  "predictions_source": "C:\\Users\\juv4u\\AI\\Laya\\real_world\\fixtures\\predictions\\multilingual.locked_test.calibrated.jsonl",
+  "tasks": {
+    "domain": {
+      "accepted": 1,
+      "accepted_correct": 1,
+      "accepted_errors": 0,
+      "coverage": 0.16666666666666666,
+      "human_review_count": 5,
+      "human_review_rate": 0.8333333333333334,
+      "outcome_counts": {
+        "accepted": 1,
+        "conflicting_predictions": 0,
+        "insufficient_information": 0,
+        "multiple_causes": 2,
+        "needs_review": 3
+      },
+      "selective_accuracy": 1.0,
+      "selective_risk": 0.0,
+      "task": "domain"
+    },
+    "failure": {
+      "accepted": 1,
+      "accepted_correct": 1,
+      "accepted_errors": 0,
+      "coverage": 0.16666666666666666,
+      "human_review_count": 5,
+      "human_review_rate": 0.8333333333333334,
+      "outcome_counts": {
+        "accepted": 1,
+        "conflicting_predictions": 0,
+        "insufficient_information": 0,
+        "multiple_causes": 2,
+        "needs_review": 3
+      },
+      "selective_accuracy": 1.0,
+      "selective_risk": 0.0,
+      "task": "failure"
+    }
+  }
+}

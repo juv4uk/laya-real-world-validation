@@ -30,7 +30,6 @@ if ($CompilerVersion -notlike "3.3.1*") {
 
 New-Item -ItemType Directory -Force -Path $Bin, $Units | Out-Null
 $CompilerArgs = @(
-    "-B",
     "-FE$Bin",
     "-FU$Units",
     "-oLayaTui.exe"

@@ -1,0 +1,6 @@
+{
+  "source": "fixture-only",
+  "fixture": true,
+  "accuracy_delta": -0.09,
+  "note": "Synthetic legacy delta used only to prove the gate can fail."
+}

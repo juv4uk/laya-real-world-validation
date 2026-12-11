@@ -1,0 +1,141 @@
+{
+  "combined_cost_per_incident": 1.25,
+  "combined_total_cost": 15.0,
+  "confident_threshold": 0.9,
+  "cost_matrix_version": "1.0",
+  "inputs": {
+    "costs": "C:\\Users\\juv4u\\AI\\Laya\\validation\\cost_matrix.yaml",
+    "costs_sha256": "e8481aa0b1de4700cd3b7a88a7597e508502c2611202c840a06c0d2a66f455bf",
+    "policy": "C:\\Users\\juv4u\\AI\\Laya\\real_world\\fixtures\\calibration\\multilingual.abstention.json",
+    "policy_sha256": "ffff13437cdceff96086728f76b7d9c17acd1c366594194c80cfc2e5f864d4ae",
+    "predictions": "C:\\Users\\juv4u\\AI\\Laya\\real_world\\fixtures\\predictions\\multilingual.locked_test.calibrated.jsonl",
+    "predictions_sha256": "3e164105c915cd29268f40a36a1c4cfec2dfe7ff804baf6548f3377acdccd57d"
+  },
+  "n": 6,
+  "note": "Accuracy and macro-F1 are shown only as context. The gate is the cost, the confident-error count and the missed-critical-error list.",
+  "protocol_version": "rwv-1.0.0",
+  "tasks": {
+    "domain": {
+      "accepted_correct": 1,
+      "accuracy": 1.0,
+      "confident_error_rate": 0.0,
+      "confident_errors": 0,
+      "cost_per_incident": 1.25,
+      "macro_f1": 1.0,
+      "missed_critical_error_count": 0,
+      "missed_critical_errors": [],
+      "n": 6,
+      "ordinary_errors": 0,
+      "per_class": {
+        "application_logic": {
+          "f1": 0.0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "support": 0
+        },
+        "build_toolchain": {
+          "f1": 0.0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "support": 0
+        },
+        "network": {
+          "f1": 1.0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "support": 2
+        },
+        "operating_system": {
+          "f1": 0.0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "support": 0
+        },
+        "unknown_or_multiple": {
+          "f1": 1.0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "support": 2
+        },
+        "user_interface": {
+          "f1": 1.0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "support": 2
+        }
+      },
+      "review_on_correct": 5,
+      "review_total": 5,
+      "task": "domain",
+      "total_cost": 7.5,
+      "unnecessary_review_rate": 1.0
+    },
+    "failure": {
+      "accepted_correct": 1,
+      "accuracy": 1.0,
+      "confident_error_rate": 0.0,
+      "confident_errors": 0,
+      "cost_per_incident": 1.25,
+      "macro_f1": 1.0,
+      "missed_critical_error_count": 0,
+      "missed_critical_errors": [],
+      "n": 6,
+      "ordinary_errors": 0,
+      "per_class": {
+        "build_failure": {
+          "f1": 0.0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "support": 0
+        },
+        "connectivity_failure": {
+          "f1": 1.0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "support": 2
+        },
+        "device_detection_failure": {
+          "f1": 0.0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "support": 0
+        },
+        "event_handling_failure": {
+          "f1": 0.0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "support": 0
+        },
+        "initialization_failure": {
+          "f1": 0.0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "support": 0
+        },
+        "rendering_failure": {
+          "f1": 1.0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "support": 2
+        },
+        "runtime_failure": {
+          "f1": 0.0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "support": 0
+        },
+        "unknown_or_multiple": {
+          "f1": 1.0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "support": 2
+        }
+      },
+      "review_on_correct": 5,
+      "review_total": 5,
+      "task": "failure",
+      "total_cost": 7.5,
+      "unnecessary_review_rate": 1.0
+    }
+  }
+}

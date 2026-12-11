@@ -1,0 +1,250 @@
+{
+  "adjudication": {
+    "adjudicated_incidents": 20,
+    "adjudication_matched_neither_annotator": 0,
+    "incidents_where_annotators_disagreed": 4,
+    "match_rate_by_annotator": {
+      "annotator-a": 1.0,
+      "annotator-b": 0.8
+    },
+    "matches_by_annotator": {
+      "annotator-a": 20,
+      "annotator-b": 16
+    }
+  },
+  "ambiguity_audit": {
+    "adjudicated": 20,
+    "build_vs_runtime": {
+      "build_failure": 4,
+      "runtime_failure": 2
+    },
+    "device_vs_connectivity": {
+      "connectivity_failure": 4,
+      "device_detection_failure": 2
+    },
+    "insufficient_info_true": 1,
+    "multi_cause_true": 1,
+    "single_vs_multiple_cause": {
+      "multiple": 1,
+      "single": 19,
+      "unknown": 0
+    },
+    "symptom_vs_root_cause": {
+      "root_cause": 18,
+      "unclear": 2
+    },
+    "ui_event_vs_logic": {
+      "application_logic": 4,
+      "event_handling_failure": 2
+    },
+    "unknown_or_multiple_domain": 2,
+    "unknown_or_multiple_failure": 2
+  },
+  "inputs": [
+    "C:\\Users\\juv4u\\AI\\Laya\\real_world\\fixtures\\demo_incidents.jsonl"
+  ],
+  "krippendorff_alpha_nominal": {
+    "domain": 0.8360864040660737,
+    "failure": 0.6913875598086126,
+    "insufficient_info": 1.0,
+    "multi_cause": 1.0,
+    "symptom_vs_root_cause": 0.2912087912087913
+  },
+  "multi_label": {
+    "exact_label_set_agreement": 0.7272727272727273,
+    "incidents": [
+      {
+        "incident_id": "FX-BUILD-IDENT-01",
+        "mean_jaccard_domain_failure": 1.0,
+        "n_annotations": 2
+      },
+      {
+        "incident_id": "FX-BUILD-IDENT-02",
+        "mean_jaccard_domain_failure": 1.0,
+        "n_annotations": 2
+      },
+      {
+        "incident_id": "FX-BUILD-LINK-01",
+        "mean_jaccard_domain_failure": 1.0,
+        "n_annotations": 2
+      },
+      {
+        "incident_id": "FX-BUILD-LINK-02",
+        "mean_jaccard_domain_failure": 1.0,
+        "n_annotations": 2
+      },
+      {
+        "incident_id": "FX-INIT-CONFIG-01",
+        "mean_jaccard_domain_failure": 1.0,
+        "n_annotations": 2
+      },
+      {
+        "incident_id": "FX-INIT-CONFIG-02",
+        "mean_jaccard_domain_failure": 1.0,
+        "n_annotations": 2
+      },
+      {
+        "incident_id": "FX-RUNTIME-DIV-01",
+        "mean_jaccard_domain_failure": 0.3333333333333333,
+        "n_annotations": 2
+      },
+      {
+        "incident_id": "FX-RUNTIME-DIV-02",
+        "mean_jaccard_domain_failure": 1.0,
+        "n_annotations": 2
+      },
+      {
+        "incident_id": "FX-UI-CLICK-01",
+        "mean_jaccard_domain_failure": 0.0,
+        "n_annotations": 2
+      },
+      {
+        "incident_id": "FX-UI-CLICK-02",
+        "mean_jaccard_domain_failure": 1.0,
+        "n_annotations": 2
+      },
+      {
+        "incident_id": "FX-NET-DNS-01",
+        "mean_jaccard_domain_failure": 0.0,
+        "n_annotations": 2
+      },
+      {
+        "incident_id": "FX-NET-DNS-02",
+        "mean_jaccard_domain_failure": 1.0,
+        "n_annotations": 2
+      },
+      {
+        "incident_id": "FX-DEV-USB-01",
+        "mean_jaccard_domain_failure": 0.0,
+        "n_annotations": 2
+      },
+      {
+        "incident_id": "FX-DEV-USB-02",
+        "mean_jaccard_domain_failure": 1.0,
+        "n_annotations": 2
+      },
+      {
+        "incident_id": "FX-UI-RENDER-01",
+        "mean_jaccard_domain_failure": 1.0,
+        "n_annotations": 2
+      },
+      {
+        "incident_id": "FX-UI-RENDER-02",
+        "mean_jaccard_domain_failure": 1.0,
+        "n_annotations": 2
+      },
+      {
+        "incident_id": "FX-NET-PROXY-01",
+        "mean_jaccard_domain_failure": 1.0,
+        "n_annotations": 2
+      },
+      {
+        "incident_id": "FX-NET-PROXY-02",
+        "mean_jaccard_domain_failure": 1.0,
+        "n_annotations": 2
+      },
+      {
+        "incident_id": "FX-AMBIGUOUS-01",
+        "mean_jaccard_domain_failure": 1.0,
+        "n_annotations": 2
+      },
+      {
+        "incident_id": "FX-AMBIGUOUS-02",
+        "mean_jaccard_domain_failure": 1.0,
+        "n_annotations": 2
+      },
+      {
+        "incident_id": "FX-DISAGREE-01",
+        "mean_jaccard_domain_failure": 0.3333333333333333,
+        "n_annotations": 2
+      },
+      {
+        "incident_id": "FX-DISAGREE-02",
+        "mean_jaccard_domain_failure": 0.3333333333333333,
+        "n_annotations": 2
+      }
+    ],
+    "mean_jaccard": 0.7727272727272727,
+    "method": "mean pairwise Jaccard over the {domain, failure} label set",
+    "n_incidents": 22
+  },
+  "n_incidents": 26,
+  "pairwise_cohen_kappa": {
+    "domain": {
+      "field": "domain",
+      "mean_cohen_kappa": 0.83248730964467,
+      "meets_min_reference": true,
+      "min_cohen_kappa": 0.83248730964467,
+      "n_pairs": 1,
+      "pairs": {
+        "annotator-a|annotator-b": {
+          "cohen_kappa": 0.83248730964467,
+          "n": 22,
+          "observed_agreement": 0.8636363636363636
+        }
+      }
+    },
+    "failure": {
+      "field": "failure",
+      "mean_cohen_kappa": 0.6857142857142857,
+      "meets_min_reference": true,
+      "min_cohen_kappa": 0.6857142857142857,
+      "n_pairs": 1,
+      "pairs": {
+        "annotator-a|annotator-b": {
+          "cohen_kappa": 0.6857142857142857,
+          "n": 22,
+          "observed_agreement": 0.7272727272727273
+        }
+      }
+    },
+    "insufficient_info": {
+      "field": "insufficient_info",
+      "mean_cohen_kappa": 1.0,
+      "meets_min_reference": true,
+      "min_cohen_kappa": 1.0,
+      "n_pairs": 1,
+      "pairs": {
+        "annotator-a|annotator-b": {
+          "cohen_kappa": 1.0,
+          "n": 22,
+          "observed_agreement": 1.0
+        }
+      }
+    },
+    "multi_cause": {
+      "field": "multi_cause",
+      "mean_cohen_kappa": 1.0,
+      "meets_min_reference": true,
+      "min_cohen_kappa": 1.0,
+      "n_pairs": 1,
+      "pairs": {
+        "annotator-a|annotator-b": {
+          "cohen_kappa": 1.0,
+          "n": 22,
+          "observed_agreement": 1.0
+        }
+      }
+    },
+    "symptom_vs_root_cause": {
+      "field": "symptom_vs_root_cause",
+      "mean_cohen_kappa": 0.34000000000000014,
+      "meets_min_reference": false,
+      "min_cohen_kappa": 0.34000000000000014,
+      "n_pairs": 1,
+      "pairs": {
+        "annotator-a|annotator-b": {
+          "cohen_kappa": 0.34000000000000014,
+          "n": 22,
+          "observed_agreement": 0.7272727272727273
+        }
+      }
+    }
+  },
+  "status_counts": {
+    "adjudicated": 20,
+    "disagreement": 2,
+    "excluded": 2,
+    "pending": 2
+  }
+}

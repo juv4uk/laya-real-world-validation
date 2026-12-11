@@ -1,0 +1,50 @@
+{
+  "abstention_version": "1.0",
+  "calibration_coverage": 0.0,
+  "calibration_selective_risk": 0.0,
+  "created_at": "2026-12-11T01:01:07Z",
+  "fit_split": "calibration",
+  "min_coverage": 0.4,
+  "n": 4,
+  "note": "Thresholds are frozen here and must not be re-tuned on the locked test. Entropy and the contextual flags are secondary triggers; confidence is primary.",
+  "protocol_version": "rwv-1.0.0",
+  "risk_table": [
+    {
+      "accepted": 0,
+      "accepted_errors": 0,
+      "coverage": 0.0,
+      "selective_risk": 0.0,
+      "threshold": 0.389172
+    },
+    {
+      "accepted": 0,
+      "accepted_errors": 0,
+      "coverage": 0.0,
+      "selective_risk": 0.0,
+      "threshold": 0.378257
+    },
+    {
+      "accepted": 0,
+      "accepted_errors": 0,
+      "coverage": 0.0,
+      "selective_risk": 0.0,
+      "threshold": 0.374059
+    },
+    {
+      "accepted": 0,
+      "accepted_errors": 0,
+      "coverage": 0.0,
+      "selective_risk": 0.0,
+      "threshold": 0.373969
+    }
+  ],
+  "source_predictions": "C:\\Users\\juv4u\\AI\\Laya\\real_world\\fixtures\\predictions\\multilingual.calibration.calibrated.jsonl",
+  "source_sha256": "e642494082c526181fdf683679161155152777e3bb3ed9bb1dc062eaa707dfae",
+  "status": "target_not_met_on_calibration",
+  "target_error": 0.1,
+  "thresholds": {
+    "confidence": 0.389172,
+    "entropy_cutoff": 0.85,
+    "second_mass_cutoff": 0.3
+  }
+}

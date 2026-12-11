@@ -1,0 +1,40 @@
+{
+  "calibration_version": "1.0",
+  "created_at": "2026-12-11T01:01:02Z",
+  "fitted": {
+    "domain": {
+      "at_bound": false,
+      "n": 4,
+      "nll_after": 1.1227469511591983,
+      "nll_before": 1.2526353658929157,
+      "search_bounds": [
+        0.05,
+        20.0
+      ],
+      "task": "domain",
+      "temperature": 1.5551166666666667
+    },
+    "failure": {
+      "at_bound": false,
+      "n": 4,
+      "nll_after": 1.769708327539148,
+      "nll_before": 2.477698504390293,
+      "search_bounds": [
+        0.05,
+        20.0
+      ],
+      "task": "failure",
+      "temperature": 2.687833333333333
+    }
+  },
+  "n": 4,
+  "note": "Fitted externally per task; the checkpoint's shared choice bucket and its stored temperature are not modified.",
+  "protocol_version": "rwv-1.0.0",
+  "shared_upstream_bucket": "choice:6-10",
+  "source_predictions": "C:\\Users\\juv4u\\AI\\Laya\\real_world\\fixtures\\predictions\\laya-uk-tech-v1.calibration.jsonl",
+  "source_sha256": "d047b2f2393894a463a408c8a430c4103f49d130fc270c848fe1002080c6c16e",
+  "temperatures": {
+    "domain": 1.5551166666666667,
+    "failure": 2.687833333333333
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "dataset": "legacy_locked",
+  "sha256": "2d32ac7f3c700cd644178fd9489ff56d159f543bd7faab599e079776e876c317",
+  "rows": 48,
+  "source": "data\\legacy_regression.jsonl",
+  "source_sha256": "2d32ac7f3c700cd644178fd9489ff56d159f543bd7faab599e079776e876c317",
+  "purpose": "Immutable legacy-schema regression slice. Not incident data and not part of the real-world splits. Never merge with locked_test.jsonl.",
+  "immutable": true
+}

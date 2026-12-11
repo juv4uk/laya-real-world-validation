@@ -1,0 +1,42 @@
+# Cost-sensitive evaluation for the real-world validation.
+#
+# These are *policy* costs in arbitrary units, not currency. They encode how much worse a
+# confident wrong diagnosis is than an ordinary wrong diagnosis, and how much a human
+# review costs. Change them deliberately and re-version the protocol if the ordering or
+# magnitude changes after the locked test is fixed.
+cost_matrix_version: "1.0"
+protocol_version: "rwv-1.0.0"
+
+# Confidence at or above which an accepted wrong answer is a "confident error".
+confident_threshold: 0.90
+
+costs:
+  correct_classification: 0.0
+  ordinary_wrong_diagnosis: 5.0
+  confident_wrong_diagnosis: 25.0
+  needs_review: 1.5
+  insufficient_information: 1.0
+  multiple_causes: 1.5
+  conflicting_predictions: 1.5
+
+# Confusions that matter more than an ordinary mistake even when accepted at lower
+# confidence. They are reported separately as "missed critical errors".
+critical_confusions:
+  - name: build_vs_runtime
+    expected_any: ["build_failure"]
+    predicted_any: ["runtime_failure"]
+  - name: runtime_vs_build
+    expected_any: ["runtime_failure"]
+    predicted_any: ["build_failure"]
+  - name: device_vs_connectivity
+    expected_any: ["device_detection_failure"]
+    predicted_any: ["connectivity_failure"]
+  - name: connectivity_vs_device
+    expected_any: ["connectivity_failure"]
+    predicted_any: ["device_detection_failure"]
+  - name: ui_event_vs_logic
+    expected_any: ["event_handling_failure", "rendering_failure"]
+    predicted_any: ["runtime_failure", "initialization_failure"]
+  - name: logic_vs_ui_event
+    expected_any: ["runtime_failure", "initialization_failure"]
+    predicted_any: ["event_handling_failure", "rendering_failure"]

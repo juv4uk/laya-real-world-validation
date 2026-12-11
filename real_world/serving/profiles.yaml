@@ -1,0 +1,30 @@
+# Serving profiles for the real-world validation.
+#
+# The stock checkpoint stays the general default. The fine-tune is a separate profile
+# with its own name and is never registered over `multilingual`. With max_loaded=1 the
+# router keeps exactly one agent resident; calling either profile in a second process
+# would duplicate VRAM, so simultaneous use must be separate services, not one router.
+router:
+  max_loaded: 1
+  default: multilingual
+  device: cuda
+  auto_task_detection: false
+
+profiles:
+  multilingual:
+    source: multilingual
+    role: general_default
+    description: "Stock Laya multilingual checkpoint. Untouched."
+    enabled: true
+
+  laya-uk-tech-v1:
+    source: artifacts/laya-multilingual-uk-tech-v1
+    role: scoped_research
+    description: "Seed-42 head-only fine-tune for domain/failure on Ukrainian/English technical incidents."
+    enabled: true
+
+  laya-uk-tech-v1-seed43:
+    source: artifacts/laya-multilingual-uk-tech-v1-seed43
+    role: replication_control
+    description: "Seed-43 control replication. Not a production candidate; do not swap in silently."
+    enabled: false

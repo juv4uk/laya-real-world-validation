@@ -59,6 +59,20 @@ def _jsonable(value: Any) -> Any:
     return str(value)
 
 
+def _profile_details(profiles: Mapping[str, Any]) -> Dict[str, Dict[str, Any]]:
+    """Expose configured profile metadata without resolving paths or loading models."""
+    details: Dict[str, Dict[str, Any]] = {}
+    for name, raw_spec in profiles.items():
+        spec = raw_spec if isinstance(raw_spec, Mapping) else {}
+        details[str(name)] = {
+            "source": spec.get("source"),
+            "role": spec.get("role"),
+            "description": spec.get("description"),
+            "enabled": bool(spec.get("enabled", True)),
+        }
+    return details
+
+
 class ProfileService:
     def __init__(self, config: Mapping[str, Any], device_override: Optional[str] = None,
                  auto_load_default: Optional[bool] = None):
@@ -67,6 +81,8 @@ class ProfileService:
 
         router_cfg = config.get("router", {})
         profiles = config.get("profiles", {})
+        self.profile_details = _profile_details(profiles)
+        self.auto_task_detection = bool(router_cfg.get("auto_task_detection", False))
         enabled = {name: spec for name, spec in profiles.items() if spec.get("enabled", True)}
         if not enabled:
             raise ValueError("no enabled profiles")
@@ -88,7 +104,7 @@ class ProfileService:
             device=self.device,
             max_loaded=self.max_loaded,
             default=default,
-            auto_task_detection=bool(router_cfg.get("auto_task_detection", False)),
+            auto_task_detection=self.auto_task_detection,
         )
         self.lock = threading.Lock()
         self._laya = laya
@@ -118,6 +134,8 @@ class ProfileService:
                 "loaded": list(self.router.loaded),
                 "registered": self.router.registered,
                 "profiles": self.profile_names,
+                "profile_details": self.profile_details,
+                "auto_task_detection": self.auto_task_detection,
             }
 
     def schema(self) -> Dict[str, Any]:

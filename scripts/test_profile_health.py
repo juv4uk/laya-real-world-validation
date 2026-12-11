@@ -44,15 +44,11 @@ class ProfileHealthTests(unittest.TestCase):
             },
         })
 
-    def test_missing_enabled_defaults_to_true_and_unknown_metadata_is_null(self):
-        self.assertEqual(_profile_details({"minimal": {"source": "multilingual"}}), {
-            "minimal": {
-                "source": "multilingual",
-                "role": None,
-                "description": None,
-                "enabled": True,
-            }
-        })
+    def test_absent_metadata_keys_are_not_invented(self):
+        self.assertEqual(
+            _profile_details({"minimal": {"source": "multilingual"}}),
+            {"minimal": {"source": "multilingual"}},
+        )
 
     def test_health_keeps_existing_fields_and_adds_config_values(self):
         service = object.__new__(ProfileService)

@@ -27,6 +27,10 @@ jobs:
         shell: pwsh
         run: python real_world/tools/rw_selftest.py
 
+      - name: Test read-only profile metadata in /health
+        shell: pwsh
+        run: python scripts/test_serve_profiles_health.py
+
       - name: Validate manual CPU training workflow contract
         shell: pwsh
         run: |

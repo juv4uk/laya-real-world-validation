@@ -74,7 +74,7 @@ def build_profile_details(specs: Mapping[str, Mapping[str, Any]]
         details[str(name)] = {
             "role": spec.get("role"),
             "description": spec.get("description"),
-            "enabled": bool(spec.get("enabled", True)),
+            "enabled": spec.get("enabled"),
             "source": spec.get("source"),
         }
     return details
@@ -104,6 +104,8 @@ class ProfileService:
         self.device = str(device_override or router_cfg.get("device", "cuda"))
         self.profile_names = sorted(enabled)
         self.profile_specs = enabled
+        # Keep every configured profile visible, including disabled profiles.
+        self.profile_details = build_profile_details(profiles)
         self.questions = _load_questions()
         self.auto_task_detection = bool(router_cfg.get("auto_task_detection", False))
         self.router = Router(
@@ -149,7 +151,7 @@ class ProfileService:
                 # Метадані профілів уже є в profiles.yaml, але назовні не
                 # потрапляли. Це ЧИТАННЯ наявної конфігурації: inference,
                 # ваги й Router не змінюються.
-                "profile_details": build_profile_details(self.profile_specs),
+                "profile_details": self.profile_details,
                 "auto_task_detection": self.auto_task_detection,
                 # Діагностика. Це стан сервера, а не моделі: лічильники
                 # рахують запити й не торкаються inference.

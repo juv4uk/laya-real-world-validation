@@ -90,6 +90,9 @@ class HealthMetadataTests(unittest.TestCase):
                     "description": "Disabled control profile",
                     "enabled": False,
                 },
+                "minimal": {
+                    "source": "multilingual",
+                },
             },
         }
         return self.server.ProfileService(config, device_override="cpu", auto_load_default=False)
@@ -129,6 +132,11 @@ class HealthMetadataTests(unittest.TestCase):
                 "enabled": False,
             },
         )
+        self.assertEqual(
+            health["profile_details"]["minimal"],
+            {"source": "multilingual"},
+        )
+        self.assertNotIn("enabled", health["profile_details"]["minimal"])
 
     def test_router_receives_the_same_task_detection_value(self):
         service = self.make_service()

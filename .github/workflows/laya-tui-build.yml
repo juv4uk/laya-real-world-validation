@@ -30,35 +30,35 @@ jobs:
       - name: Check TUI/backend contract
         run: python tui/check_contract.py
 
-      - name: Download and install official FPC 3.3.1 snapshot
+      - name: Download official FPC 3.3.1 snapshot
         shell: bash
         run: |
           set -euo pipefail
-          INSTALL_ROOT="$RUNNER_TEMP/fpc-3.3.1"
+          FPC_ROOT="$RUNNER_TEMP/fpc-3.3.1"
           ARCHIVE="$RUNNER_TEMP/fpc-3.3.1.x86_64-linux.tar.gz"
-          mkdir -p "$INSTALL_ROOT" "$RUNNER_TEMP/fpc-archive"
+          mkdir -p "$FPC_ROOT"
           curl --fail --location --retry 3 \
             "https://downloads.freepascal.org/fpc/snapshot/trunk/x86_64-linux/fpc-3.3.1.x86_64-linux.tar.gz" \
             --output "$ARCHIVE"
-          tar -xzf "$ARCHIVE" -C "$RUNNER_TEMP/fpc-archive"
-          INSTALLER="$(find "$RUNNER_TEMP/fpc-archive" -name install.sh -type f -print -quit)"
-          if [ -z "$INSTALLER" ]; then
-            echo "FPC snapshot archive did not contain install.sh" >&2
-            find "$RUNNER_TEMP/fpc-archive" -maxdepth 2 -type f | head -100
-            exit 1
-          fi
-          INSTALL_DIR="$(dirname "$INSTALLER")"
-          cd "$INSTALL_DIR"
-          printf '%s\n' "$INSTALL_ROOT" n n n n n n | bash ./install.sh
-          echo "$INSTALL_ROOT/bin" >> "$GITHUB_PATH"
-          echo "FPC_INSTALL_ROOT=$INSTALL_ROOT" >> "$GITHUB_ENV"
+          tar -xzf "$ARCHIVE" -C "$FPC_ROOT"
 
-      - name: Verify compiler and Unicode Free Vision units
+          test -x "$FPC_ROOT/bin/fpc"
+          test -x "$FPC_ROOT/bin/fpcmkcfg"
+          "$FPC_ROOT/bin/fpcmkcfg" \
+            -d "basepath=$FPC_ROOT/lib/fpc/\$fpcversion" \
+            -d "sharepath=$FPC_ROOT/share/fpc/\$fpcversion" \
+            -o "$HOME/.fpc.cfg"
+
+          echo "$FPC_ROOT/bin" >> "$GITHUB_PATH"
+          echo "FPC_ROOT=$FPC_ROOT" >> "$GITHUB_ENV"
+
+      - name: Verify compiler and compile Unicode Free Vision TUI
         shell: bash
         run: |
           set -euo pipefail
           fpc -iV
           test "$(fpc -iV)" = "3.3.1"
           mkdir -p "$RUNNER_TEMP/fpc-units"
-          fpc -va -B -FE"$RUNNER_TEMP" -FU"$RUNNER_TEMP/fpc-units" -otui-laya tui/laya-tui.pas 2>&1 | tee "$RUNNER_TEMP/fpc-build.log"
+          fpc -va -B -FE"$RUNNER_TEMP" -FU"$RUNNER_TEMP/fpc-units" \
+            -otui-laya tui/laya-tui.pas 2>&1 | tee "$RUNNER_TEMP/fpc-build.log"
           grep -q "UDrivers" "$RUNNER_TEMP/fpc-build.log"

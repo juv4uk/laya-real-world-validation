@@ -1,0 +1,66 @@
+name: Free Vision TUI build
+
+on:
+  push:
+    paths:
+      - "tui/**"
+      - "real_world/serving/serve_profiles.py"
+      - ".github/workflows/laya-tui-build.yml"
+  pull_request:
+    paths:
+      - "tui/**"
+      - "real_world/serving/serve_profiles.py"
+      - ".github/workflows/laya-tui-build.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Python for source-contract checks
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Check TUI/backend contract
+        run: python tui/check_contract.py
+
+      - name: Download official FPC 3.3.1 snapshot
+        shell: bash
+        run: |
+          set -euo pipefail
+          FPC_ROOT="$RUNNER_TEMP/fpc-3.3.1"
+          ARCHIVE="$RUNNER_TEMP/fpc-3.3.1.x86_64-linux.tar.gz"
+          mkdir -p "$FPC_ROOT"
+          curl --fail --location --retry 3 \
+            "https://downloads.freepascal.org/fpc/snapshot/trunk/x86_64-linux/fpc-3.3.1.x86_64-linux.tar.gz" \
+            --output "$ARCHIVE"
+          tar -xzf "$ARCHIVE" -C "$FPC_ROOT"
+
+          test -x "$FPC_ROOT/bin/fpc"
+          test -x "$FPC_ROOT/bin/fpcmkcfg"
+          "$FPC_ROOT/bin/fpcmkcfg" \
+            -d "basepath=$FPC_ROOT/lib/fpc/\$fpcversion" \
+            -d "sharepath=$FPC_ROOT/share/fpc/\$fpcversion" \
+            -o "$HOME/.fpc.cfg"
+
+          echo "$FPC_ROOT/bin" >> "$GITHUB_PATH"
+          echo "$FPC_ROOT/lib/fpc/3.3.1" >> "$GITHUB_PATH"
+          echo "PPC_EXEC_PATH=$FPC_ROOT/lib/fpc/3.3.1" >> "$GITHUB_ENV"
+          echo "FPC_ROOT=$FPC_ROOT" >> "$GITHUB_ENV"
+
+      - name: Verify compiler and compile Unicode Free Vision TUI
+        shell: bash
+        run: |
+          set -euo pipefail
+          fpc -iV
+          test "$(fpc -iV)" = "3.3.1"
+          mkdir -p "$RUNNER_TEMP/fpc-units"
+          fpc -va -B -FE"$RUNNER_TEMP" -FU"$RUNNER_TEMP/fpc-units" \
+            -otui-laya tui/laya-tui.pas 2>&1 | tee "$RUNNER_TEMP/fpc-build.log"
+          grep -q "UDrivers" "$RUNNER_TEMP/fpc-build.log"

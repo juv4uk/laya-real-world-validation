@@ -18,6 +18,14 @@ assert "self.router.loaded()" not in source
 assert "self.router.registered()" not in source
 
 tui = (ROOT / "tui" / "laya-tui.pas").read_text(encoding="utf-8")
+http_get = tui.split("function HttpGet(const Path: string): UTF8String;", 1)[1].split(
+    "function HttpPost(const Path: string; const Body: UTF8String): UTF8String;", 1
+)[0]
+http_post = tui.split(
+    "function HttpPost(const Path: string; const Body: UTF8String): UTF8String;", 1
+)[1].split("function ParseJson", 1)[0]
+assert "Client.IOTimeout := 5000;" in http_get, "backend status/schema requests need a bounded 5s timeout"
+assert "Client.IOTimeout := 1800000;" in http_post, "model load/predict requests need a long timeout"
 for required in (
     "UDrivers",
     "UViews",

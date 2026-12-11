@@ -12,9 +12,7 @@ This repository contains two distinct things:
 The stock `multilingual` checkpoint remains the general default and is untouched. The
 fine-tune is registered only under a distinct profile name.
 
-> **Current status:** there are **no real incidents yet**. `real_world/train.jsonl`,
-> `validation.jsonl`, `calibration.jsonl` and `locked_test.jsonl` are intentionally
-> empty. Every fixture result below is an *infrastructure* result, not model quality.
+> **Current status:** there are **no real incidents yet**. The real split files are not tracked in Git; `rw_split.py` creates `real_world/train.jsonl`, `validation.jsonl`, `calibration.jsonl` and `locked_test.jsonl` locally after adjudicated incidents exist. Git ignores those paths to avoid publishing private logs. Every fixture result below is an *infrastructure* result, not model quality.
 
 ## Environment
 

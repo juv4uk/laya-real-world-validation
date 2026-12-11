@@ -12,6 +12,7 @@ Run:
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import subprocess
@@ -46,6 +47,16 @@ def read(path: Path) -> Any:
 
 
 def main() -> int:
+    # Preserve any real local incident splits byte-for-byte. They may legitimately
+    # exist and contain data; self-test must not require them to be empty.
+    real_split_names = ("train.jsonl", "validation.jsonl", "calibration.jsonl", "locked_test.jsonl")
+    real_split_snapshot = {}
+    for name in real_split_names:
+        path = ROOT / "real_world" / name
+        real_split_snapshot[name] = (
+            hashlib.sha256(path.read_bytes()).hexdigest() if path.exists() else None
+        )
+
     for d in (SPLIT, PRED, CAL, REPORTS):
         d.mkdir(parents=True, exist_ok=True)
 
@@ -169,11 +180,11 @@ def main() -> int:
     assert legacy_gate["status"] == "fail", legacy_gate
     assert result["overall_status"] in {"fail", "incomplete"}
 
-    # The real split files must be untouched by the self-test.
-    for name in ("train.jsonl", "validation.jsonl", "calibration.jsonl", "locked_test.jsonl"):
+    # Existing real splits must remain byte-identical; absent files must stay absent.
+    for name in real_split_names:
         real = ROOT / "real_world" / name
-        if real.exists():
-            assert real.stat().st_size == 0, "self-test wrote into %s" % real
+        actual = hashlib.sha256(real.read_bytes()).hexdigest() if real.exists() else None
+        assert actual == real_split_snapshot[name], "self-test modified real split %s" % real
 
     print("\nSELFTEST PASS: all tools wired; results are fixture-only, not model quality.")
     return 0

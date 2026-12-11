@@ -7,7 +7,7 @@
 
 Оригінальна модель multilingual залишається загальним профілем за замовчуванням. Fine-tune має окреме ім'я laya-uk-tech-v1 і вузьку область застосування: тільки питання domain та failure.
 
-> **Поточний стан:** реальних інцидентів ще немає. Файли real_world/train.jsonl, validation.jsonl, calibration.jsonl і locked_test.jsonl навмисно порожні. Усі fixture-перевірки тестують інфраструктуру, а не якість моделі.
+> **Поточний стан:** реальних інцидентів ще немає. Split-файли не зберігаються в Git: `rw_split.py` створить `real_world/train.jsonl`, `validation.jsonl`, `calibration.jsonl` і `locked_test.jsonl` локально після появи adjudicated real incidents. Ці шляхи ігноруються Git, щоб не публікувати приватні журнали. Усі fixture-перевірки тестують інфраструктуру, а не якість моделі.
 
 ## Мови документації
 

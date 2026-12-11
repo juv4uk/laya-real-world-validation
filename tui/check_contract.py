@@ -179,3 +179,23 @@ assert "status.AsciiOnly" in tui and "schema_view.AsciiOnly" in tui, (
 )
 
 print("TUI completeness contract: OK")
+
+
+# Follow-up completeness guards.
+assert "self.all_profile_specs = profiles" in source
+assert '"profile_details": build_profile_details(self.all_profile_specs)' in source
+assert "self.last_response_ms = (time.perf_counter() - started) * 1000.0" in source
+assert "with service.stats_lock:" in source
+assert "FLastFailureLabel" in tui and "FLastDomainLabel, FLastFailureLabel" in tui
+assert "'choice', '')" in tui
+assert "cmLayaStatus: ShowStatusDetails" in tui and "cmLayaSchema: ShowSchemaDetails" in tui
+assert "ShowTextDialog" in tui and "PListBox" in tui and "PScrollBar" in tui
+assert "kbF8" in tui and "kbF9" in tui and "kbF12" in tui
+assert "!!! ПОМИЛКА АВТОЗАВАНТАЖЕННЯ:" in tui
+assert "source: " in status_src
+assert "JsonArrayText(Data, 'loaded')" in status_src
+assert "JsonArrayText(Data, 'profiles')" in status_src
+assert "JsonArrayText(Data, 'registered')" in status_src
+assert "SelectedDomain, SelectedFailure" in schema_src
+assert "SelectedForQuestion := SelectedFailure" in schema_src
+assert "tui/test_status_views.pas" in (ROOT / ".github" / "workflows" / "laya-tui-build.yml").read_text(encoding="utf-8")

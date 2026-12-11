@@ -46,6 +46,7 @@ def fake_service() -> SimpleNamespace:
     """Мінімальний об'єкт із тими самими полями, що й справжній сервіс."""
     return SimpleNamespace(
         lock=threading.Lock(),
+        stats_lock=threading.Lock(),
         max_loaded=1,
         device="cuda",
         default_profile="laya-uk-tech-v1",
@@ -58,7 +59,8 @@ def fake_service() -> SimpleNamespace:
         last_response_ms=None,
         config_path="real_world/serving/profiles.yaml",
         profile_names=sorted(SPECS),
-        profile_specs=SPECS,
+        all_profile_specs=SPECS,
+        profile_specs={name: spec for name, spec in SPECS.items() if spec['enabled']},
         router=SimpleNamespace(loaded=["laya-uk-tech-v1"],
                                registered=sorted(SPECS)),
     )
@@ -82,11 +84,18 @@ def test_profile_details_carry_metadata() -> None:
     assert details["laya-uk-tech-v1-seed43"]["enabled"] is False
 
 
-def test_missing_metadata_becomes_none_not_invented() -> None:
+def test_missing_metadata_is_not_fabricated() -> None:
     details = build_profile_details({"bare": {"source": "x"}})
-    assert details["bare"] == {
-        "role": None, "description": None, "enabled": True, "source": "x",
-    }, "absent metadata must be None, never invented"
+    assert details == {"bare": {"source": "x"}}, (
+        "only keys present in profiles.yaml may be exposed"
+    )
+
+
+def test_health_includes_disabled_profile_metadata() -> None:
+    payload = ProfileService.health(fake_service())
+    details = payload["profile_details"]
+    assert set(details) == set(SPECS)
+    assert details["laya-uk-tech-v1-seed43"]["enabled"] is False
 
 
 def test_load_error_is_surfaced() -> None:
@@ -111,6 +120,30 @@ def test_diagnostics_fields_are_present() -> None:
     assert payload["requests_failed"] == 0
     assert payload["last_response_ms"] is None
     assert payload["config_path"].endswith("profiles.yaml")
+
+
+def test_predict_records_server_elapsed_time() -> None:
+    service = fake_service()
+    service.router.predict = lambda state, questions, model: {"answers": {}}
+    result = ProfileService.predict(service, "laya-uk-tech-v1", "incident", {})
+    assert result == {"answers": {}}
+    assert service.last_response_ms is not None and service.last_response_ms >= 0.0
+
+
+def test_predict_records_time_when_router_raises() -> None:
+    service = fake_service()
+
+    def fail(state, questions, model):
+        raise RuntimeError("synthetic inference failure")
+
+    service.router.predict = fail
+    try:
+        ProfileService.predict(service, "laya-uk-tech-v1", "incident", {})
+    except RuntimeError:
+        pass
+    else:
+        raise AssertionError("synthetic inference failure was not propagated")
+    assert service.last_response_ms is not None and service.last_response_ms >= 0.0
 
 
 def test_server_version_is_a_single_constant() -> None:

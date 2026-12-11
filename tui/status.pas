@@ -105,6 +105,23 @@ begin
   Result := TJSONArray(Value).Count;
 end;
 
+function JsonArrayText(Parent: TJSONData; const Key: string): UnicodeString;
+var
+  Value: TJSONData;
+  I: Integer;
+begin
+  Result := '';
+  Value := FindData(Parent, Key);
+  if (Value = nil) or (Value.JSONType <> jtArray) then
+    Exit(DashText);
+  for I := 0 to TJSONArray(Value).Count - 1 do
+  begin
+    if Result <> '' then Result := Result + ', ';
+    Result := Result + UnicodeString(TJSONArray(Value).Items[I].AsString);
+  end;
+  if Result = '' then Result := DashText;
+end;
+
 function PadRight(const Text: UnicodeString; Width_: Integer): UnicodeString;
 begin
   Result := Text;
@@ -142,7 +159,7 @@ var
   Details: TJSONData;
   Names: TStringList;
   I: Integer;
-  Entry: TJSONData;
+  Entry, EnabledValue: TJSONData;
   ErrorText: UnicodeString;
 begin
   if Data = nil then
@@ -150,24 +167,24 @@ begin
 
   MaxLoaded := JsonInt(Data, 'max_loaded', 1);
   Loaded := JsonArrayCount(Data, 'loaded');
-
-  S := FactLine('Пристрій', JsonText(Data, 'device', DashText));
-  S := S + FactLine('У пам''яті',
-    IntToStr(Loaded) + ' / ' + IntToStr(MaxLoaded));
-  S := S + FactLine('Типовий',
-    JsonText(Data, 'default_profile', DashText));
-  S := S + FactLine('Автозавантаж.',
-    YesNo(JsonBool(Data, 'auto_load_default', False)));
-  S := S + FactLine('Зареєстровано',
-    IntToStr(JsonArrayCount(Data, 'registered')));
-  S := S + FactLine('Автовизнач. задачі',
-    YesNo(JsonBool(Data, 'auto_task_detection', False)));
-
   ErrorText := HealthErrorText(Data);
-  if ErrorText = '' then
-    S := S + FactLine('Помилка', DashText)
-  else
-    S := S + FactLine('Помилка', ErrorText);
+
+  { Непорожній load_error завжди першим рядком панелі. }
+  S := '';
+  if ErrorText <> '' then
+    S := '!!! ПОМИЛКА АВТОЗАВАНТАЖЕННЯ: ' + ErrorText + #13#10;
+
+  S := S + FactLine('Пристрій', JsonText(Data, 'device', DashText));
+  S := S + FactLine('У пам''яті', IntToStr(Loaded) + ' / ' + IntToStr(MaxLoaded));
+  S := S + FactLine('Завантажені', JsonArrayText(Data, 'loaded'));
+  S := S + FactLine('Типовий', JsonText(Data, 'default_profile', DashText));
+  S := S + FactLine('Автозавантаж.', YesNo(JsonBool(Data, 'auto_load_default', False)));
+  S := S + FactLine('Зареєстровано', IntToStr(JsonArrayCount(Data, 'registered')));
+  S := S + FactLine('Список реєстру', JsonArrayText(Data, 'registered'));
+  S := S + FactLine('Профілі', JsonArrayText(Data, 'profiles'));
+  S := S + FactLine('Автовизнач. задачі', YesNo(JsonBool(Data, 'auto_task_detection', False)));
+
+  if ErrorText = '' then S := S + FactLine('Помилка', DashText);
 
   { Метадані профілів із profiles.yaml через /health. }
   Details := FindData(Data, 'profile_details');
@@ -185,11 +202,15 @@ begin
         begin
           Entry := TJSONObject(Details).Find(Names[I]);
           S := S + '  ' + UnicodeString(Names[I]);
-          if JsonBool(Entry, 'enabled', True) then
+          EnabledValue := FindData(Entry, 'enabled');
+          if (EnabledValue = nil) or (EnabledValue.JSONType = jtNull) then
+            S := S + ' [enabled: ' + DashText + ']'
+          else if EnabledValue.AsBoolean then
             S := S + ' [увімкнено]'
           else
             S := S + ' [вимкнено]';
           S := S + #13#10;
+          S := S + '      source: ' + JsonText(Entry, 'source', DashText) + #13#10;
           S := S + '      роль: ' + JsonText(Entry, 'role', DashText) + #13#10;
           S := S + '      ' + JsonText(Entry, 'description', DashText) + #13#10;
         end;
@@ -215,7 +236,7 @@ begin
   if (Last = nil) or (Last.JSONType = jtNull) then
     LastText := DashText
   else
-    LastText := IntToStr(Last.AsInteger) + ' мс';
+    LastText := FloatToStrF(Last.AsFloat, ffFixed, 8, 1) + ' мс';
 
   S := 'Діагностика' + #13#10;
   S := S + FactLine('Версія', JsonText(Data, 'server_version', DashText));

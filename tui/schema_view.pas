@@ -24,7 +24,7 @@ var
 { Повний огляд схеми: кожне питання, його тип, інструкція та всі мітки.
   Selected — мітка, обрана в останньому прогнозі (порожній рядок = немає).
   Обрана мітка позначається маркером '>'. }
-function SchemaPanel(Data: TJSONData; const Selected: UnicodeString): UnicodeString;
+function SchemaPanel(Data: TJSONData; const SelectedDomain, SelectedFailure: UnicodeString): UnicodeString;
 
 { Скільки міток у питанні — для перевірок і для рядка стану. }
 function SchemaLabelCount(Data: TJSONData; const Question: string): Integer;
@@ -91,13 +91,13 @@ begin
   Result := FindData(Questions, Question) <> nil;
 end;
 
-function SchemaPanel(Data: TJSONData; const Selected: UnicodeString): UnicodeString;
+function SchemaPanel(Data: TJSONData; const SelectedDomain, SelectedFailure: UnicodeString): UnicodeString;
 var
   S: UnicodeString;
   Questions, Node, Labels, Item: TJSONData;
   Names, LabelNames: TStringList;
   I, J: Integer;
-  Name, Marker: UnicodeString;
+  Name, Marker, SelectedForQuestion: UnicodeString;
   Description: UnicodeString;
 begin
   if Data = nil then
@@ -118,6 +118,11 @@ begin
     begin
       Name := UnicodeString(Names[I]);
       Node := TJSONObject(Questions).Find(Names[I]);
+      SelectedForQuestion := '';
+      if Name = 'domain' then
+        SelectedForQuestion := SelectedDomain
+      else if Name = 'failure' then
+        SelectedForQuestion := SelectedFailure;
 
       S := S + #13#10 + '=== ' + Name + ' ===' + #13#10;
       S := S + '  тип: ' + JsonText(Node, 'type', DashText) + #13#10;
@@ -137,7 +142,7 @@ begin
           S := S + '  мітки (' + IntToStr(LabelNames.Count) + '):' + #13#10;
           for J := 0 to LabelNames.Count - 1 do
           begin
-            if UnicodeString(LabelNames[J]) = Selected then
+            if UnicodeString(LabelNames[J]) = SelectedForQuestion then
               Marker := '> '
             else
               Marker := '  ';

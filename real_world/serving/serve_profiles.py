@@ -23,6 +23,7 @@ import ipaddress
 import json
 import sys
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Dict, Mapping, Optional
@@ -64,18 +65,14 @@ SERVER_VERSION = "LayaProfileServer/1.2"
 
 def build_profile_details(specs: Mapping[str, Mapping[str, Any]]
                           ) -> Dict[str, Dict[str, Any]]:
-    """Метадані профілів із profiles.yaml, без обчислень.
-
-    Поля, яких немає в конфігурації, стають None: краще порожньо, ніж
-    вигадане значення. Жодного поля тут не обчислюється.
-    """
+    """Expose only metadata keys actually present in profiles.yaml."""
     details: Dict[str, Dict[str, Any]] = {}
-    for name, spec in specs.items():
+    for name, raw_spec in specs.items():
+        spec = raw_spec if isinstance(raw_spec, Mapping) else {}
         details[str(name)] = {
-            "role": spec.get("role"),
-            "description": spec.get("description"),
-            "enabled": bool(spec.get("enabled", True)),
-            "source": spec.get("source"),
+            key: _jsonable(spec[key])
+            for key in ("source", "role", "description", "enabled")
+            if key in spec
         }
     return details
 
@@ -103,6 +100,7 @@ class ProfileService:
         self.max_loaded = int(router_cfg.get("max_loaded", 1))
         self.device = str(device_override or router_cfg.get("device", "cuda"))
         self.profile_names = sorted(enabled)
+        self.all_profile_specs = profiles
         self.profile_specs = enabled
         self.questions = _load_questions()
         self.auto_task_detection = bool(router_cfg.get("auto_task_detection", False))
@@ -114,6 +112,7 @@ class ProfileService:
             auto_task_detection=self.auto_task_detection,
         )
         self.lock = threading.Lock()
+        self.stats_lock = threading.Lock()
         self._laya = laya
         # Діагностика: лише лічильники, жодного впливу на inference.
         self.requests_total = 0
@@ -136,6 +135,10 @@ class ProfileService:
 
     def health(self) -> Dict[str, Any]:
         with self.lock:
+            # Snapshot counters separately; HTTP handlers may run concurrently.
+            with self.stats_lock:
+                requests_total = self.requests_total
+                requests_failed = self.requests_failed
             # Laya 0.6.0 exposes both values as read-only properties, not methods.
             return {
                 "max_loaded": self.max_loaded,
@@ -149,13 +152,13 @@ class ProfileService:
                 # Метадані профілів уже є в profiles.yaml, але назовні не
                 # потрапляли. Це ЧИТАННЯ наявної конфігурації: inference,
                 # ваги й Router не змінюються.
-                "profile_details": build_profile_details(self.profile_specs),
+                "profile_details": build_profile_details(self.all_profile_specs),
                 "auto_task_detection": self.auto_task_detection,
                 # Діагностика. Це стан сервера, а не моделі: лічильники
                 # рахують запити й не торкаються inference.
                 "server_version": SERVER_VERSION,
-                "requests_total": self.requests_total,
-                "requests_failed": self.requests_failed,
+                "requests_total": requests_total,
+                "requests_failed": requests_failed,
                 "last_response_ms": self.last_response_ms,
                 "config_path": self.config_path,
             }
@@ -215,8 +218,12 @@ class ProfileService:
         if profile not in self.profile_names:
             raise KeyError("unknown profile %r" % profile)
         with self.lock:
-            answer = self.router.predict(state, dict(questions), model=profile)
-            return _jsonable(answer)
+            started = time.perf_counter()
+            try:
+                answer = self.router.predict(state, dict(questions), model=profile)
+                return _jsonable(answer)
+            finally:
+                self.last_response_ms = (time.perf_counter() - started) * 1000.0
 
 
 def make_handler(service: ProfileService):
@@ -228,9 +235,10 @@ def make_handler(service: ProfileService):
         def _send(self, code: int, payload: Mapping[str, Any]) -> None:
             # Лічильники живуть тут, у єдиній точці відповіді, тому
             # не залежать від того, який маршрут відпрацював.
-            service.requests_total += 1
-            if code >= 400:
-                service.requests_failed += 1
+            with service.stats_lock:
+                service.requests_total += 1
+                if code >= 400:
+                    service.requests_failed += 1
             body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
             self.send_response(code)
             self.send_header("Content-Type", "application/json; charset=utf-8")

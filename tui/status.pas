@@ -16,7 +16,7 @@ procedure ShowHealthDetails(Health: TJSONData;
 implementation
 
 uses
-  Objects, UDialogs, UMenus, Classes, SysUtils;
+  Objects, UApp, UDialogs, UMenus, Classes, SysUtils;
 
 function JsonField(Parent: TJSONData; const Key: string): TJSONData;
 begin

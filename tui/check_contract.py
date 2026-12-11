@@ -60,10 +60,11 @@ assert "{$codepage utf8}" in tui, "Pascal source must remain UTF-8"
 assert "GetEnvironmentVariable('VYSHNIA_BRAND')" in tui
 assert "'--brand-ascii'" in tui and "'--brand-braille'" in tui
 
-assert "BrandLabel := BRAND_MARK_BRAILLE + ' ~V~yshnia'" in menu
-assert "BrandLabel := BRAND_MARK_ASCII + ' ~V~yshnia'" in menu
-assert "Items := NewSubMenu(BrandLabel" in menu
-assert menu.index("Items := NewSubMenu(BrandLabel") < menu.index(
+assert "function BrandMenuCaption: UnicodeString;" in tui
+assert "Result := BRAND_MARK_BRAILLE + ' ~V~yshnia'" in tui
+assert "Result := BRAND_MARK_ASCII + ' ~V~yshnia'" in tui
+assert "Items := NewSubMenu(BrandMenuCaption" in menu
+assert menu.index("Items := NewSubMenu(BrandMenuCaption") < menu.index(
     "NewSubMenu('~М~одель'"
 ) < menu.index("NewSubMenu('~З~апит'"), "brand menu must precede application menus"
 assert "NewItem('~П~ро Vyshnia Terminal'" in menu

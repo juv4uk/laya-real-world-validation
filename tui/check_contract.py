@@ -138,7 +138,8 @@ assert "cmLayaRawJson" in MAIN
 
 # Build/test workflow is explicit, bounded, and does not cancel prior pushes.
 assert "fpc-3.3.1.x86_64-linux.tar.gz" in WORKFLOW
-assert '"PyYAML>=6,<7"' in WORKFLOW
+assert "PyYAML" not in WORKFLOW, "the metadata contract test must stay dependency-free"
+assert "sys.modules.setdefault" in HEALTH_TEST
 assert "scripts/test_profile_health_metadata.py" in WORKFLOW
 assert "concurrency:" not in WORKFLOW, "push runs must not cancel/replace one another"
 

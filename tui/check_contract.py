@@ -45,6 +45,7 @@ assert "NewItem('~П~ро Vyshnia Terminal'" in menu
 assert "kbF2" in menu and "kbF3" in menu and "kbF4" in menu
 assert "kbF5" in menu and "kbF6" in menu and "kbF7" in menu
 assert "kbF8" in menu and "kbF9" in menu and "kbF12" in menu
+assert "kbF10" not in menu, "F10 must remain available for standard menu activation"
 assert "kbAltX" in menu
 assert "cmLayaStatus: ShowStatusDetails" in tui
 assert "cmLayaSchema: ShowSchemaDetails" in tui
@@ -94,13 +95,13 @@ for required in (
 questions = runpy.run_path(str(ROOT / "scripts" / "schema.py"))["QUESTIONS"]
 assert len(questions["domain"]["criteria"]) == 6
 assert len(questions["failure"]["criteria"]) == 8
-for task in questions.values():
-    for label, description in task["criteria"].items():
-        assert label not in tui, f"canonical label duplicated in Pascal: {label}"
-        assert description not in tui, f"canonical description duplicated in Pascal: {label}"
-
 status_view = (ROOT / "tui" / "status.pas").read_text(encoding="utf-8")
 schema_view = (ROOT / "tui" / "schema_view.pas").read_text(encoding="utf-8")
+production_pascal = tui + status_view + schema_view
+for task in questions.values():
+    for label, description in task["criteria"].items():
+        assert label not in production_pascal, f"canonical label duplicated in Pascal: {label}"
+        assert description not in production_pascal, f"canonical description duplicated in Pascal: {label}"
 assert "BuildStatusLines" in status_view and "load_error" in status_view
 assert "profile_details" in status_view and "auto_task_detection" in status_view
 assert "NOT_VERIFIED" in status_view
@@ -111,6 +112,11 @@ profile_test = ROOT / "scripts" / "test_profile_health.py"
 assert profile_test.is_file(), "backend /health metadata tests must exist"
 pascal_view_test = ROOT / "tui" / "test_status_views.pas"
 assert pascal_view_test.is_file(), "synthetic load_error and schema rendering tests must exist"
+assert "synthetic-load-failure" in pascal_view_test.read_text(encoding="utf-8")
+load_section = tui.split("procedure TLayaApp.LoadSelectedProfile;", 1)[1].split(
+    "procedure TLayaApp.UnloadSelectedProfile;", 1
+)[0]
+assert "RefreshBackend;" in load_section, "a failed POST /load must refresh /health load_error"
 
 workflow = (ROOT / ".github" / "workflows" / "laya-tui-build.yml").read_text(encoding="utf-8")
 assert "fpc-3.3.1.x86_64-linux.tar.gz" in workflow, "CI must install the FPC 3.3.1 Unicode Free Vision toolchain"

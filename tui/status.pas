@@ -134,7 +134,7 @@ begin
     'max_loaded: ' + FieldText(Health, 'max_loaded', 'NOT_VERIFIED') + #13#10 +
     'default_profile: ' + FieldText(Health, 'default_profile', 'NOT_VERIFIED') + #13#10 +
     'auto_load_default: ' + FieldText(Health, 'auto_load_default', 'NOT_VERIFIED') + #13#10 +
-    'load_error: ' + FieldText(Health, 'load_error', 'NOT_VERIFIED') + #13#10 +
+    'load_error: ' + FieldText(Health, 'load_error', '—') + #13#10 +
     'loaded (' + ArrayCountText(Loaded) + '): ' + ArrayNames(Loaded, 0) + #13#10 +
     'registered (' + ArrayCountText(Registered) + '): ' + ArrayNames(Registered, 0) + #13#10 +
     'profiles (' + ArrayCountText(Profiles) + '): ' + ArrayNames(Profiles, 0) + #13#10 +

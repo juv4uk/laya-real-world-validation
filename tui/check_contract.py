@@ -179,10 +179,11 @@ assert "status.AsciiOnly" in tui and "schema_view.AsciiOnly" in tui, (
 )
 
 # 11. The complete details are reachable from real menu shortcuts and scroll.
-for key in ("kbF8", "kbF9", "kbF10"):
+for key in ("kbF8", "kbF9", "kbF12"):
     assert key in menu, f"{key} must open a full inspection view"
 for command in ("cmLayaSchema", "cmLayaRawJson", "cmLayaStatus"):
     assert command in tui, f"{command} must be wired to a command handler"
+assert "kbF10" not in menu, "F10 must remain available for Free Vision menu activation"
 assert "ShowLinesDialog" in tui and "New(PScrollBar" in tui and "New(PListBox" in tui, (
     "schema, status and raw JSON viewers must be scrollable"
 )
@@ -191,7 +192,8 @@ assert "ShowLinesDialog" in tui and "New(PScrollBar" in tui and "New(PListBox" i
 assert "JsonText(Entry, 'source'" in status_src, "profile source is not displayed"
 assert "JsonText(Entry, 'role'" in status_src
 assert "JsonText(Entry, 'description'" in status_src
-assert "JsonBool(Entry, 'enabled'" in status_src
+assert "EnabledData := FindData(Entry, 'enabled')" in status_src
+assert "[не вказано]" in status_src
 
 # 13. The last prediction marks both task labels, not only domain.
 assert "FLastFailureLabel" in tui

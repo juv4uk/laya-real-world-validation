@@ -73,3 +73,64 @@ workflow = (ROOT / ".github" / "workflows" / "laya-tui-build.yml").read_text(enc
 assert "fpc-3.3.1.x86_64-linux.tar.gz" in workflow, "CI must install the FPC 3.3.1 Unicode Free Vision toolchain"
 
 print("Free Vision TUI/backend source contract: PASS")
+
+
+# --- Complete model visibility contract -----------------------------------
+server = (ROOT / "real_world" / "serving" / "serve_profiles.py").read_text(encoding="utf-8")
+status = (ROOT / "tui" / "status.pas").read_text(encoding="utf-8")
+schema_view = (ROOT / "tui" / "schema_view.pas").read_text(encoding="utf-8")
+backend_test = (ROOT / "scripts" / "test_serve_profiles_health.py").read_text(encoding="utf-8")
+
+for field in (
+    "max_loaded", "device", "default_profile", "auto_load_default", "load_error",
+    "loaded", "registered", "profiles", "profile_details", "auto_task_detection",
+):
+    assert f'"{field}"' in server or f"'{field}'" in status, f"missing health field: {field}"
+
+for metadata in ("source", "role", "description", "enabled"):
+    assert f'"{metadata}"' in server, f"profile_details is missing {metadata}"
+
+assert '"profile_details": self.profile_details' in server
+assert '"auto_task_detection": self.auto_task_detection' in server
+assert "FHealthJson := HttpGet('/health')" in tui
+assert "BuildHealthRows(HealthData" in tui
+assert "!!! load_error:" in status, "load_error must remain first and visible in the persistent status list"
+assert "profile_details" in status and "description" in status and "enabled" in status
+
+assert "HttpGet('/schema')" in tui
+assert "CreateSchemaDialog" in tui
+assert "criteria" in schema_view and "instructions" in schema_view and "type" in schema_view
+assert "[ВИБІР]" in schema_view
+for duplicated_label in (
+    "build_toolchain", "application_logic", "user_interface", "unknown_or_multiple",
+    "build_failure", "initialization_failure", "runtime_failure",
+    "event_handling_failure", "rendering_failure", "connectivity_failure",
+    "device_detection_failure",
+):
+    assert duplicated_label not in tui and duplicated_label not in status and duplicated_label not in schema_view, (
+        f"schema label {duplicated_label!r} must come only from GET /schema"
+    )
+
+assert "GetTickCount64" in tui
+assert "FLastAnswerMillis := GetTickCount64 - PredictStarted" in tui
+assert "FLastAnswerBytes := Length(Raw)" in tui
+assert "FLastAnswerJson := Raw" in tui
+assert "FLastAnswerProfile := Profile" in tui
+assert "cmLayaJson" in tui and "kbF8" in tui and "ShowLastJson" in tui
+assert "FLastDomainChoice" in tui and "FLastFailureChoice" in tui
+
+# No existing menu/key command is replaced or removed.
+for unchanged in (
+    "kbF2, cmLayaRefresh", "kbF3, cmLayaAsk", "kbF4, cmLayaSelect",
+    "kbF5, cmLayaLoad", "kbF6, cmLayaUnload", "kbF7, cmLayaCopy",
+    "kbAltX, cmQuit",
+):
+    assert unchanged in menu, f"existing key binding changed: {unchanged}"
+assert "NewItem('~П~ро Vyshnia Terminal'" in menu
+assert "NewSubMenu('~М~одель'" in menu and "NewSubMenu('~З~апит'" in menu
+
+assert "auto_task_detection" in backend_test
+assert "profile_details" in backend_test
+assert "scripts/schema.py" not in backend_test or "QUESTIONS" not in backend_test
+
+print("Laya full-visibility contract: PASS")

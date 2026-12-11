@@ -15,8 +15,13 @@ __pycache__/
 *.pem
 *.key
 
-# Local real-world incident data and prediction outputs (may contain sensitive material)
+# Local real-world incident data and prediction outputs (may contain sensitive material).
+# These four split paths are intentionally untracked: rw_split.py creates them locally.
 real_world/intake.jsonl
+real_world/train.jsonl
+real_world/validation.jsonl
+real_world/calibration.jsonl
+real_world/locked_test.jsonl
 real_world/predictions/
 real_world/reports/
 real_world/calibration/

@@ -390,7 +390,7 @@ begin
         NewItem('~В~ибрати модель', '', kbF4, cmLayaSelect, hcNoContext,
         NewItem('~З~авантажити профіль', '', kbF5, cmLayaLoad, hcNoContext,
         NewItem('~В~ивантажити профіль', '', kbF6, cmLayaUnload, hcNoContext,
-        nil))))),
+        nil)))))),
       NewSubMenu('~З~апит', hcNoContext,
         NewMenu(
           NewItem('~П~оставити запит', '', kbF3, cmLayaAsk, hcNoContext,

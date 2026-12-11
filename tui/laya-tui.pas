@@ -21,6 +21,7 @@ const
   cmLayaCopy = 1107;
   cmLayaSchema = 1108;
   cmLayaJson = 1109;
+  cmLayaDiag = 1110;
 
 type
   TLayaApp = object(TApplication)
@@ -78,6 +79,7 @@ type
     procedure ShowAbout;
     procedure ShowSchema;
     procedure ShowLastJson;
+    procedure ShowDiagnostics;
   end;
 
 var
@@ -152,16 +154,52 @@ begin
   end;
 end;
 
+{ Лічильники запитів. Глобальні, бо HttpGet — вільна функція, а стан
+  діагностики потрібен поза об'єктом. }
+var
+  HttpRequestCount: Integer = 0;
+  HttpFailureCount: Integer = 0;
+  HttpLastMillis: Integer = 0;
+  HttpLastPath: string = '';
+  ServerVersion: string = '';
+
+{ Запам'ятовує версію бекенду з заголовка Server. }
+procedure RememberServerVersion(Client: TFPHTTPClient);
+var
+  Line: string;
+begin
+  if ServerVersion <> '' then
+    Exit;
+  for Line in Client.ResponseHeaders do
+    if Pos('server:', LowerCase(Line)) = 1 then
+    begin
+      ServerVersion := Trim(Copy(Line, 8, MaxInt));
+      Exit;
+    end;
+end;
+
 function HttpGet(const Path: string): UTF8String;
 var
   Client: TFPHTTPClient;
+  Started: TDateTime;
 begin
   Client := TFPHTTPClient.Create(nil);
   try
     Client.ConnectTimeout := 5000;
     Client.IOTimeout := 5000; // Health and schema requests must not freeze the UI for 30 minutes.
     Client.AddHeader('Accept', 'application/json');
-    Result := UTF8String(Client.Get(ApiUrl + Path));
+    Started := Now;
+    try
+      Result := UTF8String(Client.Get(ApiUrl + Path));
+      Inc(HttpRequestCount);
+      HttpLastMillis := Round((Now - Started) * 24 * 60 * 60 * 1000);
+      HttpLastPath := Path;
+      RememberServerVersion(Client);
+    except
+      Inc(HttpRequestCount);
+      Inc(HttpFailureCount);
+      raise;
+    end;
   finally
     Client.Free;
   end;
@@ -435,6 +473,7 @@ begin
         NewItem('~О~новити стан', '', kbF2, cmLayaRefresh, hcNoContext,
         NewItem('~В~ибрати модель', '', kbF4, cmLayaSelect, hcNoContext,
         NewItem('~З~авантажити профіль', '', kbF5, cmLayaLoad, hcNoContext,
+        NewItem('~Д~іагностика', '', kbNoKey, cmLayaDiag, hcNoContext,
         NewItem('~В~ивантажити профіль', '', kbF6, cmLayaUnload, hcNoContext,
         nil))))),
       NewSubMenu('~З~апит', hcNoContext,
@@ -1365,6 +1404,53 @@ begin
   UpdateInfo;
 end;
 
+{ Діагностика: версія бекенду, лічильники запитів, шлях до конфігурації.
+
+  Навіщо. Коли TUI поводиться дивно, перше питання — «а що взагалі
+  відбувалося». Без цього вікна доводиться вірити логу бекенду, якого
+  користувач не бачить. }
+procedure TLayaApp.ShowDiagnostics;
+var
+  S: UnicodeString;
+begin
+  S := 'Діагностика Vyshnia Terminal' + #13#10#13#10;
+
+  S := S + 'Адреса backend:  ' + UnicodeString(ApiUrl) + #13#10;
+  S := S + 'Версія backend:  ';
+  if ServerVersion = '' then
+    S := S + '— (заголовок Server не прийшов)'
+  else
+    S := S + UnicodeString(ServerVersion);
+  S := S + #13#10;
+
+  S := S + 'Конфігурація:    real_world/serving/profiles.yaml' + #13#10;
+  S := S + 'Схема:           scripts/schema.py (через /schema)' + #13#10;
+  S := S + 'Стан:            ';
+  if FOnline then
+    S := S + 'ONLINE'
+  else
+    S := S + 'OFFLINE';
+  S := S + #13#10#13#10;
+
+  S := S + 'Запитів усього:  ' + IntToStr(HttpRequestCount) + #13#10;
+  S := S + 'З них невдалих:  ' + IntToStr(HttpFailureCount) + #13#10;
+  S := S + 'Останній шлях:   ';
+  if HttpLastPath = '' then
+    S := S + '—'
+  else
+    S := S + UnicodeString(HttpLastPath);
+  S := S + #13#10;
+  S := S + 'Останній час:    ' + IntToStr(HttpLastMillis) + ' мс' + #13#10;
+  S := S + 'Останній прогноз:' + #13#10;
+  S := S + '  профіль: ' + FLastAnswerProfile + #13#10;
+  S := S + '  час:     ' + IntToStr(FLastAnswerMillis) + ' мс' + #13#10;
+  S := S + '  розмір:  ' + IntToStr(FLastAnswerBytes) + ' байт' + #13#10;
+
+  FResultText := S;
+  FLastStatus := 'Діагностика. Лічильники живуть з початку сеансу.';
+  UpdateInfo;
+end;
+
 procedure TLayaApp.HandleEvent(var Event: TEvent);
 begin
   inherited HandleEvent(Event);
@@ -1380,6 +1466,7 @@ begin
       cmLayaCopy: CopyAnswer;
       cmLayaSchema: ShowSchema;
       cmLayaJson: ShowLastJson;
+      cmLayaDiag: ShowDiagnostics;
       else
         Exit;
     end;

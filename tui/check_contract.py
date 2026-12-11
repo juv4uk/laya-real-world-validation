@@ -123,3 +123,16 @@ for invented in ("scoped_research", "general_default", "replication_control"):
     )
 
 print("VYSHNIA_PROFILE_METADATA=PASS")
+
+# --- Діагностика ----------------------------------------------------------
+#
+# Критерій «діагностика» з промпта: версія бекенду, лічильники, шлях.
+
+assert "procedure TLayaApp.ShowDiagnostics;" in tui, "немає вікна діагностики"
+assert "cmLayaDiag" in tui, "діагностика не підключена до меню"
+for counter in ("HttpRequestCount", "HttpFailureCount", "HttpLastMillis",
+                "ServerVersion"):
+    assert counter in tui, f"немає лічильника діагностики: {counter}"
+assert "profiles.yaml" in tui, "діагностика не показує шлях до конфігурації"
+
+print("VYSHNIA_DIAGNOSTICS=PASS")

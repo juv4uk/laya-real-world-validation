@@ -60,7 +60,8 @@ def _jsonable(value: Any) -> Any:
 
 
 class ProfileService:
-    def __init__(self, config: Mapping[str, Any], device_override: Optional[str] = None):
+    def __init__(self, config: Mapping[str, Any], device_override: Optional[str] = None,
+                 auto_load_default: Optional[bool] = None):
         import laya
         from laya.router import Router
 
@@ -69,12 +70,18 @@ class ProfileService:
         enabled = {name: spec for name, spec in profiles.items() if spec.get("enabled", True)}
         if not enabled:
             raise ValueError("no enabled profiles")
-        default = str(router_cfg.get("default", "multilingual"))
+        default = str(router_cfg.get("default", "laya-uk-tech-v1"))
         if default not in enabled:
             raise ValueError("default profile %r is not enabled" % default)
+        self.default_profile = default
+        configured_auto_load = bool(router_cfg.get("auto_load_default", True))
+        self.auto_load_default = (configured_auto_load if auto_load_default is None
+                                  else bool(auto_load_default))
+        self.load_error: Optional[str] = None
         self.max_loaded = int(router_cfg.get("max_loaded", 1))
         self.device = str(device_override or router_cfg.get("device", "cuda"))
         self.profile_names = sorted(enabled)
+        self.profile_specs = enabled
         self.questions = _load_questions()
         self.router = Router(
             models={name: spec["source"] for name, spec in enabled.items()},
@@ -86,12 +93,28 @@ class ProfileService:
         self.lock = threading.Lock()
         self._laya = laya
 
+        # The stock multilingual model is a manual fallback. Load the local
+        # technical profile before opening the HTTP listener so the TUI starts ready.
+        if self.auto_load_default:
+            print("[Laya] auto-loading default profile: %s" % default, flush=True)
+            try:
+                self.load(default)
+            except Exception as exc:
+                self.load_error = "%s: %s" % (type(exc).__name__, exc)
+                print("[Laya] default profile load failed: %s" % self.load_error,
+                      file=sys.stderr, flush=True)
+            else:
+                print("[Laya] default profile ready: %s" % default, flush=True)
+
     def health(self) -> Dict[str, Any]:
         with self.lock:
             # Laya 0.6.0 exposes both values as read-only properties, not methods.
             return {
                 "max_loaded": self.max_loaded,
                 "device": self.device,
+                "default_profile": self.default_profile,
+                "auto_load_default": self.auto_load_default,
+                "load_error": self.load_error,
                 "loaded": list(self.router.loaded),
                 "registered": self.router.registered,
                 "profiles": self.profile_names,
@@ -100,11 +123,47 @@ class ProfileService:
     def schema(self) -> Dict[str, Any]:
         return {"questions": _jsonable(self.questions)}
 
+    def _validate_local_checkpoint(self, profile: str) -> None:
+        """Fail early with a useful message when a local checkpoint is incomplete."""
+        source = str(self.profile_specs[profile]["source"])
+        source_path = Path(source)
+        looks_local = (source_path.is_absolute() or source.startswith(("./", "../", "artifacts/"))
+                       or source_path.exists())
+        if not looks_local:
+            return  # e.g. the built-in Hugging Face profile named 'multilingual'
+
+        checkpoint = source_path if source_path.is_absolute() else ROOT / source_path
+        if not checkpoint.is_dir():
+            raise FileNotFoundError(
+                "local checkpoint directory for profile %r does not exist: %s"
+                % (profile, checkpoint)
+            )
+
+        required = (
+            "model.safetensors",
+            "rl_agent_config.json",
+            "encoder/config.json",
+            "tokenizer/tokenizer.json",
+        )
+        missing = [name for name in required if not (checkpoint / name).is_file()]
+        if missing:
+            raise FileNotFoundError(
+                "local checkpoint for profile %r is incomplete at %s; missing: %s. "
+                "The model weights are local files and are intentionally not stored in Git."
+                % (profile, checkpoint, ", ".join(missing))
+            )
+
     def load(self, profile: str) -> Dict[str, Any]:
         if profile not in self.profile_names:
             raise KeyError("unknown profile %r" % profile)
         with self.lock:
-            self.router.load(profile)
+            self.load_error = None
+            try:
+                self._validate_local_checkpoint(profile)
+                self.router.load(profile)
+            except Exception as exc:
+                self.load_error = "%s: %s" % (type(exc).__name__, exc)
+                raise
             return {"loaded": list(self.router.loaded)}
 
     def unload(self, profile: Optional[str]) -> Dict[str, Any]:
@@ -195,7 +254,8 @@ def main() -> int:
             raise SystemExit("host must be localhost or a loopback IP address") from exc
 
     config = load_yaml(args.profiles)
-    service = ProfileService(config, device_override=args.device)
+    service = ProfileService(config, device_override=args.device,
+                              auto_load_default=False if args.health_only else None)
     if args.health_only:
         print(json.dumps(service.health(), ensure_ascii=False, indent=2))
         return 0

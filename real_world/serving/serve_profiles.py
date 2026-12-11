@@ -88,6 +88,7 @@ class ProfileService:
 
     def health(self) -> Dict[str, Any]:
         with self.lock:
+            # Laya 0.6.0 exposes both values as read-only properties, not methods.
             return {
                 "max_loaded": self.max_loaded,
                 "device": self.device,

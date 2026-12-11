@@ -10,7 +10,22 @@ assert 'elif self.path == "/schema"' in source
 assert 'ap.add_argument("--device"' in source
 assert "refusing non-loopback bind" in source
 
+# Laya 0.6.0 exposes Router.loaded and Router.registered as properties.
+# Calling either value as a function breaks /health and /load-/unload responses.
+assert '"loaded": list(self.router.loaded)' in source
+assert '"registered": self.router.registered' in source
+assert "self.router.loaded()" not in source
+assert "self.router.registered()" not in source
+
 tui = (ROOT / "tui" / "laya-tui.pas").read_text(encoding="utf-8")
+http_get = tui.split("function HttpGet(const Path: string): UTF8String;", 1)[1].split(
+    "function HttpPost(const Path: string; const Body: UTF8String): UTF8String;", 1
+)[0]
+http_post = tui.split(
+    "function HttpPost(const Path: string; const Body: UTF8String): UTF8String;", 1
+)[1].split("function ParseJson", 1)[0]
+assert "Client.IOTimeout := 5000;" in http_get, "backend status/schema requests need a bounded 5s timeout"
+assert "Client.IOTimeout := 1800000;" in http_post, "model load/predict requests need a long timeout"
 for required in (
     "UDrivers",
     "UViews",
@@ -28,7 +43,7 @@ for required in (
     "HttpPost('/predict'",
     "procedure AskModel",
 ):
-    assert required in tui, f"missing Free Vision TUI contract token: {required}"
+    assert required in tui, f"missing Free Vision TUI/backend contract token: {required}"
 
 workflow = (ROOT / ".github" / "workflows" / "laya-tui-build.yml").read_text(encoding="utf-8")
 assert "fpc-3.3.1.x86_64-linux.tar.gz" in workflow, "CI must install the FPC 3.3.1 Unicode Free Vision toolchain"

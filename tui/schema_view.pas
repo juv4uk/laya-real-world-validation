@@ -1,4 +1,4 @@
-unit LayaSchemaView;
+unit schema_view;
 
 {$mode objfpc}{$H+}
 {$codepage utf8}

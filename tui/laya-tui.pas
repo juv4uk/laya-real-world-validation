@@ -745,7 +745,7 @@ begin
       FDefaultProfile := JsonText(Data, 'default_profile', '');
       FStartupLoadError := JsonText(Data, 'load_error', '');
       // Уся панель стану збирається ТУТ, поки JSON ще живий.
-      FHealthPanel := HealthPanel(Data);
+      FHealthPanel := HealthPanel(Data) + #13#10 + DiagnosticsPanel(Data);
       FHealthHasError := HealthHasError(Data);
       FOnline := True;
       if FStartupLoadError <> '' then

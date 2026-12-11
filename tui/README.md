@@ -123,6 +123,10 @@ Backend має використовувати те саме Python-середо�
 | `POST /predict` → `answers` | результат | `tui/laya-tui.pas` |
 | час і розмір відповіді | рядок «Час / Розмір» | `tui/laya-tui.pas` |
 | сирий JSON | меню Vyshnia → «Сирий JSON прогнозу» | `tui/laya-tui.pas` |
+| `server_version` | блок «Діагностика» | `tui/status.pas` |
+| `requests_total` / `requests_failed` | «Запитів: N (збоїв: M)» | `tui/status.pas` |
+| `last_response_ms` | «Остання відповідь» | `tui/status.pas` |
+| `config_path` | «Конфігурація» | `tui/status.pas` |
 
 ### Чому `load_error` — окремий рядок
 
@@ -136,6 +140,15 @@ Backend має використовувати те саме Python-середо�
 Копія в Pascal розійшлася б із джерелом при першій же зміні. Модуль
 `schema_view.pas` лише читає `/schema`; `tui/check_contract.py` перевіряє,
 що жодна назва мітки не з'явилась у `.pas`-файлах.
+
+### Діагностика
+
+Лічильники `requests_total` і `requests_failed` збільшуються в єдиній
+точці відповіді (`_send`), тому не залежать від маршруту. Вони **не
+впливають на inference** — це лише лічильники.
+
+`last_response_ms` — час останнього прогнозу, виміряний **у TUI** навколо
+`HttpPost`, а не взятий із бекенда: так видно те, що відчуває користувач.
 
 ### Нові файли
 

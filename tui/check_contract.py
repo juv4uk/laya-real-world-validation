@@ -68,10 +68,6 @@ for source_text in (status_view, schema_view):
 assert "GET /schema" in schema_view
 assert "criteria" in schema_view and "instructions" in schema_view and "type" in schema_view
 assert "ОБРАНО МОДЕЛЛЮ" in schema_view
-for forbidden_label in ("build_toolchain", "application_logic", "build_failure",
-                        "initialization_failure", "rendering_failure"):
-    assert forbidden_label not in schema_view, "schema taxonomy must not be hardcoded in Pascal"
-
 import importlib.util
 schema_path = ROOT / "scripts" / "schema.py"
 schema_spec = importlib.util.spec_from_file_location("laya_schema_contract", schema_path)
@@ -79,6 +75,18 @@ schema_module = importlib.util.module_from_spec(schema_spec)
 schema_spec.loader.exec_module(schema_module)
 assert len(schema_module.QUESTIONS["domain"]["criteria"]) == 6
 assert len(schema_module.QUESTIONS["failure"]["criteria"]) == 8
+
+# Every label key and description must come from /schema; none is copied into
+# Pascal source. Derive the complete list from the canonical source of truth.
+pascal_sources = tui + status_view + schema_view
+for question in schema_module.QUESTIONS.values():
+    for label, description in question["criteria"].items():
+        assert label not in pascal_sources, (
+            f"taxonomy label {label!r} must not be hardcoded in Pascal"
+        )
+        assert description not in pascal_sources, (
+            f"taxonomy description for {label!r} must not be hardcoded in Pascal"
+        )
 
 for required in ("FHealthJSON", "FSchemaJSON", "FLastPredictionJSON",
                  "GetTickCount64", "Length(Raw)", "BuildHealthSummary",

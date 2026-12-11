@@ -105,3 +105,21 @@ for detail in ("FLastAnswerMillis", "FLastAnswerBytes", "FLastAnswerProfile",
     assert detail in tui, f"немає деталі прогнозу: {detail}"
 
 print("VYSHNIA_MODEL_VISIBILITY=PASS")
+
+# --- Метадані профілів -----------------------------------------------------
+#
+# /health тепер віддає profile_details. TUI мусить їх читати й показувати.
+
+assert "profile_details" in tui, "TUI не читає profile_details"
+assert "FProfileRoles" in tui, "немає поля для ролі профілю"
+assert "FProfileDescriptions" in tui, "немає поля для опису профілю"
+assert "auto_task_detection" in tui, "TUI не читає auto_task_detection"
+assert "Роль:" in tui, "роль профілю не виводиться в панелі"
+
+# Метадані не вигадуються — вони з profiles.yaml через API.
+for invented in ("scoped_research", "general_default", "replication_control"):
+    assert invented not in tui, (
+        f"роль {invented!r} зашита в Pascal — має приходити з profile_details"
+    )
+
+print("VYSHNIA_PROFILE_METADATA=PASS")

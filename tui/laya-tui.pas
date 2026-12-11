@@ -53,6 +53,11 @@ type
     FLastAnswerJson: UnicodeString;
     FSchemaText: UnicodeString;
     FLastAnswerSummary: UnicodeString;
+    // Метадані профілів із /health -> profile_details.
+    FProfileRoles: TStringList;
+    FProfileDescriptions: TStringList;
+    FProfileSources: TStringList;
+    FAutoTaskDetection: Boolean;
     constructor Init;
     destructor Done; virtual;
     procedure InitMenuBar; virtual;
@@ -393,6 +398,10 @@ begin
   FLastAnswerJson := '';
   FSchemaText := '';
   FLastAnswerSummary := '';
+  FProfileRoles := TStringList.Create;
+  FProfileDescriptions := TStringList.Create;
+  FProfileSources := TStringList.Create;
+  FAutoTaskDetection := False;
   BuildWorkspace;
   RefreshBackend;
 end;
@@ -402,6 +411,9 @@ begin
   inherited Done;
   FLoaded.Free;
   FProfiles.Free;
+  FProfileRoles.Free;
+  FProfileDescriptions.Free;
+  FProfileSources.Free;
 end;
 
 procedure TLayaApp.InitMenuBar;
@@ -593,6 +605,7 @@ end;
 procedure TLayaApp.UpdateInfo;
 var
   S: UnicodeString;
+  I: Integer;
 begin
   S := 'API: ' + UnicodeString(ApiUrl) + #13#10;
   if FOnline then
@@ -641,6 +654,28 @@ begin
   end
   else
     S := S + 'Помилка:        —' + #13#10;
+
+  // Метадані вибраного профілю з profile_details.
+  if FSelectedProfile <> '' then
+  begin
+    I := FProfiles.IndexOf(UnicodeString(FSelectedProfile));
+    if (I >= 0) and (I < FProfileRoles.Count) then
+    begin
+      if FProfileRoles[I] <> '' then
+        S := S + 'Роль:           ' + UnicodeString(FProfileRoles[I]) + #13#10;
+      if FProfileSources[I] <> '' then
+        S := S + 'Джерело:        ' + UnicodeString(FProfileSources[I]) + #13#10;
+      if FProfileDescriptions[I] <> '' then
+        S := S + 'Опис:           ' + UnicodeString(FProfileDescriptions[I]) + #13#10;
+    end;
+  end;
+
+  S := S + 'Автовизначення: ';
+  if FAutoTaskDetection then
+    S := S + 'так'
+  else
+    S := S + 'ні';
+  S := S + #13#10;
 
   // Деталі останнього прогнозу.
   if FLastAnswerSummary <> '' then
@@ -775,7 +810,7 @@ end;
 
 procedure TLayaApp.RefreshBackend;
 var
-  Data, Items: TJSONData;
+  Data, Items, Details, Entry: TJSONData;
   I: Integer;
 begin
   FOnline := False;
@@ -794,6 +829,33 @@ begin
       if (Items <> nil) and (Items.JSONType = jtArray) then
         for I := 0 to TJSONArray(Items).Count - 1 do
           FLoaded.Add(TJSONArray(Items).Items[I].AsString);
+
+      // Метадані профілів: role, description, source. Списки йдуть
+      // паралельно FProfiles, тож індекс спільний.
+      FProfileRoles.Clear;
+      FProfileDescriptions.Clear;
+      FProfileSources.Clear;
+      Details := FindData(Data, 'profile_details');
+      for I := 0 to FProfiles.Count - 1 do
+      begin
+        Entry := nil;
+        if (Details <> nil) and (Details.JSONType = jtObject) then
+          Entry := FindData(Details, FProfiles[I]);
+        if (Entry <> nil) and (Entry.JSONType = jtObject) then
+        begin
+          FProfileRoles.Add(JsonText(Entry, 'role', ''));
+          FProfileDescriptions.Add(JsonText(Entry, 'description', ''));
+          FProfileSources.Add(JsonText(Entry, 'source', ''));
+        end
+        else
+        begin
+          FProfileRoles.Add('');
+          FProfileDescriptions.Add('');
+          FProfileSources.Add('');
+        end;
+      end;
+
+      FAutoTaskDetection := JsonBool(Data, 'auto_task_detection', False);
 
       FDevice := JsonText(Data, 'device', 'невідомо');
       FDefaultProfile := JsonText(Data, 'default_profile', '');
@@ -831,6 +893,10 @@ begin
       FAutoLoadDefault := False;
       FRegisteredCount := 0;
       FProfileLoadError := '';
+      FProfileRoles.Clear;
+      FProfileDescriptions.Clear;
+      FProfileSources.Clear;
+      FAutoTaskDetection := False;
       FLastStatus := 'Backend недоступний: ' + UnicodeString(E.Message);
     end;
   end;
@@ -898,6 +964,10 @@ begin
     for I := 0 to FProfiles.Count - 1 do
     begin
       DisplayName := UnicodeString(FProfiles[I]);
+      // Роль із profile_details — щоб було видно, що це за профіль,
+      // ще до завантаження.
+      if (I < FProfileRoles.Count) and (FProfileRoles[I] <> '') then
+        DisplayName := DisplayName + '  ·  ' + UnicodeString(FProfileRoles[I]);
       if ContainsName(FLoaded, DisplayName) then
         DisplayName := DisplayName + '  [завантажено]';
       List^.AtInsert(I, DisplayName);

@@ -651,8 +651,9 @@ begin
   else
     S := S + 'Стан: OFFLINE' + #13#10;
 
-  S := S + 'Профілі: ' + IntToStr(FProfiles.Count) +
-    '  |  У пам''яті: ' + IntToStr(FLoaded.Count) + #13#10;
+  if not FHealthHasError then
+    S := S + 'Профілі: ' + IntToStr(FProfiles.Count) +
+      '  |  У пам''яті: ' + IntToStr(FLoaded.Count) + #13#10;
   if FSelectedProfile = '' then
     S := S + 'Модель: не вибрана' + #13#10
   else

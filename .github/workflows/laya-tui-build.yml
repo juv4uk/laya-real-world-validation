@@ -5,6 +5,7 @@ on:
     paths:
       - "tui/**"
       - "real_world/serving/serve_profiles.py"
+      - "scripts/test_profile_health_metadata.py"
       - ".github/workflows/laya-tui-build.yml"
   pull_request:
     paths:
@@ -29,6 +30,9 @@ jobs:
 
       - name: Check TUI/backend contract
         run: python tui/check_contract.py
+
+      - name: Test read-only backend health metadata
+        run: python scripts/test_profile_health_metadata.py
 
       - name: Download official FPC 3.3.1 snapshot
         shell: bash
@@ -61,9 +65,10 @@ jobs:
           fpc -iV
           test "$(fpc -iV)" = "3.3.1"
           mkdir -p "$RUNNER_TEMP/fpc-units"
-          fpc -va -B -FE"$RUNNER_TEMP" -FU"$RUNNER_TEMP/fpc-units" \
+          fpc -va -B -Fu./tui -FE"$RUNNER_TEMP" -FU"$RUNNER_TEMP/fpc-units" \
             -otui-laya tui/laya-tui.pas 2>&1 | tee "$RUNNER_TEMP/fpc-build.log"
           grep -q "UDrivers" "$RUNNER_TEMP/fpc-build.log"
+          "$RUNNER_TEMP/tui-laya" --panels-selftest
 
   # Use the official Win64-native compiler snapshot on a hosted Windows runner.
   # The archive contains fpc.exe and ppcx64.exe under bin/x86_64-win64.
@@ -137,6 +142,12 @@ jobs:
             throw "The Win64 TUI executable failed its --help smoke test."
           }
           Write-Host ($Help -join "`n")
+
+          $PanelTest = & $Exe --panels-selftest 2>&1
+          if ($LASTEXITCODE -ne 0 -or (($PanelTest -join "`n") -notmatch "PASS: health, schema, metadata and synthetic load error")) {
+            throw "The TUI health/schema/prediction panel self-test failed."
+          }
+          Write-Host ($PanelTest -join "`n")
 
       - name: Run canonical TUI in offline Windows console
         shell: pwsh

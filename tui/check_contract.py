@@ -84,6 +84,11 @@ for required in (
 ):
     assert required in tui, f"missing Free Vision TUI/backend contract token: {required}"
 
+load_method = tui.split("procedure TLayaApp.LoadSelectedProfile;", 1)[1].split(
+    "procedure TLayaApp.UnloadSelectedProfile;", 1
+)[0]
+assert "RefreshBackend;" in load_method, "failed /load must refresh /health to expose load_error"
+
 # Every original health value must be available in the permanent/status views.
 for field in (
     "max_loaded", "device", "default_profile", "auto_load_default",

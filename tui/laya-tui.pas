@@ -21,6 +21,8 @@ const
   cmLayaSelect = 1106;
   cmLayaCopy = 1107;
   cmLayaRawJson = 1108;
+  cmLayaSchema = 1109;
+  cmLayaStatus = 1110;
 
 var
   { False — усі панелі й знак показуються без не-ASCII гліфів.
@@ -55,6 +57,8 @@ type
     FLastResponseBytes: Integer;
     FLastRawJson: UnicodeString;
     FLastDomainLabel: UnicodeString;
+    FLastFailureLabel: UnicodeString;
+    FLoadError: UnicodeString;
     FOnline: Boolean;
     constructor Init;
     destructor Done; virtual;
@@ -70,7 +74,10 @@ type
     procedure UpdateQueryView;
     procedure UpdateResultView;
     procedure CopyAnswer;
+    procedure ShowLinesDialog(const Title, Content: UnicodeString);
     procedure ShowRawJson;
+    procedure ShowSchema;
+    procedure ShowFullStatus;
     function SelectedProfile: UnicodeString;
     procedure LoadSelectedProfile;
     procedure UnloadSelectedProfile;
@@ -352,6 +359,8 @@ begin
   FDefaultProfile := '';
   FStartupLoadError := '';
   FDevice := '—';
+  FLoadError := '';
+  FLastFailureLabel := '';
   FOnline := False;
   BuildWorkspace;
   RefreshBackend;
@@ -378,19 +387,21 @@ begin
   Items := NewSubMenu('o-o ~V~yshnia', hcNoContext,
     NewMenu(
       NewItem('~П~ро Vyshnia Terminal', '', kbNoKey, cmLayaAbout, hcNoContext,
-      NewItem('~С~ирий JSON прогнозу', '', kbNoKey, cmLayaRawJson, hcNoContext,
-      NewItem('~В~ихід', '', kbAltX, cmQuit, hcNoContext, nil)))),
+      NewItem('~В~ихід', '', kbAltX, cmQuit, hcNoContext, nil))),
     NewSubMenu('~М~одель', hcNoContext,
       NewMenu(
+        NewItem('Повний стан', '', kbF10, cmLayaStatus, hcNoContext,
         NewItem('~О~новити стан', '', kbF2, cmLayaRefresh, hcNoContext,
         NewItem('~В~ибрати модель', '', kbF4, cmLayaSelect, hcNoContext,
         NewItem('~З~авантажити профіль', '', kbF5, cmLayaLoad, hcNoContext,
         NewItem('~В~ивантажити профіль', '', kbF6, cmLayaUnload, hcNoContext,
-        nil))))),
+        nil)))))),
       NewSubMenu('~З~апит', hcNoContext,
         NewMenu(
           NewItem('~П~оставити запит', '', kbF3, cmLayaAsk, hcNoContext,
-          NewItem('~К~опіювати відповідь', '', kbF7, cmLayaCopy, hcNoContext, nil))),
+          NewItem('Схема Laya', '', kbF8, cmLayaSchema, hcNoContext,
+          NewItem('Сирий JSON', '', kbF9, cmLayaRawJson, hcNoContext,
+          NewItem('~К~опіювати відповідь', '', kbF7, cmLayaCopy, hcNoContext, nil))))),
         nil)));
 
   MenuBar := New(PMenuBar, Init(R, NewMenu(Items)));
@@ -555,7 +566,7 @@ var
 begin
   S := 'API: ' + UnicodeString(ApiUrl) + #13#10;
   if FOnline then
-    S := S + 'Стан: ONLINE  |  GPU/CPU: ' + FDevice + #13#10
+    S := S + 'Стан: ONLINE | GPU/CPU: ' + FDevice + #13#10
   else
     S := S + 'Стан: OFFLINE' + #13#10;
 
@@ -571,11 +582,11 @@ begin
     S := S + #13#10;
   end;
 
-  S := S + 'Статус: ' + FLastStatus + #13#10 + #13#10;
-  if FHealthPanel <> '' then
-    S := S + FHealthPanel;
-  if FSchemaPanel <> '' then
-    S := S + #13#10 + FSchemaPanel;
+  { Помилка не залежить від короткого статусного повідомлення: вона
+    лишається у верхній панелі, доки backend не очистить load_error. }
+  if FHealthHasError then
+    S := S + '!!! ПОМИЛКА ЗАВАНТАЖЕННЯ: ' + FLoadError + #13#10;
+  S := S + 'Статус: ' + FLastStatus;
 
   if FInfoView <> nil then
   begin
@@ -696,32 +707,98 @@ begin
   UpdateInfo;
 end;
 
-procedure TLayaApp.ShowRawJson;
+procedure TLayaApp.ShowLinesDialog(const Title, Content: UnicodeString);
 var
-  R: Objects.TRect;
+  ScreenRect, R: Objects.TRect;
   Dialog: PDialog;
-  Viewer: PStaticText;
+  Scroll: PScrollBar;
+  ListBox: PListBox;
+  Items: PUnicodeStringCollection;
+  Lines: TStringList;
+  ScreenWidth, ScreenHeight, WindowWidth, WindowHeight: Integer;
+  I, ItemCount, WrapWidth: Integer;
 begin
-  { Сирий JSON останнього прогнозу — для звірки з бекендом.
-    Нічого не переписуємо: показуємо рівно те, що прийшло. }
+  Lines := TStringList.Create;
+  try
+    Lines.Text := UTF8Encode(Content);
+    if Lines.Count = 0 then
+      Lines.Add('Немає даних для відображення.');
+
+    Desktop^.GetExtent(ScreenRect);
+    ScreenWidth := ScreenRect.B.X - ScreenRect.A.X;
+    ScreenHeight := ScreenRect.B.Y - ScreenRect.A.Y;
+    WindowWidth := ScreenWidth - 2;
+    WindowHeight := ScreenHeight - 2;
+    if WindowWidth > 90 then
+      WindowWidth := 90;
+    if WindowHeight > 24 then
+      WindowHeight := 24;
+    if WindowWidth < 42 then
+      WindowWidth := 42;
+    if WindowHeight < 12 then
+      WindowHeight := 12;
+
+    R.Assign((ScreenWidth - WindowWidth) div 2,
+      (ScreenHeight - WindowHeight) div 2,
+      (ScreenWidth + WindowWidth) div 2,
+      (ScreenHeight + WindowHeight) div 2);
+    Dialog := New(PDialog, Init(R, UTF8Encode(Title)));
+    if Dialog = nil then
+      Exit;
+
+    R.Assign(WindowWidth - 4, 2, WindowWidth - 3, WindowHeight - 4);
+    Scroll := New(PScrollBar, Init(R));
+    R.Assign(2, 2, WindowWidth - 4, WindowHeight - 4);
+    ListBox := New(PListBox, Init(R, 1, Scroll));
+    Dialog^.Insert(Scroll);
+    Dialog^.Insert(ListBox);
+
+    Items := New(PUnicodeStringCollection, Init(Lines.Count + 1, 8));
+    ItemCount := 0;
+    WrapWidth := WindowWidth - 8;
+    if Items <> nil then
+    begin
+      for I := 0 to Lines.Count - 1 do
+        AppendWrappedLine(Items, ItemCount,
+          UnicodeString(UTF8Decode(UTF8String(Lines[I]))), WrapWidth);
+      ListBox^.NewList(Items);
+    end;
+
+    R.Assign((WindowWidth div 2) - 7, WindowHeight - 3,
+      (WindowWidth div 2) + 7, WindowHeight - 1);
+    Dialog^.Insert(New(PButton, Init(R, '~З~акрити', cmCancel, bfDefault)));
+    Desktop^.ExecView(Dialog);
+    Dispose(Dialog, Done);
+  finally
+    Lines.Free;
+  end;
+end;
+
+procedure TLayaApp.ShowRawJson;
+begin
   if FLastRawJson = '' then
   begin
     FLastStatus := 'Ще немає прогнозу: сирий JSON порожній.';
     UpdateInfo;
     Exit;
   end;
+  ShowLinesDialog('Сирий JSON останнього прогнозу', FLastRawJson);
+end;
 
-  R.Assign(3, 3, 90, 22);
-  Dialog := New(PDialog, Init(R, 'Сирий JSON останнього прогнозу'));
-  if Dialog = nil then
-    Exit;
-  R.Assign(2, 2, 85, 17);
-  Viewer := New(PStaticText, Init(R, FLastRawJson));
-  Dialog^.Insert(Viewer);
-  R.Assign(2, 18, 20, 20);
-  Dialog^.Insert(New(PButton, Init(R, 'OK', cmOK, bfDefault)));
-  DeskTop^.ExecView(Dialog);
-  Dispose(Dialog, Done);
+procedure TLayaApp.ShowSchema;
+begin
+  if FSchemaPanel = '' then
+    RefreshSchema;
+  ShowLinesDialog('Повна схема Laya з GET /schema', FSchemaPanel);
+end;
+
+procedure TLayaApp.ShowFullStatus;
+var
+  Content: UnicodeString;
+begin
+  Content := 'GET /health та діагностика backend' + #13#10 +
+    'Останній статус TUI: ' + FLastStatus + #13#10#13#10 + FHealthPanel;
+  ShowLinesDialog('Повний стан Laya', Content);
 end;
 
 procedure TLayaApp.RefreshBackend;
@@ -749,6 +826,7 @@ begin
       FDevice := JsonText(Data, 'device', 'невідомо');
       FDefaultProfile := JsonText(Data, 'default_profile', '');
       FStartupLoadError := JsonText(Data, 'load_error', '');
+      FLoadError := FStartupLoadError;
       // Уся панель стану збирається ТУТ, поки JSON ще живий.
       FHealthPanel := HealthPanel(Data) + #13#10 + DiagnosticsPanel(Data);
       FHealthHasError := HealthHasError(Data);
@@ -771,6 +849,7 @@ begin
     on E: Exception do
     begin
       FDevice := '—';
+      FLoadError := '';
       FHealthPanel := 'Backend недоступний: ' + UnicodeString(E.Message) + #13#10;
       FHealthHasError := False;
       FLastStatus := 'Backend недоступний: ' + UnicodeString(E.Message);
@@ -802,7 +881,7 @@ begin
   try
     Data := ParseJson(HttpGet('/schema'));
     try
-      FSchemaPanel := SchemaPanel(Data, FLastDomainLabel);
+      FSchemaPanel := SchemaPanel(Data, FLastDomainLabel, FLastFailureLabel);
     finally
       Data.Free;
     end;
@@ -927,6 +1006,7 @@ begin
   except
     on E: Exception do
     begin
+      RefreshBackend;
       FLastStatus := 'Помилка завантаження: ' + UnicodeString(E.Message);
       UpdateInfo;
     end;
@@ -1080,6 +1160,12 @@ begin
         Raw := HttpPost('/predict', UTF8String(UTF8Encode(Request.AsJSON)));
         ElapsedMs := GetTickCount64 - StartedAt;
         ResponseBytes := Length(Raw);
+        { Зберігаємо точну HTTP-відповідь, навіть якщо її подальший JSON-розбір
+          завершиться помилкою: F9 лишається доступним для діагностики. }
+        FLastProfile := Profile;
+        FLastElapsedMs := Int64(ElapsedMs);
+        FLastResponseBytes := ResponseBytes;
+        FLastRawJson := UnicodeString(UTF8Decode(Raw));
       finally
         Request.Free;
       end;
@@ -1104,11 +1190,9 @@ begin
       Routing := FindData(ResponseData, 'routing');
 
       Stage := 'формування результату: domain';
-      FLastProfile := Profile;
-      FLastElapsedMs := Int64(ElapsedMs);
-      FLastResponseBytes := ResponseBytes;
-      FLastRawJson := UnicodeString(UTF8Decode(Raw));
       FLastDomainLabel := JsonText(FindData(Answers, 'domain'), 'label', '');
+      FLastFailureLabel := JsonText(FindData(Answers, 'failure'), 'label', '');
+      RefreshSchema;
       ResultText := 'Профіль: ' + Profile + #13#10 +
         'Маршрут: ' + JsonText(Routing, 'model', '—') + #13#10 +
         'Час: ' + IntToStr(Int64(ElapsedMs)) + ' мс' + #13#10 +
@@ -1167,6 +1251,8 @@ begin
       cmLayaAbout: ShowAbout;
       cmLayaCopy: CopyAnswer;
       cmLayaRawJson: ShowRawJson;
+      cmLayaSchema: ShowSchema;
+      cmLayaStatus: ShowFullStatus;
       else
         Exit;
     end;

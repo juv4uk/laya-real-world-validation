@@ -147,3 +147,26 @@ for key in ("role", "description", "enabled", "source"):
 # The existing hotkeys must survive this change.
 for hotkey in ("kbF2", "kbF3", "kbF4", "kbF5", "kbF6", "kbF7", "kbAltX"):
     assert hotkey in tui, f"hotkey {hotkey} disappeared"
+
+
+# --- the status panel must not clip ----------------------------------------
+# The panel occupies a five-row band (y=3..8). UpdateInfo emits more lines than
+# that, so it must be a scrollable list; a PStaticText would silently hide the
+# extra fields, which is exactly the bug this task exists to fix.
+assert "FInfoView: PListBox;" in tui, (
+    "the status panel must be a PListBox: a static text clips the extra fields"
+)
+assert "FInfoView: PStaticText;" not in tui, (
+    "the status panel must not be static text"
+)
+assert "FInfoView^.NewList(" in update_info, "the panel must be refilled as a list"
+
+import re
+
+panel_match = re.search(r"R\.Assign\(30, 3, ContentRight - 1, (\d+)\)", tui)
+assert panel_match, "the status panel rectangle must be discoverable"
+panel_rows = int(panel_match.group(1)) - 3
+emitted = len(re.findall(r"S := S \+ ", update_info)) + 1
+assert emitted > panel_rows, (
+    f"the panel emits {emitted} lines into {panel_rows} rows — it must stay scrollable"
+)

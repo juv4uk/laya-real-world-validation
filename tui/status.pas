@@ -191,6 +191,7 @@ begin
             JsonText(Entry, 'enabled', 'NOT_VERIFIED') + ']';
           S := S + #13#10;
           S := S + '      роль: ' + JsonText(Entry, 'role', DashText) + #13#10;
+          S := S + '      source: ' + JsonText(Entry, 'source', 'NOT_VERIFIED') + #13#10;
           S := S + '      ' + JsonText(Entry, 'description', DashText) + #13#10;
         end;
       end;

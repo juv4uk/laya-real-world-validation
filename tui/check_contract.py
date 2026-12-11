@@ -206,7 +206,16 @@ assert "self.profile_specs = profiles" in health_src
 assert "def record_http_response" in health_src
 assert "service.record_http_response(code, started_at)" in health_src
 
-# 16. Each push must get its own build; do not add a cancelling concurrency group.
+# 16. After a prediction, refresh /health so the diagnostics panel includes
+#     the completed /predict request and its server-side response time.
+_ask_model = tui.split("procedure TLayaApp.AskModel;", 1)[1].split(
+    "procedure TLayaApp.ShowAbout;", 1
+)[0]
+assert _ask_model.index("RefreshBackend;") < _ask_model.index(
+    "FLastStatus := 'Прогноз завершено.'"
+), "server diagnostics must refresh after /predict"
+
+# 17. Each push must get its own build; do not add a cancelling concurrency group.
 assert "concurrency:" not in workflow
 
 print("TUI completeness contract: OK")

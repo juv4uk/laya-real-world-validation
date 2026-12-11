@@ -58,17 +58,50 @@ FALLBACK = mark_ascii.group(1)
 assert FALLBACK.isascii(), "the fallback mark must be ASCII-only"
 assert FALLBACK.strip(), "the fallback mark must not be empty"
 
-# The Unicode mark may only use glyphs that the terminal is already guaranteed
-# to draw: the box-drawing joint the TUI frames rely on, and the solid circle.
-# Anything outside this whitelist risks a tofu box in a plain console font.
-SAFE_MARK_GLYPHS = set("\u2534\u25cf")
-assert set(MARK) <= SAFE_MARK_GLYPHS, (
-    f"brand mark {MARK!r} uses glyphs outside the verified set {SAFE_MARK_GLYPHS!r}"
-)
-assert len(MARK) == 3, "the brand mark must stay three cells wide"
+# The mark is 1-bit pixel art in Unicode braille: one cell is a 2x4 canvas,
+# so three cells give a 6x4 bitmap. That is why a pixel mark fits in a
+# single-row menu bar at all.
+BRAILLE_BASE = 0x2800
+DOT_BITS = {(0, 0): 0x01, (0, 1): 0x02, (0, 2): 0x04, (1, 0): 0x08,
+            (1, 1): 0x10, (1, 2): 0x20, (0, 3): 0x40, (1, 3): 0x80}
 
-# The mark is a double cherry: two identical outer glyphs around a joint.
-assert MARK[0] == MARK[2], "the two cherries must use the same glyph"
+
+def decode_braille(text: str) -> list[str]:
+    """Braille cells -> a list of pixel rows ('#' drawn, '.' empty)."""
+    rows = [[] for _ in range(4)]
+    for ch in text:
+        code = ord(ch) - BRAILLE_BASE
+        for (dx, dy), bit in DOT_BITS.items():
+            rows[dy].append('#' if code & bit else '.')
+    return [''.join(row) for row in rows]
+
+
+assert all(BRAILLE_BASE <= ord(ch) <= BRAILLE_BASE + 0xFF for ch in MARK), (
+    f"brand mark {MARK!r} must be braille pixel art (U+2800..U+28FF)"
+)
+
+# Every glyph must be one cell wide. Braille is East Asian Width = Neutral;
+# Ambiguous-width glyphs (U+25CF, U+2534) render two cells in some terminals
+# and shift the whole menu bar.
+import unicodedata
+
+for ch in MARK:
+    width = unicodedata.east_asian_width(ch)
+    assert width != 'A', (
+        f"brand mark glyph {ch!r} is East Asian Width Ambiguous; "
+        f"it may render two cells wide and break the menu layout"
+    )
+
+PIXELS = decode_braille(MARK)
+EXPECTED = [
+    '....##',   # leaf on the upper right
+    '...#.#',   # stems
+    '##..##',   # two cherries
+    '##..##',
+]
+assert PIXELS == EXPECTED, (
+    f"brand mark must draw a cherry pair with a leaf; decoded {PIXELS!r}"
+)
 
 # The fallback must be reachable from the command line and the environment.
 assert "'--ascii-logo'" in tui, "--ascii-logo must exist"

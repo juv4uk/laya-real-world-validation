@@ -22,6 +22,9 @@ class FakeRouter:
         self.loaded = []
         self.registered = len(models)
 
+    def load(self, profile):
+        raise RuntimeError("synthetic load failure")
+
 
 def main() -> None:
     config = {
@@ -78,6 +81,16 @@ def main() -> None:
     }
     assert details["laya-uk-tech-v1-seed43"]["enabled"] is False
     assert details["laya-uk-tech-v1-seed43"]["role"] == "replication_control"
+
+    # Exercise the failed-load branch without touching model files or GPU.
+    with patch.object(service, "_validate_local_checkpoint"):
+        try:
+            service.load("laya-uk-tech-v1")
+        except RuntimeError as exc:
+            assert "synthetic load failure" in str(exc)
+        else:
+            raise AssertionError("synthetic load failure was not propagated")
+    assert "synthetic load failure" in service.health()["load_error"]
 
     expected_existing = {
         "max_loaded", "device", "default_profile", "auto_load_default",

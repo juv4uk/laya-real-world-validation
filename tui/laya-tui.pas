@@ -20,6 +20,11 @@ const
   cmLayaSelect = 1106;
   cmLayaCopy = 1107;
 
+  // Four Braille Pattern cells encode the 8x4 monochrome Vyshnia raster.
+  // Use the legacy ASCII mark when the terminal font lacks Braille glyphs.
+  BRAND_MARK_BRAILLE = '⢠⣔⢫⣄';
+  BRAND_MARK_ASCII = 'o-o';
+
 type
   TLayaApp = object(TApplication)
     FProfiles: TStringList;
@@ -62,6 +67,7 @@ type
 var
   ApiUrl: string;
   MyApp: TLayaApp;
+  UseAsciiBrand: Boolean;
 
 function FindData(Parent: TJSONData; const Key: string): TJSONData;
 begin
@@ -345,6 +351,36 @@ begin
   FProfiles.Free;
 end;
 
+function ShouldUseAsciiBrand: Boolean;
+{$IFNDEF MSWINDOWS}
+var
+  LocaleValue, TermValue: string;
+{$ENDIF}
+begin
+  // Use Braille only on a known UTF-8 host; font glyph coverage still needs
+  // the explicit VYSHNIA_BRAND=ascii / --brand-ascii override.
+  {$IFDEF MSWINDOWS}
+  Result := GetEnvironmentVariable('WT_SESSION') = '';
+  {$ELSE}
+  LocaleValue := GetEnvironmentVariable('LC_ALL');
+  if LocaleValue = '' then
+    LocaleValue := GetEnvironmentVariable('LC_CTYPE');
+  if LocaleValue = '' then
+    LocaleValue := GetEnvironmentVariable('LANG');
+  LocaleValue := UpperCase(LocaleValue);
+  TermValue := LowerCase(Trim(GetEnvironmentVariable('TERM')));
+  Result := not (((Pos('UTF-8', LocaleValue) > 0) or
+    (Pos('UTF8', LocaleValue) > 0)) and
+    (TermValue <> '') and (TermValue <> 'dumb'));
+  {$ENDIF}
+end;
+function BrandMenuCaption: UnicodeString;
+begin
+  if UseAsciiBrand then
+    Result := BRAND_MARK_ASCII + ' ~V~yshnia'
+  else
+    Result := BRAND_MARK_BRAILLE + ' ~V~yshnia';
+end;
 procedure TLayaApp.InitMenuBar;
 var
   R: Objects.TRect;
@@ -353,9 +389,8 @@ begin
   GetExtent(R);
   R.B.Y := R.A.Y + 1;
 
-  // The brand menu is the leftmost item, like the Apple menu in macOS.
-  // Keep the mark ASCII-only so it remains readable in Windows Terminal.
-  Items := NewSubMenu('o-o ~V~yshnia', hcNoContext,
+  // The brand menu remains first; both display and self-test use one caption helper.
+  Items := NewSubMenu(BrandMenuCaption, hcNoContext,
     NewMenu(
       NewItem('~П~ро Vyshnia Terminal', '', kbNoKey, cmLayaAbout, hcNoContext,
       NewItem('~В~ихід', '', kbAltX, cmQuit, hcNoContext, nil))),
@@ -1085,8 +1120,15 @@ end;
 procedure ParseArguments;
 var
   I: Integer;
+  BrandMode: string;
 begin
   ApiUrl := DEFAULT_API_URL;
+  BrandMode := LowerCase(Trim(GetEnvironmentVariable('VYSHNIA_BRAND')));
+  UseAsciiBrand := ShouldUseAsciiBrand;
+  if BrandMode = 'ascii' then
+    UseAsciiBrand := True
+  else if (BrandMode = 'braille') or (BrandMode = 'unicode') then
+    UseAsciiBrand := False;
   I := 1;
   while I <= ParamCount do
   begin
@@ -1095,9 +1137,33 @@ begin
       Inc(I);
       ApiUrl := ParamStr(I);
     end
+    else if ParamStr(I) = '--brand-ascii' then
+      UseAsciiBrand := True
+    else if ParamStr(I) = '--brand-braille' then
+      UseAsciiBrand := False
+    else if ParamStr(I) = '--brand-selftest' then
+    begin
+      UseAsciiBrand := False;
+      if CStrLen(BrandMenuCaption) <> 12 then
+      begin
+        WriteLn('FAIL: Braille mark must occupy 4 cells plus space and 7 letters.');
+        Halt(2);
+      end;
+      UseAsciiBrand := True;
+      if CStrLen(BrandMenuCaption) <> 11 then
+      begin
+        WriteLn('FAIL: ASCII fallback label width is unexpected.');
+        Halt(3);
+      end;
+      WriteLn('PASS: Braille mark is 4 terminal cells; ASCII fallback is 3 cells.');
+      Halt(0);
+    end
     else if ParamStr(I) = '--help' then
     begin
-      WriteLn('Usage: LayaTui [--url http://127.0.0.1:8765]');
+      WriteLn('Usage: LayaTui [--url http://127.0.0.1:8765] [--brand-ascii|--brand-braille]');
+      WriteLn('       LayaTui --brand-selftest');
+      WriteLn('Auto: Braille in Windows Terminal or UTF-8 Linux terminal; ASCII otherwise.');
+      WriteLn('VYSHNIA_BRAND=ascii|braille overrides auto mode.');
       Halt(0);
     end;
     Inc(I);

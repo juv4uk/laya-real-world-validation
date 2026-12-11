@@ -32,11 +32,55 @@ tui = (ROOT / "tui" / "laya-tui.pas").read_text(encoding="utf-8")
 menu = tui.split("procedure TLayaApp.InitMenuBar;", 1)[1].split(
     "procedure TLayaApp.InitStatusLine;", 1
 )[0]
-assert "NewSubMenu('o-o ~V~yshnia'" in menu, "Vyshnia must be the leftmost brand menu"
-assert menu.index("NewSubMenu('o-o ~V~yshnia'") < menu.index(
+# The primary logo is an 8x4 raster encoded into four single-column Braille glyphs.
+brand_pixels = (
+    "....##..",
+    "...##...",
+    ".##..##.",
+    ".###.###",
+)
+braille_bit = {
+    (0, 0): 0, (0, 1): 1, (0, 2): 2, (0, 3): 6,
+    (1, 0): 3, (1, 1): 4, (1, 2): 5, (1, 3): 7,
+}
+encoded_mark = ""
+for cell_x in range(4):
+    mask = 0
+    for pixel_x in range(2):
+        for pixel_y in range(4):
+            if brand_pixels[pixel_y][cell_x * 2 + pixel_x] == "#":
+                mask |= 1 << braille_bit[(pixel_x, pixel_y)]
+    encoded_mark += chr(0x2800 + mask)
+
+assert encoded_mark == "⢠⣔⢫⣄", "the approved 8x4 pixel raster must match the Braille mark"
+assert len(encoded_mark) == 4, "the pixel mark must occupy four terminal columns"
+assert "BRAND_MARK_BRAILLE = '⢠⣔⢫⣄'" in tui
+assert "BRAND_MARK_ASCII = 'o-o'" in tui
+assert "{$codepage utf8}" in tui, "Pascal source must remain UTF-8"
+assert "function ShouldUseAsciiBrand: Boolean;" in tui
+assert "GetEnvironmentVariable('WT_SESSION')" in tui
+assert "GetEnvironmentVariable('LC_ALL')" in tui
+assert "GetEnvironmentVariable('LC_CTYPE')" in tui
+assert "GetEnvironmentVariable('LANG')" in tui
+assert "GetEnvironmentVariable('TERM')" in tui
+assert "GetEnvironmentVariable('VYSHNIA_BRAND')" in tui
+assert "'--brand-ascii'" in tui and "'--brand-braille'" in tui
+
+assert "function BrandMenuCaption: UnicodeString;" in tui
+assert "Result := BRAND_MARK_BRAILLE + ' ~V~yshnia'" in tui
+assert "Result := BRAND_MARK_ASCII + ' ~V~yshnia'" in tui
+assert "Items := NewSubMenu(BrandMenuCaption" in menu
+assert menu.index("Items := NewSubMenu(BrandMenuCaption") < menu.index(
     "NewSubMenu('~М~одель'"
 ) < menu.index("NewSubMenu('~З~апит'"), "brand menu must precede application menus"
 assert "NewItem('~П~ро Vyshnia Terminal'" in menu
+for key in ("kbF2", "kbF3", "kbF4", "kbF5", "kbF6", "kbF7", "kbAltX"):
+    assert key in menu, f"menu hotkey was removed: {key}"
+assert "cmLayaCopy" in menu, "F7 copy command must remain available"
+assert "function BrandMenuCaption: UnicodeString;" in tui
+assert "CStrLen(BrandMenuCaption) <> 12" in tui
+assert "CStrLen(BrandMenuCaption) <> 11" in tui
+assert "'--brand-selftest'" in tui
 assert "Vyshnia Terminal — Laya" in tui
 http_get = tui.split("function HttpGet(const Path: string): UTF8String;", 1)[1].split(
     "function HttpPost(const Path: string; const Body: UTF8String): UTF8String;", 1

@@ -1,6 +1,6 @@
 # Vyshnia Terminal — локальна консоль Laya
 
-**Vyshnia Terminal** — назва й інтерфейсний бренд цієї консолі; Laya залишається рушієм моделей і backend. У верхньому лівому куті меню-бару стоїть пункт `o-o Vyshnia` — аналог системного меню Apple у macOS. У ньому розміщено «Про Vyshnia Terminal» та вихід; далі йдуть меню «Модель» і «Запит». Знак `o-o` навмисно ASCII-only, щоб він стабільно відображався в Windows Terminal.
+**Vyshnia Terminal** — назва й інтерфейсний бренд цієї консолі; Laya залишається рушієм моделей і backend. У верхньому лівому куті меню-бару стоїть пункт `⢠⣔⢫⣄ Vyshnia`: чотири Braille Pattern-клітинки передають монохромну матрицю 8×4 подвійної вишні з листочком. У меню залишаються «Про Vyshnia Terminal» та вихід; далі йдуть меню «Модель» і «Запит».
 
 Для українського Unicode TUI потрібен FPC **3.3.1 або новіший trunk**, який містить Unicode-модулі Free Vision (UDrivers, UViews, UMenus, UDialogs, UApp). Старий пакет Free Vision із FPC 3.2.2 містить класичні модулі без Unicode-префікса; з ним ця програма не збирається.
 
@@ -75,6 +75,23 @@ CI встановлює офіційний FPC 3.3.1 snapshot і збирає з
     .\tui\bin\LayaTui.exe --url http://127.0.0.1:8765
 
 Backend має використовувати те саме Python-середовище, у якому встановлені Laya 0.6.0, PyTorch та залежності цього репозиторію. Під час старту `serve_profiles.py` автоматично завантажує профіль `laya-uk-tech-v1` із локальної папки `artifacts/laya-multilingual-uk-tech-v1`; TUI відразу бачить його як завантажений. Профіль `multilingual` залишається ручним fallback через F4 → вибір → F5. У GPU одночасно тримається лише одна модель. Якщо файлів checkpoint бракує або завантаження не вдалося, причина з'являється у статусі TUI та в `GET /health`. Сам TUI не встановлює Python, CUDA або модельні ваги.
+
+## Фірмовий знак і текстовий fallback
+
+Знак є 1-bit матрицею 8×4, упакованою по дві колонки в одну Braille Pattern-клітинку. Це звичайний Unicode-текст у заголовку наявного `PMenuBar`; власний renderer, сторонні бібліотеки, emoji або шрифти проєкт не додає.
+
+За замовчуванням Braille-знак вмикається у Windows Terminal (ознака `WT_SESSION`) та в Linux, коли ефективна locale (`LC_ALL`, далі `LC_CTYPE`, далі `LANG`) є UTF-8, а `TERM` заданий і не дорівнює `dumb`. На інших Windows/Linux хостах автоматично використовується ASCII. Windows Terminal постачається з Cascadia Mono за замовчуванням; цей шрифт має glyph coverage для блоку Braille Patterns. Free Vision і термінал не надають надійного способу запитати, чи конкретний користувацький шрифт малює певний Unicode-гліф, тому явний ASCII fallback лишається доступним:
+
+    .\tui\bin\LayaTui.exe --brand-ascii
+
+або змінна середовища:
+
+    $env:VYSHNIA_BRAND = "ascii"
+    .\tui\bin\LayaTui.exe
+
+Використай `--brand-braille`, щоб явно повернути піксельний знак попри змінну середовища. Для явного вибору можна встановити `VYSHNIA_BRAND=ascii` або `VYSHNIA_BRAND=braille`; параметри `--brand-ascii` і `--brand-braille` мають пріоритет над авто-режимом. Авто-визначення розрізняє відомі UTF-8 хости, але не може перевірити glyph coverage довільного шрифту — для такого шрифту використовуй ASCII fallback.
+
+Для перевірки фактичної ширини підпису у Free Vision без запуску інтерактивного UI виконай `LayaTui.exe --brand-selftest`. Перевірка очікує 12 колонок для Braille-знака та 11 для ASCII fallback; вона запускається в Linux і Win64 CI.
 
 ## Клавіші
 

@@ -46,6 +46,7 @@ def fake_service() -> SimpleNamespace:
     """Мінімальний об'єкт із тими самими полями, що й справжній сервіс."""
     return SimpleNamespace(
         lock=threading.Lock(),
+        metrics_lock=threading.Lock(),
         max_loaded=1,
         device="cuda",
         default_profile="laya-uk-tech-v1",
@@ -58,7 +59,8 @@ def fake_service() -> SimpleNamespace:
         last_response_ms=None,
         config_path="real_world/serving/profiles.yaml",
         profile_names=sorted(SPECS),
-        profile_specs=SPECS,
+        profile_specs={k: v for k, v in SPECS.items() if v.get('enabled', True)},
+        all_profile_specs=SPECS,
         router=SimpleNamespace(loaded=["laya-uk-tech-v1"],
                                registered=sorted(SPECS)),
     )
@@ -85,7 +87,7 @@ def test_profile_details_carry_metadata() -> None:
 def test_missing_metadata_becomes_none_not_invented() -> None:
     details = build_profile_details({"bare": {"source": "x"}})
     assert details["bare"] == {
-        "role": None, "description": None, "enabled": True, "source": "x",
+        "role": None, "description": None, "enabled": None, "source": "x",
     }, "absent metadata must be None, never invented"
 
 
@@ -133,3 +135,37 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
+
+def test_http_handler_updates_counters_and_last_response_time() -> None:
+    from http.server import ThreadingHTTPServer
+    from threading import Thread
+    from urllib.error import HTTPError
+    from urllib.request import urlopen
+
+    module = sys.modules["serve_profiles"]
+    service = fake_service()
+    service.health = lambda: ProfileService.health(service)
+    server = ThreadingHTTPServer(("127.0.0.1", 0), module.make_handler(service))
+    worker = Thread(target=server.serve_forever, daemon=True)
+    worker.start()
+    base = "http://127.0.0.1:%d" % server.server_address[1]
+    try:
+        with urlopen(base + "/health", timeout=3) as response:
+            assert response.status == 200
+        try:
+            urlopen(base + "/missing", timeout=3)
+        except HTTPError as exc:
+            assert exc.code == 404
+        else:
+            raise AssertionError("unknown route must return HTTP 404")
+
+        snapshot = ProfileService.health(service)
+        assert snapshot["requests_total"] == 2, snapshot
+        assert snapshot["requests_failed"] == 1, snapshot
+        assert snapshot["last_response_ms"] is not None, snapshot
+        assert snapshot["last_response_ms"] >= 0, snapshot
+    finally:
+        server.shutdown()
+        server.server_close()
+        worker.join(timeout=3)

@@ -47,6 +47,8 @@ type
     FRegisteredCount: Integer;
     FAutoTaskDetection: Boolean;
     FProfileDetailsText: UnicodeString;
+    FLastQuestion: UnicodeString;
+    FLastLabel: UnicodeString;
     FOnline: Boolean;
     constructor Init;
     destructor Done; virtual;
@@ -459,7 +461,8 @@ begin
       if (Data <> nil) and (Data.JSONType = jtObject) then
         if FindData(Data, 'questions') <> nil then
           Questions := TJSONObject(FindData(Data, 'questions'));
-      Lines := BuildSchemaLines(Questions, '', '');
+      Lines := BuildSchemaLines(Questions, UTF8Encode(FLastQuestion),
+        UTF8Encode(FLastLabel));
       ShowScrollableLines('Схема запитань (з /schema)', Lines);
     finally
       Data.Free;
@@ -852,6 +855,16 @@ begin
       if (Items <> nil) and (Items.JSONType = jtBoolean) then
         FAutoTaskDetection := Items.AsBoolean;
       FProfileDetailsText := ProfileDetailsText(Data);
+      FLastQuestion := '';
+      FLastLabel := '';
+      Items := FindData(Data, 'questions');
+      if (Items <> nil) and (Items.JSONType = jtObject) then
+        if TJSONObject(Items).Count > 0 then
+        begin
+          FLastQuestion := UnicodeString(TJSONObject(Items).Names[0]);
+          if TJSONObject(Items).Items[0].JSONType = jtString then
+            FLastLabel := UnicodeString(TJSONObject(Items).Items[0].AsString);
+        end;
       FStartupLoadError := JsonText(Data, 'load_error', '');
       FOnline := True;
       if FStartupLoadError <> '' then

@@ -71,12 +71,12 @@ def build_profile_details(specs: Mapping[str, Mapping[str, Any]]
     вигадане значення. Жодного поля тут не обчислюється.
     """
     details: Dict[str, Dict[str, Any]] = {}
-    for name, spec in specs.items():
+    for name, raw_spec in specs.items():
+        spec = raw_spec if isinstance(raw_spec, Mapping) else {}
         details[str(name)] = {
-            "role": spec.get("role"),
-            "description": spec.get("description"),
-            "enabled": bool(spec.get("enabled", True)),
-            "source": spec.get("source"),
+            key: _jsonable(spec[key])
+            for key in ("source", "role", "description", "enabled")
+            if key in spec
         }
     return details
 
@@ -117,6 +117,7 @@ class ProfileService:
             auto_task_detection=self.auto_task_detection,
         )
         self.lock = threading.Lock()
+        self.stats_lock = threading.Lock()
         self._laya = laya
         # Діагностика: лише лічильники, жодного впливу на inference.
         self.requests_total = 0
@@ -139,7 +140,10 @@ class ProfileService:
 
     def health(self) -> Dict[str, Any]:
         with self.lock:
-            # Laya 0.6.0 exposes both values as read-only properties, not methods.
+            with self.stats_lock:
+                requests_total = self.requests_total
+                requests_failed = self.requests_failed
+                last_response_ms = self.last_response_ms
             return {
                 "max_loaded": self.max_loaded,
                 "device": self.device,
@@ -149,17 +153,12 @@ class ProfileService:
                 "loaded": list(self.router.loaded),
                 "registered": self.router.registered,
                 "profiles": self.profile_names,
-                # Метадані профілів уже є в profiles.yaml, але назовні не
-                # потрапляли. Це ЧИТАННЯ наявної конфігурації: inference,
-                # ваги й Router не змінюються.
                 "profile_details": build_profile_details(self.profile_specs),
                 "auto_task_detection": self.auto_task_detection,
-                # Діагностика. Це стан сервера, а не моделі: лічильники
-                # рахують запити й не торкаються inference.
                 "server_version": SERVER_VERSION,
-                "requests_total": self.requests_total,
-                "requests_failed": self.requests_failed,
-                "last_response_ms": self.last_response_ms,
+                "requests_total": requests_total,
+                "requests_failed": requests_failed,
+                "last_response_ms": last_response_ms,
                 "config_path": self.config_path,
             }
 
@@ -218,17 +217,21 @@ class ProfileService:
         if profile not in self.profile_names:
             raise KeyError("unknown profile %r" % profile)
         with self.lock:
-            answer = self.router.predict(state, dict(questions), model=profile)
-            return _jsonable(answer)
+            started = time.perf_counter()
+            try:
+                answer = self.router.predict(state, dict(questions), model=profile)
+                return _jsonable(answer)
+            finally:
+                elapsed_ms = max(0.0, (time.perf_counter() - started) * 1000.0)
+                with self.stats_lock:
+                    self.last_response_ms = round(elapsed_ms, 2)
 
     def record_http_response(self, status_code: int, started_at: float) -> None:
-        """Record one HTTP response and its server-side handling time."""
-        elapsed_ms = max(0.0, (time.perf_counter() - started_at) * 1000.0)
-        with self.lock:
+        """Count a completed HTTP response without replacing inference duration."""
+        with self.stats_lock:
             self.requests_total += 1
             if status_code >= 400:
                 self.requests_failed += 1
-            self.last_response_ms = round(elapsed_ms, 2)
 
 
 def make_handler(service: ProfileService):
@@ -310,8 +313,9 @@ def main() -> int:
         except ValueError as exc:
             raise SystemExit("host must be localhost or a loopback IP address") from exc
 
+    config_path = str(Path(args.profiles).expanduser().resolve())
     config = load_yaml(args.profiles)
-    service = ProfileService(config, device_override=args.device, config_path=args.profiles,
+    service = ProfileService(config, device_override=args.device, config_path=config_path,
                               auto_load_default=False if args.health_only else None)
     if args.health_only:
         print(json.dumps(service.health(), ensure_ascii=False, indent=2))

@@ -94,6 +94,9 @@ for metadata in ("source", "role", "description", "enabled"):
 
 assert '"profile_details": self.profile_details' in server
 assert '"auto_task_detection": self.auto_task_detection' in server
+assert "key in spec" in server, "profile_details must copy only metadata keys present in YAML"
+assert 'bool(spec.get("enabled", True))' not in server, "profile_details must not fabricate absent enabled values"
+assert "NOT_VERIFIED" in status, "missing API values must be marked, not defaulted"
 assert "FHealthJson := HttpGet('/health')" in tui
 assert "BuildHealthRows(HealthData" in tui
 assert "!!! load_error:" in status, "load_error must remain first and visible in the persistent status list"

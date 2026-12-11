@@ -75,7 +75,7 @@ def build_profile_details(specs: Mapping[str, Mapping[str, Any]]
         details[str(name)] = {
             "role": spec.get("role"),
             "description": spec.get("description"),
-            "enabled": bool(spec.get("enabled", True)),
+            "enabled": spec.get("enabled"),
             "source": spec.get("source"),
         }
     return details

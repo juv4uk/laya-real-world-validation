@@ -390,7 +390,7 @@ begin
       NewItem('~В~ихід', '', kbAltX, cmQuit, hcNoContext, nil))),
     NewSubMenu('~М~одель', hcNoContext,
       NewMenu(
-        NewItem('Повний стан', '', kbF10, cmLayaStatus, hcNoContext,
+        NewItem('Повний стан', '', kbF12, cmLayaStatus, hcNoContext,
         NewItem('~О~новити стан', '', kbF2, cmLayaRefresh, hcNoContext,
         NewItem('~В~ибрати модель', '', kbF4, cmLayaSelect, hcNoContext,
         NewItem('~З~авантажити профіль', '', kbF5, cmLayaLoad, hcNoContext,

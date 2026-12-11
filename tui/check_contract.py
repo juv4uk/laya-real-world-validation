@@ -125,6 +125,11 @@ assert "PredictStarted := GetTickCount64" in tui
 assert "FLastPredictElapsedMs := Int64(GetTickCount64 - PredictStarted)" in tui
 assert "FLastPredictBytes := Length(Raw)" in tui
 assert "FLastPredictProfile := Profile" in tui
+load_method = tui.split("procedure TLayaApp.LoadSelectedProfile;", 1)[1].split(
+    "procedure TLayaApp.UnloadSelectedProfile;", 1
+)[0]
+assert "RefreshBackend;" in load_method, "F5 failures must re-read /health to expose load_error"
+assert "if FStartupLoadError <> '' then" in load_method
 assert "kbF8, cmLayaSchema" in tui
 assert "kbF9, cmLayaRawJson" in tui
 assert "kbF10, cmLayaHealth" in tui

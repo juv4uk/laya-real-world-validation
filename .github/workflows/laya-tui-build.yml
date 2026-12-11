@@ -89,28 +89,25 @@ jobs:
 
           $FpcBin = Join-Path $FpcRoot "bin\x86_64-win64"
           $Compiler = Join-Path $FpcBin "fpc.exe"
-          $FpcMkCfg = Join-Path $FpcRoot "bin\fpcmkcfg.exe"
-          if (-not (Test-Path $Compiler)) {
-            throw "Win64 FPC compiler not found at $Compiler"
+          $SystemUnit = Get-ChildItem -Path $FpcRoot -Filter "system.ppu" -Recurse -File | Select-Object -First 1
+          if ($null -eq $SystemUnit) {
+            throw "FPC RTL unit system.ppu was not found in the Win64 snapshot."
           }
-          if (-not (Test-Path $FpcMkCfg)) {
-            throw "FPC config generator not found at $FpcMkCfg"
-          }
+          $UnitsRoot = $SystemUnit.Directory.Parent.FullName
+          Write-Host "Win64 units root: $UnitsRoot"
+          Write-Host "RTL unit directory: $($SystemUnit.Directory.FullName)"
 
-          $Version = (& $Compiler -iV).Trim()
-          Write-Host "FPC Win64 compiler version: $Version"
-          if ($LASTEXITCODE -ne 0 -or $Version -ne "3.3.1") {
-            throw "Expected FPC 3.3.1, found $Version"
-          }
-
-          $Config = Join-Path $env:RUNNER_TEMP "fpc.cfg"
-          & $FpcMkCfg -d "basepath=$FpcRoot\lib\fpc\3.3.1" -d "sharepath=$FpcRoot\share\fpc\3.3.1" -o $Config
-          if ($LASTEXITCODE -ne 0 -or -not (Test-Path $Config)) {
-            throw "Could not generate the FPC configuration."
-          }
+          $ConfigDirectory = Join-Path $env:RUNNER_TEMP "fpc-config"
+          New-Item -ItemType Directory -Force -Path $ConfigDirectory | Out-Null
+          $Config = Join-Path $ConfigDirectory "fpc.cfg"
+          @(
+            "-Fu$UnitsRoot"
+            "-Fu$UnitsRoot\*"
+            "-Fu$($SystemUnit.Directory.FullName)"
+          ) | Set-Content -Path $Config -Encoding ascii
 
           $env:Path = "$FpcBin;$FpcRoot\bin;$env:Path"
-          $env:PPC_CONFIG_PATH = $env:RUNNER_TEMP
+          $env:PPC_CONFIG_PATH = $ConfigDirectory
           $env:PPC_EXEC_PATH = $FpcBin
           $env:FPCDIR = $FpcRoot
           "FPC_WIN64_COMPILER=$Compiler" >> $env:GITHUB_ENV

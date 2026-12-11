@@ -36,7 +36,7 @@
 
     SELFTEST PASS: all tools wired; results are fixture-only, not model quality.
 
-Self-test не записує дані до реальних split-файлів.
+Self-test не записує дані до реальних split-файлів. Самі `train.jsonl`, `validation.jsonl`, `calibration.jsonl` і `locked_test.jsonl` створюються локально після появи реальних інцидентів та ігноруються Git, щоб випадково не опублікувати приватні журнали чи персональні дані.
 
 ## 2. Збір і розмітка інцидентів
 

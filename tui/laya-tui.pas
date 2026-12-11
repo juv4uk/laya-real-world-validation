@@ -8,7 +8,7 @@ uses
   {$IFDEF MSWINDOWS}Windows,{$ENDIF}
   Objects, UDrivers, UViews, UMenus, UDialogs, UApp,
   Classes, SysUtils, fphttpclient, fpjson, jsonparser,
-  TUIStatus, TUISchemaView;
+  status, schema_view;
 
 const
   DEFAULT_API_URL = 'http://127.0.0.1:8765';

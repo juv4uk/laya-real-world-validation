@@ -84,10 +84,13 @@ begin
 end;
 
 function HealthErrorText(Data: TJSONData): UnicodeString;
+var
+  Value: TJSONData;
 begin
-  Result := Scalar(Field(Data, 'load_error'));
-  if Result = DashText then
-    Result := '';
+  Value := Field(Data, 'load_error');
+  if (Value = nil) or (Value.JSONType = jtNull) then
+    Exit('');
+  Result := Scalar(Value);
 end;
 
 function HealthHasError(Data: TJSONData): Boolean;

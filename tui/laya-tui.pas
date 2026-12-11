@@ -390,7 +390,7 @@ begin
       NewItem('~В~ихід', '', kbAltX, cmQuit, hcNoContext, nil))),
     NewSubMenu('~М~одель', hcNoContext,
       NewMenu(
-        NewItem('Повний стан', '', kbF10, cmLayaStatus, hcNoContext,
+        NewItem('Повний стан', '', kbF12, cmLayaStatus, hcNoContext,
         NewItem('~О~новити стан', '', kbF2, cmLayaRefresh, hcNoContext,
         NewItem('~В~ибрати модель', '', kbF4, cmLayaSelect, hcNoContext,
         NewItem('~З~авантажити профіль', '', kbF5, cmLayaLoad, hcNoContext,
@@ -1190,8 +1190,8 @@ begin
       Routing := FindData(ResponseData, 'routing');
 
       Stage := 'формування результату: domain';
-      FLastDomainLabel := JsonText(FindData(Answers, 'domain'), 'label', '');
-      FLastFailureLabel := JsonText(FindData(Answers, 'failure'), 'label', '');
+      FLastDomainLabel := JsonText(FindData(Answers, 'domain'), 'choice', '');
+      FLastFailureLabel := JsonText(FindData(Answers, 'failure'), 'choice', '');
       RefreshSchema;
       ResultText := 'Профіль: ' + Profile + #13#10 +
         'Маршрут: ' + JsonText(Routing, 'model', '—') + #13#10 +

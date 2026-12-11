@@ -23,6 +23,7 @@ import ipaddress
 import json
 import sys
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Dict, Mapping, Optional
@@ -70,11 +71,12 @@ def build_profile_details(specs: Mapping[str, Mapping[str, Any]]
     вигадане значення. Жодного поля тут не обчислюється.
     """
     details: Dict[str, Dict[str, Any]] = {}
-    for name, spec in specs.items():
+    for name, raw_spec in specs.items():
+        spec = raw_spec if isinstance(raw_spec, Mapping) else {}
         details[str(name)] = {
             "role": spec.get("role"),
             "description": spec.get("description"),
-            "enabled": bool(spec.get("enabled", True)),
+            "enabled": spec.get("enabled"),
             "source": spec.get("source"),
         }
     return details
@@ -104,6 +106,7 @@ class ProfileService:
         self.device = str(device_override or router_cfg.get("device", "cuda"))
         self.profile_names = sorted(enabled)
         self.profile_specs = enabled
+        self.all_profile_specs = profiles
         self.questions = _load_questions()
         self.auto_task_detection = bool(router_cfg.get("auto_task_detection", False))
         self.router = Router(
@@ -116,6 +119,7 @@ class ProfileService:
         self.lock = threading.Lock()
         self._laya = laya
         # Діагностика: лише лічильники, жодного впливу на inference.
+        self.metrics_lock = threading.Lock()
         self.requests_total = 0
         self.requests_failed = 0
         self.last_response_ms: Optional[float] = None
@@ -149,11 +153,17 @@ class ProfileService:
                 # Метадані профілів уже є в profiles.yaml, але назовні не
                 # потрапляли. Це ЧИТАННЯ наявної конфігурації: inference,
                 # ваги й Router не змінюються.
-                "profile_details": build_profile_details(self.profile_specs),
+                "profile_details": build_profile_details(self.all_profile_specs),
                 "auto_task_detection": self.auto_task_detection,
-                # Діагностика. Це стан сервера, а не моделі: лічильники
-                # рахують запити й не торкаються inference.
+                # Діагностика сервера. Час — від входу в HTTP handler до
+                # формування/відправлення відповіді; це не час inference.
                 "server_version": SERVER_VERSION,
+                **self._diagnostics_snapshot(),
+            }
+
+    def _diagnostics_snapshot(self) -> Dict[str, Any]:
+        with self.metrics_lock:
+            return {
                 "requests_total": self.requests_total,
                 "requests_failed": self.requests_failed,
                 "last_response_ms": self.last_response_ms,
@@ -226,11 +236,17 @@ def make_handler(service: ProfileService):
             sys.stderr.write("%s - %s\n" % (self.address_string(), fmt % args))
 
         def _send(self, code: int, payload: Mapping[str, Any]) -> None:
-            # Лічильники живуть тут, у єдиній точці відповіді, тому
-            # не залежать від того, який маршрут відпрацював.
-            service.requests_total += 1
-            if code >= 400:
-                service.requests_failed += 1
+            # Лічильники й тривалість вимірюються для кожної HTTP-відповіді.
+            started = getattr(self, "_request_started_at", None)
+            elapsed_ms = None
+            if started is not None:
+                elapsed_ms = (time.perf_counter() - started) * 1000.0
+            with service.metrics_lock:
+                service.requests_total += 1
+                if code >= 400:
+                    service.requests_failed += 1
+                if elapsed_ms is not None:
+                    service.last_response_ms = round(elapsed_ms, 3)
             body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
             self.send_response(code)
             self.send_header("Content-Type", "application/json; charset=utf-8")
@@ -248,6 +264,7 @@ def make_handler(service: ProfileService):
             return value
 
         def do_GET(self) -> None:
+            self._request_started_at = time.perf_counter()
             try:
                 if self.path == "/health":
                     self._send(200, service.health())
@@ -259,6 +276,7 @@ def make_handler(service: ProfileService):
                 self._send(500, {"error": str(exc)})
 
         def do_POST(self) -> None:
+            self._request_started_at = time.perf_counter()
             try:
                 payload = self._read()
                 if self.path == "/load":
@@ -298,7 +316,8 @@ def main() -> int:
             raise SystemExit("host must be localhost or a loopback IP address") from exc
 
     config = load_yaml(args.profiles)
-    service = ProfileService(config, device_override=args.device, config_path=args.profiles,
+    service = ProfileService(config, device_override=args.device,
+                              config_path=str(Path(args.profiles).resolve()),
                               auto_load_default=False if args.health_only else None)
     if args.health_only:
         print(json.dumps(service.health(), ensure_ascii=False, indent=2))

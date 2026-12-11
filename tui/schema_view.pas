@@ -1,12 +1,6 @@
 unit schema_view;
 
-{ Огляд схеми запитань Vyshnia Terminal.
-
-  Джерело істини — scripts/schema.py через GET /schema. У цьому модулі
-  НЕМАЄ жодного задубльованого підпису мітки: усе, що показується,
-  приходить із відповіді бекенда.
-
-  Модуль навмисно не залежить від Free Vision: лише рядки. }
+{ Прокручуваний огляд канонічної /schema. Підписи й описи надходять із API. }
 
 {$mode objfpc}{$H+}
 {$codepage utf8}
@@ -14,150 +8,175 @@ unit schema_view;
 interface
 
 uses
-  Classes, SysUtils, fpjson;
+  Objects, UViews, UDialogs, fpjson, SysUtils;
 
 var
-  { Коли True, панель не використовує жодного не-ASCII гліфа.
-    Перемикається з laya-tui.pas тим самим прапорцем --ascii. }
   AsciiOnly: Boolean = False;
 
-{ Повний огляд схеми: кожне питання, його тип, інструкція та всі мітки.
-  Selected — мітка, обрана в останньому прогнозі (порожній рядок = немає).
-  Обрана мітка позначається маркером '>'. }
-function SchemaPanel(Data: TJSONData; const Selected: UnicodeString): UnicodeString;
-
-{ Скільки міток у питанні — для перевірок і для рядка стану. }
-function SchemaLabelCount(Data: TJSONData; const Question: string): Integer;
-
-{ Чи є питання у схемі. }
-function SchemaHasQuestion(Data: TJSONData; const Question: string): Boolean;
+function SchemaLabelCount(Schema: TJSONData; const Question: string): Integer;
+function BuildSchemaRows(Schema: TJSONData; const LastDomain, LastFailure: UnicodeString;
+  MaxWidth: Integer): PUnicodeStringCollection;
+function CreateSchemaDialog(Schema: TJSONData; const LastDomain, LastFailure: UnicodeString): PDialog;
 
 implementation
 
-function DashText: UnicodeString;
-begin
-  if AsciiOnly then
-    Result := '-'
-  else
-    Result := '—';
-end;
-
-function FindData(Parent: TJSONData; const Key: string): TJSONData;
+function Field(Parent: TJSONData; const Name: string): TJSONData;
 begin
   Result := nil;
-  if Parent = nil then
-    Exit;
-  if Parent.JSONType = jtObject then
-    Result := TJSONObject(Parent).Find(Key);
+  if (Parent <> nil) and (Parent.JSONType = jtObject) then
+    Result := TJSONObject(Parent).Find(Name);
 end;
 
-function JsonText(Parent: TJSONData; const Key: string;
-  const DefaultValue: UnicodeString): UnicodeString;
+function JsonText(Parent: TJSONData; const Name: string): UnicodeString;
 var
   Value: TJSONData;
 begin
-  Value := FindData(Parent, Key);
+  Value := Field(Parent, Name);
   if (Value = nil) or (Value.JSONType = jtNull) then
-    Exit(DefaultValue);
+  begin
+    if AsciiOnly then
+      Exit('-');
+    Exit('—');
+  end;
   Result := UnicodeString(Value.AsString);
 end;
 
-{ Мітки — це КЛЮЧІ об'єкта criteria, а значення — опис мітки.
-  Перевірено за scripts/schema.py: DOMAIN_QUESTION і FAILURE_QUESTION
-  мають саме {"type", "instructions", "criteria"}, де criteria —
-  об'єкт «мітка → опис». Жодного масиву labels/options/choices немає. }
-function LabelsOf(Question: TJSONData): TJSONData;
-begin
-  Result := FindData(Question, 'criteria');
-end;
-
-function SchemaLabelCount(Data: TJSONData; const Question: string): Integer;
+function SchemaLabelCount(Schema: TJSONData; const Question: string): Integer;
 var
-  Questions, Node, Labels: TJSONData;
+  Questions, Node, Criteria: TJSONData;
 begin
   Result := 0;
-  Questions := FindData(Data, 'questions');
-  Node := FindData(Questions, Question);
-  Labels := LabelsOf(Node);
-  if (Labels <> nil) and (Labels.JSONType = jtObject) then
-    Result := TJSONObject(Labels).Count;
+  Questions := Field(Schema, 'questions');
+  Node := Field(Questions, Question);
+  Criteria := Field(Node, 'criteria');
+  if (Criteria <> nil) and (Criteria.JSONType = jtObject) then
+    Result := TJSONObject(Criteria).Count;
 end;
 
-function SchemaHasQuestion(Data: TJSONData; const Question: string): Boolean;
+procedure AddWrapped(Items: PUnicodeStringCollection; var Count: Integer;
+  const Value: UnicodeString; MaxWidth: Integer);
 var
-  Questions: TJSONData;
+  Remaining, Line: UnicodeString;
+  BreakAt: Integer;
 begin
-  Questions := FindData(Data, 'questions');
-  Result := FindData(Questions, Question) <> nil;
-end;
-
-function SchemaPanel(Data: TJSONData; const Selected: UnicodeString): UnicodeString;
-var
-  S: UnicodeString;
-  Questions, Node, Labels, Item: TJSONData;
-  Names, LabelNames: TStringList;
-  I, J: Integer;
-  Name, Marker: UnicodeString;
-  Description: UnicodeString;
-begin
-  if Data = nil then
-    Exit('Схема ще не завантажена.' + #13#10);
-
-  Questions := FindData(Data, 'questions');
-  if (Questions = nil) or (Questions.JSONType <> jtObject) then
-    Exit('Схема порожня.' + #13#10);
-
-  S := 'Схема запитань (джерело: scripts/schema.py через /schema)' + #13#10;
-
-  Names := TStringList.Create;
-  try
-    for I := 0 to TJSONObject(Questions).Count - 1 do
-      Names.Add(TJSONObject(Questions).Names[I]);
-    Names.Sort;
-    for I := 0 to Names.Count - 1 do
-    begin
-      Name := UnicodeString(Names[I]);
-      Node := TJSONObject(Questions).Find(Names[I]);
-
-      S := S + #13#10 + '=== ' + Name + ' ===' + #13#10;
-      S := S + '  тип: ' + JsonText(Node, 'type', DashText) + #13#10;
-
-      Description := JsonText(Node, 'instructions', '');
-      if Description <> '' then
-        S := S + '  ' + Description + #13#10;
-
-      Labels := LabelsOf(Node);
-      if (Labels <> nil) and (Labels.JSONType = jtObject) then
-      begin
-        LabelNames := TStringList.Create;
-        try
-          for J := 0 to TJSONObject(Labels).Count - 1 do
-            LabelNames.Add(TJSONObject(Labels).Names[J]);
-          LabelNames.Sort;
-          S := S + '  мітки (' + IntToStr(LabelNames.Count) + '):' + #13#10;
-          for J := 0 to LabelNames.Count - 1 do
-          begin
-            if UnicodeString(LabelNames[J]) = Selected then
-              Marker := '> '
-            else
-              Marker := '  ';
-            S := S + '    ' + Marker + UnicodeString(LabelNames[J]) + #13#10;
-            Item := TJSONObject(Labels).Find(LabelNames[J]);
-            if (Item <> nil) and (Item.JSONType <> jtNull) then
-              S := S + '        ' + UnicodeString(Item.AsString) + #13#10;
-          end;
-        finally
-          LabelNames.Free;
-        end;
-      end
-      else
-        S := S + '  мітки: ' + DashText + #13#10;
-    end;
-  finally
-    Names.Free;
+  Remaining := Value;
+  if MaxWidth < 12 then
+    MaxWidth := 12;
+  if Remaining = '' then
+  begin
+    Items^.AtInsert(Count, '');
+    Inc(Count);
+    Exit;
   end;
 
-  Result := S;
+  while Length(Remaining) > MaxWidth do
+  begin
+    BreakAt := MaxWidth;
+    while (BreakAt > 1) and (Remaining[BreakAt] <> ' ') do
+      Dec(BreakAt);
+    if BreakAt <= 1 then
+      BreakAt := MaxWidth;
+    Line := Copy(Remaining, 1, BreakAt);
+    while (Length(Line) > 0) and (Line[Length(Line)] = ' ') do
+      Delete(Line, Length(Line), 1);
+    Items^.AtInsert(Count, Line);
+    Inc(Count);
+    Delete(Remaining, 1, BreakAt);
+    while (Length(Remaining) > 0) and (Remaining[1] = ' ') do
+      Delete(Remaining, 1, 1);
+  end;
+  Items^.AtInsert(Count, Remaining);
+  Inc(Count);
+end;
+
+function BuildSchemaRows(Schema: TJSONData; const LastDomain, LastFailure: UnicodeString;
+  MaxWidth: Integer): PUnicodeStringCollection;
+var
+  Questions, Question, Criteria, Item: TJSONData;
+  I, J, Count: Integer;
+  QuestionName, LabelName, Description, Selected, Prefix: UnicodeString;
+begin
+  Result := New(PUnicodeStringCollection, Init(64, 16));
+  if Result = nil then
+    Exit;
+  Count := 0;
+
+  Questions := Field(Schema, 'questions');
+  if (Questions = nil) or (Questions.JSONType <> jtObject) then
+  begin
+    AddWrapped(Result, Count, 'GET /schema: немає об’єкта questions.', MaxWidth);
+    Exit;
+  end;
+
+  AddWrapped(Result, Count, 'Канонічна схема Laya — GET /schema', MaxWidth);
+  AddWrapped(Result, Count, 'Джерело істини: scripts/schema.py; мітки не дублюються в Pascal.', MaxWidth);
+  AddWrapped(Result, Count, 'Позначка [ВИБІР] — останній фактичний choice із /predict.', MaxWidth);
+  AddWrapped(Result, Count, '', MaxWidth);
+
+  for I := 0 to TJSONObject(Questions).Count - 1 do
+  begin
+    QuestionName := UnicodeString(TJSONObject(Questions).Names[I]);
+    Question := TJSONObject(Questions).Items[I];
+    AddWrapped(Result, Count, '=== ' + QuestionName + ' ===', MaxWidth);
+    AddWrapped(Result, Count, 'type: ' + JsonText(Question, 'type'), MaxWidth);
+    AddWrapped(Result, Count, 'instructions: ' + JsonText(Question, 'instructions'), MaxWidth);
+
+    Selected := '';
+    if QuestionName = 'domain' then
+      Selected := LastDomain
+    else if QuestionName = 'failure' then
+      Selected := LastFailure;
+
+    Criteria := Field(Question, 'criteria');
+    if (Criteria <> nil) and (Criteria.JSONType = jtObject) then
+    begin
+      AddWrapped(Result, Count, 'criteria:', MaxWidth);
+      for J := 0 to TJSONObject(Criteria).Count - 1 do
+      begin
+        LabelName := UnicodeString(TJSONObject(Criteria).Names[J]);
+        Item := TJSONObject(Criteria).Items[J];
+        Description := UnicodeString(Item.AsString);
+        if (Selected <> '') and (Selected = LabelName) then
+          Prefix := '> [ВИБІР] '
+        else
+          Prefix := '           ';
+        AddWrapped(Result, Count, Prefix + LabelName + ': ' + Description, MaxWidth);
+      end;
+    end
+    else
+      AddWrapped(Result, Count, 'criteria: поле відсутнє.', MaxWidth);
+    AddWrapped(Result, Count, '', MaxWidth);
+  end;
+end;
+
+function CreateSchemaDialog(Schema: TJSONData; const LastDomain, LastFailure: UnicodeString): PDialog;
+var
+  R: Objects.TRect;
+  Dialog: PDialog;
+  Scroll: PScrollBar;
+  ListBox: PListBox;
+  Items: PUnicodeStringCollection;
+begin
+  Result := nil;
+  R.Assign(2, 1, 78, 22);
+  Dialog := New(PDialog, Init(R, 'Канонічна схема запитань Laya'));
+  if Dialog = nil then
+    Exit;
+
+  R.Assign(73, 3, 74, 19);
+  Scroll := New(PScrollBar, Init(R));
+  R.Assign(2, 3, 73, 19);
+  ListBox := New(PListBox, Init(R, 1, Scroll));
+  Dialog^.Insert(Scroll);
+  Dialog^.Insert(ListBox);
+
+  Items := BuildSchemaRows(Schema, LastDomain, LastFailure, 68);
+  if Items <> nil then
+    ListBox^.NewList(Items);
+
+  R.Assign(31, 19, 45, 21);
+  Dialog^.Insert(New(PButton, Init(R, '~З~акрити', cmCancel, bfDefault)));
+  Result := Dialog;
 end;
 
 end.

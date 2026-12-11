@@ -16,6 +16,7 @@ import json
 import os
 import subprocess
 import sys
+import yaml
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -104,7 +105,8 @@ def main() -> int:
              "--policy", str(CAL / ("%s.abstention.json" % profile)),
              "--report", str(REPORTS / ("%s.locked_test.abstention.json" % profile))])
         policy = read(CAL / ("%s.abstention.json" % profile))
-        assert len(policy["risk_table"]) >= 1
+        assert set(policy["risk_tables"]) == {"domain", "failure"}
+        assert set(policy["thresholds"]) == {"domain", "failure"}
         assert policy["target_error"] == 0.10 and policy["min_coverage"] == 0.40
 
     print("[7/9] cost-sensitive metrics")
@@ -135,6 +137,14 @@ def main() -> int:
     assert "cost" in compare
 
     print("[9/9] gate evaluation (fixture legacy delta is deliberately bad)")
+    # Bind the fixture gate copy to this disposable fixture manifest; never edit the
+    # production preregistration file from an infrastructure self-test.
+    gates_config = yaml.safe_load((ROOT / "validation" / "preregistered_gates.yaml").read_text(encoding="utf-8"))
+    import hashlib
+    manifest_bytes = (SPLIT / "split_manifest.json").read_bytes()
+    gates_config["preregistration"]["locked_manifest_sha256"] = hashlib.sha256(manifest_bytes).hexdigest()
+    fixture_gates = FIX / "preregistered_gates.fixture.yaml"
+    fixture_gates.write_text(yaml.safe_dump(gates_config, allow_unicode=True, sort_keys=False), encoding="utf-8")
     legacy = REPORTS / "legacy.fixture.json"
     legacy.write_text(json.dumps({
         "source": "fixture-only",
@@ -143,14 +153,14 @@ def main() -> int:
         "note": "Synthetic legacy delta used only to prove the gate can fail.",
     }, indent=2), encoding="utf-8")
     gates = run([str(TOOLS / "rw_gates.py"),
-                 "--gates", str(ROOT / "validation" / "preregistered_gates.yaml"),
+                 "--gates", str(fixture_gates),
                  "--compare", str(REPORTS / "compare.locked_test.json"),
                  "--base-cost", str(REPORTS / "multilingual.locked_test.cost.json"),
                  "--fine-cost", str(REPORTS / "laya-uk-tech-v1.locked_test.cost.json"),
                  "--base-abstention", str(REPORTS / "multilingual.locked_test.abstention.json"),
                  "--fine-abstention", str(REPORTS / "laya-uk-tech-v1.locked_test.abstention.json"),
                  "--legacy", str(legacy),
-                 "--manifest", str(SPLIT / "split_manifest.json"),
+                 "--manifest", str(SPLIT / "split_manifest.json"), "--fixture-mode",
                  "--report", str(REPORTS / "gates.fixture.json")],
                 allow_codes=(0, 1))
     result = read(REPORTS / "gates.fixture.json")

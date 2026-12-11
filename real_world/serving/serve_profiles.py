@@ -23,6 +23,7 @@ with their own memory budget and accept the swap cost.
 from __future__ import annotations
 
 import argparse
+import ipaddress
 import json
 import os
 import sys
@@ -163,6 +164,14 @@ def main() -> int:
     ap.add_argument("--health-only", action="store_true",
                     help="build the router and print registration, then exit")
     args = ap.parse_args()
+
+    # This HTTP service has no authentication. Never expose it beyond loopback.
+    if args.host.lower() != "localhost":
+        try:
+            if not ipaddress.ip_address(args.host).is_loopback:
+                raise SystemExit("refusing non-loopback bind: this service has no authentication")
+        except ValueError as exc:
+            raise SystemExit("host must be localhost or a loopback IP address") from exc
 
     config = load_yaml(args.profiles)
     service = ProfileService(config)

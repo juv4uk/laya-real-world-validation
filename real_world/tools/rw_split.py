@@ -22,6 +22,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import random
 import sys
 from pathlib import Path
 from typing import Any, Dict, List, Mapping
@@ -121,7 +122,18 @@ def main() -> int:
     by_family: Dict[str, List[Mapping[str, Any]]] = {}
     for row in adjudicated:
         by_family.setdefault(str(row["family_id"]), []).append(row)
-    ordered = sorted(by_family, key=lambda fam: (_family_earliest(by_family[fam]), fam))
+    # Compare normalized UTC instants, not timestamp strings with arbitrary offsets.
+    # The registered seed is used only to order families with identical earliest times.
+    same_time: Dict[str, List[str]] = {}
+    for family, family_rows in by_family.items():
+        instant = datetime_from_iso(_family_earliest(family_rows)).isoformat()
+        same_time.setdefault(instant, []).append(family)
+    rng = random.Random(args.seed)
+    ordered: List[str] = []
+    for instant in sorted(same_time):
+        tied = sorted(same_time[instant])
+        rng.shuffle(tied)
+        ordered.extend(tied)
     assignment = allocate(ordered, args.test_frac, args.calibration_frac, args.validation_frac)
 
     out.mkdir(parents=True, exist_ok=True)

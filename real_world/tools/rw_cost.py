@@ -59,7 +59,7 @@ def _task_cost(rows: Sequence[Mapping[str, Any]], decisions: Sequence[Mapping[st
     review_total = 0
     missed_critical = []
     for row, decision in zip(rows, decisions):
-        outcome = decision["outcome"]
+        outcome = decision["task_outcomes"][task]["outcome"]
         correct = row["expected"][task] == row["pred"][task]
         confidence = float(decision["signals"]["confidence"][task])
         if outcome == "accepted":

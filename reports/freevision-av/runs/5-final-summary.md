@@ -59,8 +59,9 @@ Do not describe these as passed until evidence is captured.
 
 ## PR and repository state
 
-- Cleanup PR #14 has been merged into `master` as commit `fa4694c2b98b349d0caaac6a0ee4061a73aa007b`.
-- TUI fix PR #15 has been retargeted directly to `master`; it contains the constructor-order fix and supporting workflow/report changes without restoring generated build outputs.
-- The latest exact-PR-head Linux/Win64 workflow and fixture self-test passed before this documentation alignment. The documentation-only update triggers fresh CI.
+- Cleanup PR #14 was merged into `master` as commit `fa4694c2b98b349d0caaac6a0ee4061a73aa007b`.
+- TUI fix PR #15 was then merged into `master` as commit `d83a5fbfb040b18c5edf5bd523e9fe06004e5b1b`.
+- The exact-PR-head Linux/Win64 workflow passed: [run 48741746105](https://github.com/juv4uk/laya-real-world-validation/actions/runs/48741746105). The fixture infrastructure self-test passed: [run 48741745869](https://github.com/juv4uk/laya-real-world-validation/actions/runs/48741745869).
+- Both PRs are closed and merged. The merged TUI fix follows the cleanup commit and does not restore removed build artifacts.
 - This report supersedes inaccurate current-state statements in earlier intermediate notes. Run #1–#3 remain historical diagnostics; the Run #4 addendum and this Run #5 correction contain the established root cause and current verification scope.
 - Interactive keyboard/mouse/resize and backend-online `/load → /predict → /unload` validation remain open; do not describe TUI acceptance as complete until they pass.

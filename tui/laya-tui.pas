@@ -1153,6 +1153,7 @@ end;
 
 procedure TLayaApp.ShowLastJson;
 var
+  R: Objects.TRect;
   Dialog: PDialog;
   Scroll: PScrollBar;
   ListBox: PListBox;

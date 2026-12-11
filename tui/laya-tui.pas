@@ -8,7 +8,7 @@ uses
   {$IFDEF MSWINDOWS}Windows,{$ENDIF}
   Objects, UDrivers, UViews, UMenus, UDialogs, UApp,
   Classes, SysUtils, fphttpclient, fpjson, jsonparser,
-  StatusView, SchemaView;
+  StatusView in 'status.pas', SchemaView in 'schema_view.pas';
 
 const
   DEFAULT_API_URL = 'http://127.0.0.1:8765';
@@ -49,6 +49,7 @@ type
     FProfileDetailsText: UnicodeString;
     FLastQuestion: UnicodeString;
     FLastLabel: UnicodeString;
+    FLastRawJson: UnicodeString;
     FOnline: Boolean;
     constructor Init;
     destructor Done; virtual;
@@ -343,6 +344,9 @@ begin
   FLastStatus := 'Початкове підключення до локального backend...';
   FLastQuery := '';
   FResultText := '';
+  FLastRawJson := '';
+  FLastQuestion := '';
+  FLastLabel := '';
   FSelectedProfile := '';
   FDefaultProfile := '';
   FStartupLoadError := '';
@@ -480,7 +484,10 @@ var
 begin
   Lines := TStringList.Create;
   try
-    Lines.Text := UTF8Encode(FResultText);
+    if FLastRawJson = '' then
+      Lines.Add('Ще немає сирої JSON-відповіді /predict. Спочатку виконай прогноз.')
+    else
+      Lines.Text := UTF8Encode(FLastRawJson);
     ShowScrollableLines('Сирий JSON останньої відповіді', Lines);
   finally
     Lines.Free;
@@ -502,7 +509,7 @@ begin
       NewItem('~П~ро Vyshnia Terminal', '', kbNoKey, cmLayaAbout, hcNoContext,
       NewItem('~С~тан бекенду', '', kbNoKey, cmLayaStatus, hcNoContext,
       NewItem('С~х~ема запитань', '', kbNoKey, cmLayaSchema, hcNoContext,
-      NewItem('Сирий ~J~SON відповіді', '', kbNoKey, cmLayaRawJson, hcNoContext,
+      NewItem('Сирий ~J~SON відповіді', '', kbF8, cmLayaRawJson, hcNoContext,
       NewItem('~В~ихід', '', kbAltX, cmQuit, hcNoContext, nil)))))),
     NewSubMenu('~М~одель', hcNoContext,
       NewMenu(
@@ -533,7 +540,8 @@ begin
       NewStatusKey('~F4~ Модель', kbF4, cmLayaSelect,
       NewStatusKey('~F5~ Завантажити', kbF5, cmLayaLoad,
       NewStatusKey('~F6~ Вивантажити', kbF6, cmLayaUnload,
-      NewStatusKey('~Alt-X~ Вихід', kbAltX, cmQuit, nil)))))),
+      NewStatusKey('~F8~ Сирий JSON', kbF8, cmLayaRawJson,
+      NewStatusKey('~Alt-X~ Вихід', kbAltX, cmQuit, nil))))))),
       nil)));
 end;
 
@@ -855,16 +863,6 @@ begin
       if (Items <> nil) and (Items.JSONType = jtBoolean) then
         FAutoTaskDetection := Items.AsBoolean;
       FProfileDetailsText := ProfileDetailsText(Data);
-      FLastQuestion := '';
-      FLastLabel := '';
-      Items := FindData(Data, 'questions');
-      if (Items <> nil) and (Items.JSONType = jtObject) then
-        if TJSONObject(Items).Count > 0 then
-        begin
-          FLastQuestion := UnicodeString(TJSONObject(Items).Names[0]);
-          if TJSONObject(Items).Items[0].JSONType = jtString then
-            FLastLabel := UnicodeString(TJSONObject(Items).Items[0].AsString);
-        end;
       FStartupLoadError := JsonText(Data, 'load_error', '');
       FOnline := True;
       if FStartupLoadError <> '' then
@@ -1020,6 +1018,7 @@ begin
   except
     on E: Exception do
     begin
+      RefreshBackend;
       FLastStatus := 'Помилка завантаження: ' + UnicodeString(E.Message);
       UpdateInfo;
     end;
@@ -1076,6 +1075,9 @@ var
   Request: TJSONObject;
   Raw: UTF8String;
   Stage: UnicodeString;
+  StartTick, ElapsedMs: QWord;
+  PredictionDetails: TStringList;
+  DomainAnswer: TJSONData;
 begin
   if not FOnline then
   begin
@@ -1135,6 +1137,9 @@ begin
   FLastQuery := Query;
   UpdateQueryView;
   FResultText := '';
+  FLastRawJson := '';
+  FLastQuestion := '';
+  FLastLabel := '';
   UpdateResultView;
 
   Stage := 'підготовка запиту';
@@ -1165,7 +1170,10 @@ begin
         Request.Add('questions', ParseJson(UTF8String(Questions.AsJSON)));
 
         Stage := 'HTTP POST /predict';
+        StartTick := GetTickCount64;
         Raw := HttpPost('/predict', UTF8String(UTF8Encode(Request.AsJSON)));
+        ElapsedMs := GetTickCount64 - StartTick;
+        FLastRawJson := UnicodeString(Raw);
       finally
         Request.Free;
       end;
@@ -1188,6 +1196,9 @@ begin
       if Answers.JSONType <> jtObject then
         raise Exception.Create('Поле answers має неочікуваний формат');
       Routing := FindData(ResponseData, 'routing');
+      DomainAnswer := FindData(Answers, 'domain');
+      FLastQuestion := 'domain';
+      FLastLabel := JsonText(DomainAnswer, 'choice', '');
 
       Stage := 'формування результату: domain';
       ResultText := 'Профіль: ' + Profile + #13#10 +
@@ -1198,6 +1209,16 @@ begin
       ResultText := ResultText + #13#10#13#10 +
         TaskSummary('МЕХАНІЗМ ЗБОЮ', FindData(Answers, 'failure')) + #13#10#13#10 +
         'Це прогноз моделі, а не підтверджений діагноз.';
+
+      Stage := 'формування деталей прогнозу';
+      PredictionDetails := BuildPredictionLines(UTF8Encode(Profile),
+        Int64(ElapsedMs), Length(Raw));
+      try
+        ResultText := ResultText + #13#10#13#10 +
+          UTF8Decode(PredictionDetails.Text);
+      finally
+        PredictionDetails.Free;
+      end;
     finally
       Stage := 'звільнення JSON-відповіді';
       ResponseData.Free;

@@ -79,6 +79,11 @@ begin
         Result := 'так'
       else
         Result := 'ні';
+    jtString:
+      if Value.AsString = '' then
+        Result := '—'
+      else
+        Result := UnicodeString(Value.AsString);
     jtArray:
       begin
         Result := '';

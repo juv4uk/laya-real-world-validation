@@ -7,7 +7,7 @@ uses
   {$IFDEF UNIX}fpwidestring,{$ENDIF}
   {$IFDEF MSWINDOWS}Windows,{$ENDIF}
   Objects, UDrivers, UViews, UMenus, UDialogs, UApp,
-  Classes, SysUtils, fphttpclient, fpjson, jsonparser;
+  Classes, SysUtils, fphttpclient, fpjson, jsonparser, status, schema_view;
 
 const
   DEFAULT_API_URL = 'http://127.0.0.1:8765';
@@ -19,13 +19,17 @@ const
   cmLayaAbout = 1105;
   cmLayaSelect = 1106;
   cmLayaCopy = 1107;
+  cmLayaRawJson = 1108;
+  cmLayaSchema = 1109;
+  cmLayaProfileDetails = 1110;
 
 type
   TLayaApp = object(TApplication)
     FProfiles: TStringList;
     FLoaded: TStringList;
     FProfileList: PListBox;
-    FInfoView: PStaticText;
+    FHealthList: PListBox;
+    FLoadErrorView: PStaticText;
     FPromptList: PListBox;
     FResultList: PListBox;
     FPromptWrapWidth: Integer;
@@ -39,6 +43,13 @@ type
     FStartupLoadError: UnicodeString;
     FDevice: UnicodeString;
     FOnline: Boolean;
+    FHealthJson: UTF8String;
+    FSchemaJson: UTF8String;
+    FLastRawJson: UTF8String;
+    FLastAnswersJson: UTF8String;
+    FLastPredictProfile: UnicodeString;
+    FLastPredictDurationMs: QWord;
+    FLastPredictBytes: SizeInt;
     constructor Init;
     destructor Done; virtual;
     procedure InitMenuBar; virtual;
@@ -52,6 +63,11 @@ type
     procedure UpdateQueryView;
     procedure UpdateResultView;
     procedure CopyAnswer;
+    procedure ShowRawJson;
+    procedure ShowSchema;
+    procedure ShowProfileDetails;
+    procedure ShowListDialog(const Title: UnicodeString;
+      Items: PUnicodeStringCollection);
     function SelectedProfile: UnicodeString;
     procedure LoadSelectedProfile;
     procedure UnloadSelectedProfile;
@@ -263,6 +279,65 @@ begin
   Inc(ItemCount);
 end;
 
+function BuildTextLines(const Value: UnicodeString;
+  MaxWidth: Integer): PUnicodeStringCollection;
+var
+  Items: PUnicodeStringCollection;
+  Remaining, Part: UnicodeString;
+  I, StartAt, Count, BreakAt: Integer;
+begin
+  Items := New(PUnicodeStringCollection, Init(32, 16));
+  if Items = nil then
+    Exit(nil);
+  if MaxWidth < 16 then
+    MaxWidth := 16;
+  Count := 0;
+  StartAt := 1;
+  I := 1;
+  while I <= Length(Value) do
+  begin
+    if (Value[I] = #10) or (Value[I] = #13) then
+    begin
+      Remaining := Copy(Value, StartAt, I - StartAt);
+      while Length(Remaining) > MaxWidth do
+      begin
+        BreakAt := MaxWidth;
+        if (BreakAt < Length(Remaining)) and
+          (Ord(Remaining[BreakAt]) >= $D800) and
+          (Ord(Remaining[BreakAt]) <= $DBFF) then
+          Dec(BreakAt);
+        Part := Copy(Remaining, 1, BreakAt);
+        Items^.AtInsert(Count, Part);
+        Inc(Count);
+        Delete(Remaining, 1, BreakAt);
+      end;
+      Items^.AtInsert(Count, Remaining);
+      Inc(Count);
+      if (Value[I] = #13) and (I < Length(Value)) and
+        (Value[I + 1] = #10) then
+        Inc(I);
+      StartAt := I + 1;
+    end;
+    Inc(I);
+  end;
+
+  Remaining := Copy(Value, StartAt, Length(Value) - StartAt + 1);
+  while Length(Remaining) > MaxWidth do
+  begin
+    BreakAt := MaxWidth;
+    if (BreakAt < Length(Remaining)) and
+      (Ord(Remaining[BreakAt]) >= $D800) and
+      (Ord(Remaining[BreakAt]) <= $DBFF) then
+      Dec(BreakAt);
+    Part := Copy(Remaining, 1, BreakAt);
+    Items^.AtInsert(Count, Part);
+    Inc(Count);
+    Delete(Remaining, 1, BreakAt);
+  end;
+  Items^.AtInsert(Count, Remaining);
+  Result := Items;
+end;
+
 {$IFDEF MSWINDOWS}
 function CopyUnicodeToClipboard(const Value: UnicodeString): Boolean;
 var
@@ -320,7 +395,8 @@ begin
   FProfiles := TStringList.Create;
   FLoaded := TStringList.Create;
   FProfileList := nil;
-  FInfoView := nil;
+  FHealthList := nil;
+  FLoadErrorView := nil;
   FPromptList := nil;
   FResultList := nil;
   FPromptWrapWidth := 70;
@@ -334,6 +410,13 @@ begin
   FStartupLoadError := '';
   FDevice := '—';
   FOnline := False;
+  FHealthJson := '';
+  FSchemaJson := '';
+  FLastRawJson := '';
+  FLastAnswersJson := '';
+  FLastPredictProfile := '';
+  FLastPredictDurationMs := 0;
+  FLastPredictBytes := 0;
   BuildWorkspace;
   RefreshBackend;
 end;
@@ -383,19 +466,23 @@ begin
   R.A.Y := R.B.Y - 1;
   New(StatusLine, Init(R,
     NewStatusDef(0, $FFFF,
-      NewStatusKey('~F2~ Оновити', kbF2, cmLayaRefresh,
+      NewStatusKey('~F2~ Стан', kbF2, cmLayaRefresh,
       NewStatusKey('~F3~ Запит', kbF3, cmLayaAsk,
       NewStatusKey('~F4~ Модель', kbF4, cmLayaSelect,
-      NewStatusKey('~F5~ Завантажити', kbF5, cmLayaLoad,
-      NewStatusKey('~F6~ Вивантажити', kbF6, cmLayaUnload,
-      NewStatusKey('~Alt-X~ Вихід', kbAltX, cmQuit, nil)))))),
+      NewStatusKey('~F5~ +', kbF5, cmLayaLoad,
+      NewStatusKey('~F6~ -', kbF6, cmLayaUnload,
+      NewStatusKey('~F7~ Копія', kbF7, cmLayaCopy,
+      NewStatusKey('~F8~ JSON', kbF8, cmLayaRawJson,
+      NewStatusKey('~F9~ Схема', kbF9, cmLayaSchema,
+      NewStatusKey('~F10~ Мета', kbF10, cmLayaProfileDetails,
+      NewStatusKey('~Alt-X~ Вихід', kbAltX, cmQuit, nil)))))))))),
       nil)));
 end;
 
 procedure TLayaApp.BuildWorkspace;
 var
   R, ScreenRect: Objects.TRect;
-  ProfileScroll, PromptScroll, ResultScroll: PScrollBar;
+  ProfileScroll, HealthScroll, PromptScroll, ResultScroll: PScrollBar;
   ScreenWidth, ScreenHeight, WindowWidth, WindowHeight: Integer;
   ContentRight, ContentBottom, ButtonTop, ButtonWidth, X: Integer;
 begin
@@ -441,28 +528,36 @@ begin
   R.Assign(30, 2, ContentRight, 3);
   FMainWindow^.Insert(New(PStaticText, Init(R, 'СТАН BACKEND')));
 
+  R.Assign(ContentRight, 3, ContentRight + 1, 8);
+  HealthScroll := New(PScrollBar, Init(R));
   R.Assign(30, 3, ContentRight, 8);
-  FInfoView := New(PStaticText, Init(R, 'Backend ще не перевірено.'));
-  FMainWindow^.Insert(FInfoView);
+  FHealthList := New(PListBox, Init(R, 1, HealthScroll));
+  FMainWindow^.Insert(HealthScroll);
+  FMainWindow^.Insert(FHealthList);
 
-  R.Assign(2, 8, ContentRight, 9);
+  // Keep the load error in a fixed, always-visible row; never bury it in a log.
+  R.Assign(2, 8, ContentRight, 10);
+  FLoadErrorView := New(PStaticText, Init(R, 'Помилка завантаження: NOT_AVAILABLE'));
+  FMainWindow^.Insert(FLoadErrorView);
+
+  R.Assign(2, 10, ContentRight, 11);
   FMainWindow^.Insert(New(PStaticText, Init(R, 'ОСТАННІЙ ЗАПИТ')));
 
-  R.Assign(ContentRight, 9, ContentRight + 1, 12);
+  R.Assign(ContentRight, 11, ContentRight + 1, 13);
   PromptScroll := New(PScrollBar, Init(R));
-  R.Assign(2, 9, ContentRight, 12);
+  R.Assign(2, 11, ContentRight, 13);
   FPromptList := New(PListBox, Init(R, 1, PromptScroll));
   FMainWindow^.Insert(PromptScroll);
   FMainWindow^.Insert(FPromptList);
   FPromptWrapWidth := ContentRight - 5;
 
-  R.Assign(2, 12, ContentRight, 13);
+  R.Assign(2, 13, ContentRight, 14);
   FMainWindow^.Insert(New(PStaticText, Init(R,
-    'ВІДПОВІДЬ МОДЕЛІ  |  F7 — копіювати  |  PgUp/PgDn — гортати')));
+    'ВІДПОВІДЬ МОДЕЛІ  |  F7 — копіювати  |  F8 — сирий JSON  |  PgUp/PgDn — гортати')));
 
-  R.Assign(ContentRight, 13, ContentRight + 1, ButtonTop);
+  R.Assign(ContentRight, 14, ContentRight + 1, ButtonTop);
   ResultScroll := New(PScrollBar, Init(R));
-  R.Assign(2, 13, ContentRight, ButtonTop);
+  R.Assign(2, 14, ContentRight, ButtonTop);
   FResultList := New(PListBox, Init(R, 1, ResultScroll));
   FMainWindow^.Insert(ResultScroll);
   FMainWindow^.Insert(FResultList);
@@ -530,33 +625,36 @@ end;
 
 procedure TLayaApp.UpdateInfo;
 var
-  S: UnicodeString;
+  HealthData: TJSONData;
+  HealthItems: PUnicodeStringCollection;
 begin
-  S := 'API: ' + UnicodeString(ApiUrl) + #13#10;
-  if FOnline then
-    S := S + 'Стан: ONLINE  |  GPU/CPU: ' + FDevice + #13#10
-  else
-    S := S + 'Стан: OFFLINE' + #13#10;
+  HealthData := nil;
+  try
+    if FHealthJson <> '' then
+      HealthData := ParseJson(FHealthJson);
 
-  if FSelectedProfile = '' then
-    S := S + 'Модель: не вибрана' + #13#10
-  else
-  begin
-    S := S + 'Модель: ' + FSelectedProfile;
-    if ContainsName(FLoaded, FSelectedProfile) then
-      S := S + ' [завантажена]'
-    else
-      S := S + ' [не завантажена]';
-    S := S + #13#10;
+    if FHealthList <> nil then
+    begin
+      HealthItems := BuildHealthLines(HealthData, UnicodeString(ApiUrl),
+        FLastStatus, FOnline);
+      if HealthItems <> nil then
+      begin
+        FHealthList^.NewList(HealthItems);
+        FHealthList^.FocusItemNum(0);
+        FHealthList^.DrawView;
+      end;
+    end;
+
+    if FLoadErrorView <> nil then
+    begin
+      FLoadErrorView^.Text := BuildLoadErrorText(HealthData, FOnline);
+      FLoadErrorView^.DrawView;
+    end;
+  finally
+    if HealthData <> nil then
+      HealthData.Free;
   end;
 
-  S := S + 'Статус: ' + FLastStatus;
-
-  if FInfoView <> nil then
-  begin
-    FInfoView^.Text := S;
-    FInfoView^.DrawView;
-  end;
   UpdateQueryView;
   UpdateResultView;
 end;
@@ -693,6 +791,7 @@ begin
         for I := 0 to TJSONArray(Items).Count - 1 do
           FLoaded.Add(TJSONArray(Items).Items[I].AsString);
 
+      FHealthJson := UTF8String(Data.AsJSON);
       FDevice := JsonText(Data, 'device', 'невідомо');
       FDefaultProfile := JsonText(Data, 'default_profile', '');
       FStartupLoadError := JsonText(Data, 'load_error', '');
@@ -714,6 +813,7 @@ begin
   except
     on E: Exception do
     begin
+      FHealthJson := '';
       FDevice := '—';
       FLastStatus := 'Backend недоступний: ' + UnicodeString(E.Message);
     end;
@@ -906,6 +1006,7 @@ var
   Request: TJSONObject;
   Raw: UTF8String;
   Stage: UnicodeString;
+  PredictStartedAt: QWord;
 begin
   if not FOnline then
   begin
@@ -981,6 +1082,7 @@ begin
       if SchemaResponse.JSONType <> jtObject then
         raise Exception.Create('Schema-відповідь має бути JSON-об’єктом');
 
+      FSchemaJson := UTF8String(SchemaResponse.AsJSON);
       Questions := FindData(SchemaResponse, 'questions');
       if Questions = nil then
         raise Exception.Create('Backend не повернув canonical questions schema');
@@ -995,7 +1097,12 @@ begin
         Request.Add('questions', ParseJson(UTF8String(Questions.AsJSON)));
 
         Stage := 'HTTP POST /predict';
+        PredictStartedAt := GetTickCount64;
         Raw := HttpPost('/predict', UTF8String(UTF8Encode(Request.AsJSON)));
+        FLastPredictDurationMs := GetTickCount64 - PredictStartedAt;
+        FLastPredictBytes := Length(Raw);
+        FLastRawJson := Raw;
+        FLastPredictProfile := Profile;
       finally
         Request.Free;
       end;
@@ -1017,10 +1124,13 @@ begin
         raise Exception.Create('У відповіді відсутнє поле answers');
       if Answers.JSONType <> jtObject then
         raise Exception.Create('Поле answers має неочікуваний формат');
+      FLastAnswersJson := UTF8String(Answers.AsJSON);
       Routing := FindData(ResponseData, 'routing');
 
       Stage := 'формування результату: domain';
       ResultText := 'Профіль: ' + Profile + #13#10 +
+        'Час /predict: ' + IntToStr(Int64(FLastPredictDurationMs)) + ' ms' +
+        '  |  Розмір JSON: ' + IntToStr(FLastPredictBytes) + ' байт' + #13#10 +
         'Маршрут: ' + JsonText(Routing, 'model', '—') + #13#10#13#10 +
         TaskSummary('ПІДСИСТЕМА', FindData(Answers, 'domain'));
 
@@ -1050,6 +1160,113 @@ begin
   end;
 end;
 
+procedure TLayaApp.ShowListDialog(const Title: UnicodeString;
+  Items: PUnicodeStringCollection);
+var
+  R: Objects.TRect;
+  Dialog: PDialog;
+  Scroll: PScrollBar;
+  ListBox: PListBox;
+begin
+  if Items = nil then
+    Exit;
+
+  R.Assign(2, 1, 78, 23);
+  Dialog := New(PDialog, Init(R, Title));
+  if Dialog = nil then
+  begin
+    Dispose(Items, Done);
+    Exit;
+  end;
+
+  R.Assign(73, 2, 74, 20);
+  Scroll := New(PScrollBar, Init(R));
+  R.Assign(2, 2, 73, 20);
+  ListBox := New(PListBox, Init(R, 1, Scroll));
+  Dialog^.Insert(Scroll);
+  Dialog^.Insert(ListBox);
+  ListBox^.NewList(Items);
+
+  R.Assign(33, 20, 45, 22);
+  Dialog^.Insert(New(PButton, Init(R, '~З~акрити', cmOK, bfDefault)));
+  Desktop^.ExecView(Dialog);
+  Dispose(Dialog, Done);
+end;
+
+procedure TLayaApp.ShowRawJson;
+var
+  RawText: UnicodeString;
+  Items: PUnicodeStringCollection;
+begin
+  if FLastRawJson = '' then
+  begin
+    FLastStatus := 'Сирий JSON з’явиться після першого успішного прогнозу. (F8)';
+    UpdateInfo;
+    Exit;
+  end;
+
+  RawText := UTF8Decode(FLastRawJson);
+  Items := BuildTextLines(RawText, 68);
+  ShowListDialog('Сирий JSON останнього /predict', Items);
+end;
+
+procedure TLayaApp.ShowSchema;
+var
+  SchemaData, Answers: TJSONData;
+  Items: PUnicodeStringCollection;
+begin
+  SchemaData := nil;
+  Answers := nil;
+  try
+    if FSchemaJson = '' then
+      FSchemaJson := HttpGet('/schema');
+    SchemaData := ParseJson(FSchemaJson);
+    if FLastAnswersJson <> '' then
+      Answers := ParseJson(FLastAnswersJson);
+
+    Items := BuildSchemaLines(SchemaData, Answers);
+    ShowListDialog('Канонічна схема GET /schema', Items);
+  except
+    on E: Exception do
+    begin
+      FLastStatus := 'Не вдалося відкрити /schema: ' + UnicodeString(E.Message);
+      UpdateInfo;
+    end;
+  end;
+  if Answers <> nil then
+    Answers.Free;
+  if SchemaData <> nil then
+    SchemaData.Free;
+end;
+
+procedure TLayaApp.ShowProfileDetails;
+var
+  HealthData: TJSONData;
+  Items: PUnicodeStringCollection;
+begin
+  HealthData := nil;
+  try
+    if FHealthJson = '' then
+    begin
+      FLastStatus := 'Метадані профілів недоступні: backend offline.';
+      UpdateInfo;
+      Exit;
+    end;
+    HealthData := ParseJson(FHealthJson);
+    Items := BuildProfileDetailLines(HealthData);
+    ShowListDialog('Метадані всіх профілів з /health', Items);
+  except
+    on E: Exception do
+    begin
+      FLastStatus := 'Не вдалося відкрити метадані профілів: ' +
+        UnicodeString(E.Message);
+      UpdateInfo;
+    end;
+  end;
+  if HealthData <> nil then
+    HealthData.Free;
+end;
+
 procedure TLayaApp.ShowAbout;
 begin
   FResultText := '';
@@ -1075,6 +1292,9 @@ begin
       cmLayaAsk: AskModel;
       cmLayaAbout: ShowAbout;
       cmLayaCopy: CopyAnswer;
+      cmLayaRawJson: ShowRawJson;
+      cmLayaSchema: ShowSchema;
+      cmLayaProfileDetails: ShowProfileDetails;
       else
         Exit;
     end;

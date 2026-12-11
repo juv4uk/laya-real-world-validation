@@ -195,6 +195,9 @@ end;
 
 constructor TLayaApp.Init;
 begin
+  // Free Vision's inherited TObject.Init clears object data fields.
+  // Initialize TLayaApp-owned fields only after the inherited constructor.
+  inherited Init;
   FProfiles := TStringList.Create;
   FLoaded := TStringList.Create;
   FProfileList := nil;
@@ -203,7 +206,6 @@ begin
   FLastStatus := 'Початкове підключення до локального backend...';
   FDevice := '—';
   FOnline := False;
-  inherited Init;
   BuildWorkspace;
   RefreshBackend;
 end;
@@ -309,6 +311,8 @@ var
   DisplayName: UnicodeString;
 begin
   if FProfileList = nil then
+    Exit;
+  if FProfiles.Count = 0 then
     Exit;
 
   List := New(PUnicodeStringCollection, Init(FProfiles.Count + 1, 4));

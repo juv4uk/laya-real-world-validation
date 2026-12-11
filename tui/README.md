@@ -2,6 +2,8 @@
 
 Локальний текстовий інтерфейс Laya на Free Pascal, побудований на **Free Vision Unicode** — Turbo Vision-сумісному TUI-фреймворку, який використовує і текстова IDE Free Pascal.
 
+Для українського Unicode TUI потрібен FPC **3.3.1 або новіший trunk**, який містить Unicode-модулі Free Vision (UDrivers, UViews, UMenus, UDialogs, UApp). Старий пакет Free Vision із FPC 3.2.2 містить класичні модулі без Unicode-префікса; з ним ця програма не збирається.
+
 ## Архітектура
 
 TUI — тонкий клієнт. Він не імпортує Python, не копіює класифікаційну таксономію і не завантажує ваги самостійно.
@@ -17,23 +19,28 @@ max_loaded=1 зберігається: одночасно резидентний
 
 ## Збірка у Windows
 
-Потрібен Free Pascal із Free Vision package. Якщо пакет уже встановлений разом із компілятором, достатньо:
-
-    .\tui\build.ps1
-
-Для збірки без попередньо встановлених FV units скрипт також перевіряє стандартний шлях fpcupdeluxe:
+Потрібен Free Pascal 3.3.1 із Free Vision Unicode. У твоєму fpcupdeluxe вихідні коди лежать у:
 
     C:\fpcupdeluxe\fpcsrc\packages\fv\src
 
-Якщо він існує, вихідні .pas та .inc Free Vision додаються до пошуку компілятора. Це використовує джерела FPC, а не копіює їх у репозиторій.
+Збірка:
+
+    .\tui\build.ps1
+
+Скрипт автоматично додає шлях до вихідного Free Vision, якщо він знайдений. Якщо потрібен інший шлях:
+
+    .\tui\build.ps1 -FpcSourceRoot D:\fpcupdeluxe\fpcsrc
+
+Переважний варіант — використовувати встановлені Free Vision units відповідної версії FPC; вихідні коди є резервним механізмом компілятора.
 
 ## Збірка у Linux
 
-Потрібні FPC, FCL/HTTP/JSON units і пакет Free Vision:
+CI встановлює офіційний FPC 3.3.1 snapshot і збирає з його Unicode Free Vision units. Для локального встановлення потрібен еквівалентний FPC trunk snapshot:
 
-    sudo apt-get install fp-compiler fp-units-fcl fp-units-net fp-units-fv
-    mkdir -p tui/bin tui/build
+    fpc -iV
     fpc -B -FEtui/bin -FUtui/build -otui-laya tui/laya-tui.pas
+
+Не підмінюй Unicode Free Vision модулями Drivers/Views/Menus/Dialogs/App з FPC 3.2.2.
 
 ## Запуск
 

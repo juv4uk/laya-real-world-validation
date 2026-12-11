@@ -198,9 +198,10 @@ assert "ShowLinesDialog" in tui and "New(PScrollBar" in tui and "New(PListBox" i
 )
 
 # 12. Every profile metadata field, including source, must be rendered.
-assert "JsonText(Entry, 'source'" in status_src, "profile source is not displayed"
-assert "JsonText(Entry, 'role'" in status_src
-assert "JsonText(Entry, 'description'" in status_src
+assert "ApiFieldText(Entry, 'source')" in status_src, "profile source is not displayed"
+assert "ApiFieldText(Entry, 'role')" in status_src
+assert "ApiFieldText(Entry, 'description')" in status_src
+assert "ApiFieldText" in status_src, "missing API fields must be rendered as NOT_VERIFIED"
 assert "EnabledValue.JSONType <> jtBoolean" in status_src
 assert "[NOT_VERIFIED]" in status_src and "enabled: NOT_VERIFIED" in status_src
 
@@ -238,5 +239,27 @@ assert _ask_model.index("RefreshBackend;") < _ask_model.index(
 
 # 18. Each push must get its own build; do not add a cancelling concurrency group.
 assert "concurrency:" not in workflow
+
+# 19. The health view prioritizes errors and never invents absent API values.
+assert status_src.index("FactLine('!!! Помилка'") < status_src.index("FactLine('Пристрій'")
+assert "LoadedCount := 'NOT_VERIFIED'" in status_src
+assert "ApiFieldText(Data, 'max_loaded')" in status_src
+assert "ApiFieldText(Data, 'auto_load_default')" in status_src
+assert "ApiFieldText(Data, 'auto_task_detection')" in status_src
+assert "ApiFieldText(Data, 'requests_total')" in status_src
+assert "ApiFieldText(Data, 'requests_failed')" in status_src
+
+# 20. Preserve fractional server response milliseconds, locale independently.
+assert "FloatToStrF(Last.AsFloat, ffFixed, 8, 1, Settings)" in status_src
+assert "Settings.DecimalSeparator := '.'" in status_src
+
+# 21. FPC 3.3.1 runs model-free formatter tests on both CI targets.
+view_test_path = ROOT / "tui" / "test_status_views.pas"
+view_test = view_test_path.read_text(encoding="utf-8")
+assert "SchemaLabelCount(Schema, 'domain') <> 6" in view_test
+assert "SchemaLabelCount(Schema, 'failure') <> 8" in view_test
+assert "12.5 мс" in view_test
+assert "tui/test_status_views.pas" in workflow
+assert workflow.count("test-status-views") >= 2
 
 print("TUI completeness contract: OK")

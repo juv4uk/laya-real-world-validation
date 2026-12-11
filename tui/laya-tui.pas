@@ -351,6 +351,29 @@ begin
   FProfiles.Free;
 end;
 
+function ShouldUseAsciiBrand: Boolean;
+{$IFNDEF MSWINDOWS}
+var
+  LocaleValue, TermValue: string;
+{$ENDIF}
+begin
+  // Use Braille only on a known UTF-8 host; font glyph coverage still needs
+  // the explicit VYSHNIA_BRAND=ascii / --brand-ascii override.
+  {$IFDEF MSWINDOWS}
+  Result := GetEnvironmentVariable('WT_SESSION') = '';
+  {$ELSE}
+  LocaleValue := GetEnvironmentVariable('LC_ALL');
+  if LocaleValue = '' then
+    LocaleValue := GetEnvironmentVariable('LC_CTYPE');
+  if LocaleValue = '' then
+    LocaleValue := GetEnvironmentVariable('LANG');
+  LocaleValue := UpperCase(LocaleValue);
+  TermValue := LowerCase(Trim(GetEnvironmentVariable('TERM')));
+  Result := not (((Pos('UTF-8', LocaleValue) > 0) or
+    (Pos('UTF8', LocaleValue) > 0)) and
+    (TermValue <> '') and (TermValue <> 'dumb'));
+  {$ENDIF}
+end;
 function BrandMenuCaption: UnicodeString;
 begin
   if UseAsciiBrand then
@@ -1097,9 +1120,15 @@ end;
 procedure ParseArguments;
 var
   I: Integer;
+  BrandMode: string;
 begin
   ApiUrl := DEFAULT_API_URL;
-  UseAsciiBrand := LowerCase(GetEnvironmentVariable('VYSHNIA_BRAND')) = 'ascii';
+  BrandMode := LowerCase(Trim(GetEnvironmentVariable('VYSHNIA_BRAND')));
+  UseAsciiBrand := ShouldUseAsciiBrand;
+  if BrandMode = 'ascii' then
+    UseAsciiBrand := True
+  else if (BrandMode = 'braille') or (BrandMode = 'unicode') then
+    UseAsciiBrand := False;
   I := 1;
   while I <= ParamCount do
   begin
@@ -1133,6 +1162,8 @@ begin
     begin
       WriteLn('Usage: LayaTui [--url http://127.0.0.1:8765] [--brand-ascii|--brand-braille]');
       WriteLn('       LayaTui --brand-selftest');
+      WriteLn('Auto: Braille in Windows Terminal or UTF-8 Linux terminal; ASCII otherwise.');
+      WriteLn('VYSHNIA_BRAND=ascii|braille overrides auto mode.');
       Halt(0);
     end;
     Inc(I);

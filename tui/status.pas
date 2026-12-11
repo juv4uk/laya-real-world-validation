@@ -14,7 +14,7 @@ unit status;
 interface
 
 uses
-  SysUtils, fpjson;
+  Classes, SysUtils, fpjson;
 
 var
   { Коли True, панель не використовує жодного не-ASCII гліфа.

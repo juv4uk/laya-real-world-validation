@@ -31,6 +31,6 @@ for required in (
     assert required in tui, f"missing Free Vision TUI contract token: {required}"
 
 workflow = (ROOT / ".github" / "workflows" / "laya-tui-build.yml").read_text(encoding="utf-8")
-assert "fp-units-fv" in workflow, "CI must install Free Vision units"
+assert "fpc-3.3.1.x86_64-linux.tar.gz" in workflow, "CI must install the FPC 3.3.1 Unicode Free Vision toolchain"
 
 print("Free Vision TUI/backend source contract: PASS")

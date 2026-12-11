@@ -20,6 +20,45 @@ const
   cmLayaSelect = 1106;
   cmLayaCopy = 1107;
 
+  // Бренд-знак Vyshnia: вишня на торті.
+  //
+  //   (o)
+  //
+  // Дужки читаються як поверхня торта, `o` — як вишня на ній. Знак
+  // складається з трьох символів і є ЧИСТИМ ASCII: жодного ризику
+  // tofu-квадрата в будь-якому шрифті чи терміналі. Саме тому окремий
+  // текстовий fallback тут не потрібен — основний знак уже текстовий.
+  //
+  // Меню-бар Free Vision має висоту один рядок (`R.B.Y := R.A.Y + 1`),
+  // тому багаторядковий піксельний малюнок там фізично не розміщується.
+  // Цей знак обходить обмеження: він не малює торт, а позначає його.
+  BRAND_MARK = '(o)';
+  // Попередній знак лишається доступним для порівняння та відкату.
+  BRAND_MARK_LEGACY = 'o-o';
+
+  // Справжній текстовий рендеринг знака для вікна «Про Vyshnia Terminal».
+  // У меню-барі вміщується лише триклітинний знак, тому повний малюнок
+  // живе тут — у діалозі, де є місце на десять рядків.
+  // Чистий ASCII: жодної залежності від шрифту.
+  ABOUT_ART =
+    '        .-.' +
+    #13#10 +
+    '       ( o )' +
+    #13#10 +
+    '        `-''' +
+    #13#10 +
+    '      _.-''-._' +
+    #13#10 +
+    '    .''       ''.' +
+    #13#10 +
+    '   /===========\' +
+    #13#10 +
+    '   |  Vyshnia  |' +
+    #13#10 +
+    '   |  Terminal |' +
+    #13#10 +
+    '   |___________|';
+
 type
   TLayaApp = object(TApplication)
     FProfiles: TStringList;
@@ -61,6 +100,7 @@ type
 
 var
   ApiUrl: string;
+  BrandMark: string;
   MyApp: TLayaApp;
 
 function FindData(Parent: TJSONData; const Key: string): TJSONData;
@@ -354,8 +394,11 @@ begin
   R.B.Y := R.A.Y + 1;
 
   // The brand menu is the leftmost item, like the Apple menu in macOS.
-  // Keep the mark ASCII-only so it remains readable in Windows Terminal.
-  Items := NewSubMenu('o-o ~V~yshnia', hcNoContext,
+  // BrandMark is the cherry-on-the-cake sign `(o)`; it is pure ASCII, so it
+  // renders in every terminal without a fallback path. The menu shows the
+  // mark alone — the full art lives in the About dialog.
+  // Лише знак, без підпису — як яблуко в меню macOS.
+  Items := NewSubMenu(BrandMark, hcNoContext,
     NewMenu(
       NewItem('~П~ро Vyshnia Terminal', '', kbNoKey, cmLayaAbout, hcNoContext,
       NewItem('~В~ихід', '', kbAltX, cmQuit, hcNoContext, nil))),
@@ -1051,14 +1094,49 @@ begin
 end;
 
 procedure TLayaApp.ShowAbout;
+var
+  R, DesktopRect: Objects.TRect;
+  Dialog: PDialog;
+  Info: UnicodeString;
+  W, H, X, Y, ArtX: Integer;
 begin
-  FResultText := '';
-  FLastStatus :=
-    'Vyshnia Terminal — локальна консоль Laya' + #13#10 +
-    'Інтерфейс: Vyshnia / Free Vision Unicode / Free Pascal' + #13#10 +
-    'Backend: локальний Python/Laya API' + #13#10 +
+  // Справжній малюнок знака живе тут, а не в меню-барі: у меню-барі
+  // вміщується лише триклітинний знак, а тут є місце на десять рядків.
+  Desktop^.GetExtent(DesktopRect);
+  W := 64;
+  H := 22;
+  X := DesktopRect.A.X + ((DesktopRect.B.X - DesktopRect.A.X) - W) div 2;
+  Y := DesktopRect.A.Y + ((DesktopRect.B.Y - DesktopRect.A.Y) - H) div 2;
+  if X < DesktopRect.A.X then
+    X := DesktopRect.A.X;
+  if Y < DesktopRect.A.Y then
+    Y := DesktopRect.A.Y;
+
+  R.Assign(X, Y, X + W, Y + H);
+  Dialog := New(PDialog, Init(R, 'Про Vyshnia Terminal'));
+  if Dialog = nil then
+    Exit;
+
+  // Малюнок центруємо: він — головне у цьому вікні.
+  ArtX := 3 + ((W - 6) - 15) div 2;
+  R.Assign(ArtX, 2, ArtX + 15, 11);
+  Dialog^.Insert(New(PStaticText, Init(R, UnicodeString(ABOUT_ART))));
+
+  Info :=
+    'Інтерфейс: Vyshnia / Free Vision Unicode' + #13#10 +
+    'Рушій: локальний Python/Laya API' + #13#10 +
     'Адреса: ' + UnicodeString(ApiUrl) + #13#10#13#10 +
     'Інтерфейс не тренує модель і не змінює ваги.';
+  R.Assign(3, 12, W - 3, 17);
+  Dialog^.Insert(New(PStaticText, Init(R, Info)));
+
+  R.Assign((W - 12) div 2, H - 3, (W - 12) div 2 + 12, H - 1);
+  Dialog^.Insert(New(PButton, Init(R, '~О~К', cmOK, bfDefault)));
+
+  Desktop^.ExecView(Dialog);
+  Dispose(Dialog, Done);
+
+  FLastStatus := 'Vyshnia Terminal — локальна консоль Laya.';
   UpdateInfo;
 end;
 
@@ -1087,6 +1165,7 @@ var
   I: Integer;
 begin
   ApiUrl := DEFAULT_API_URL;
+  BrandMark := BRAND_MARK;
   I := 1;
   while I <= ParamCount do
   begin
@@ -1095,9 +1174,13 @@ begin
       Inc(I);
       ApiUrl := ParamStr(I);
     end
+    else if ParamStr(I) = '--legacy-logo' then
+      BrandMark := BRAND_MARK_LEGACY
     else if ParamStr(I) = '--help' then
     begin
-      WriteLn('Usage: LayaTui [--url http://127.0.0.1:8765]');
+      WriteLn('Usage: LayaTui [--url http://127.0.0.1:8765] [--legacy-logo]');
+      WriteLn('  --legacy-logo  draw the previous brand mark "', BRAND_MARK_LEGACY,
+        '" instead of the cherry-on-the-cake sign "', BRAND_MARK, '".');
       Halt(0);
     end;
     Inc(I);

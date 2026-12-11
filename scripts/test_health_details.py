@@ -125,6 +125,15 @@ def test_real_profiles_yaml_includes_disabled_profile_metadata() -> None:
     assert details["laya-uk-tech-v1-seed43"]["role"] == "replication_control"
 
 
+def test_predict_updates_last_response_ms() -> None:
+    service = fake_service()
+    service.router.predict = lambda state, questions, model: {"result": "ok"}
+    result = ProfileService.predict(service, "laya-uk-tech-v1", "fixture", {})
+    assert result == {"result": "ok"}
+    assert service.last_response_ms is not None
+    assert service.last_response_ms >= 0
+
+
 def test_server_version_is_a_single_constant() -> None:
     import serve_profiles as module
 

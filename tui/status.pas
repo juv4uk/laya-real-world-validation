@@ -138,7 +138,8 @@ end;
 function BuildHealthLines(Health: TJSONData; const ApiUrl, LastStatus: UnicodeString;
   Online: Boolean): PUnicodeStringCollection;
 var
-  Items, Loaded, Registered, Profiles, MaxLoaded, DefaultProfile: TJSONData;
+  Items: PUnicodeStringCollection;
+  Loaded, Registered, Profiles, MaxLoaded, DefaultProfile: TJSONData;
   AutoLoad, AutoTask: TJSONData;
   Count, LoadedCount, MaxCount: Integer;
   Line: UnicodeString;
@@ -210,7 +211,8 @@ end;
 
 function BuildProfileDetailLines(Health: TJSONData): PUnicodeStringCollection;
 var
-  Items, Details, Profile: TJSONData;
+  Items: PUnicodeStringCollection;
+  Details, Profile: TJSONData;
   I: Integer;
   Name, FieldName: string;
   Fields: array[0..3] of string;

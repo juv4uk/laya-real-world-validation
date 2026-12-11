@@ -164,12 +164,8 @@ jobs:
               New = "  WriteLn(ErrOutput, 'AVTRACE before inherited Init ptr=', PtrUInt(FProfiles));`r`n  inherited Init;`r`n  WriteLn(ErrOutput, 'AVTRACE after inherited Init ptr=', PtrUInt(FProfiles));"
             },
             @{
-              Old = "  if FProfiles.Count = 0 then"
-              New = "  WriteLn(ErrOutput, 'AVTRACE RebuildProfileList FProfiles ptr=', PtrUInt(FProfiles), ' FProfileList ptr=', PtrUInt(FProfileList));`r`n  WriteLn(ErrOutput, 'AVTRACE immediately before FProfiles.Count');`r`n  if FProfiles.Count = 0 then"
-            },
-            @{
               Old = "  List := New(PUnicodeStringCollection, Init(FProfiles.Count + 1, 4));"
-              New = "  WriteLn(ErrOutput, 'AVTRACE after empty-list guard');`r`n  List := New(PUnicodeStringCollection, Init(FProfiles.Count + 1, 4));"
+              New = "  WriteLn(ErrOutput, 'AVTRACE RebuildProfileList FProfiles ptr=', PtrUInt(FProfiles), ' FProfileList ptr=', PtrUInt(FProfileList));`r`n  WriteLn(ErrOutput, 'AVTRACE immediately before FProfiles.Count');`r`n  List := New(PUnicodeStringCollection, Init(FProfiles.Count + 1, 4));"
             },
             @{
               Old = "  FProfileList^.NewList(List);"

@@ -323,7 +323,7 @@ begin
 
   R.Assign(2, 18, 75, 19);
   FMainWindow^.Insert(New(PStaticText, Init(R,
-    'Порада: вибери профіль зі списку, завантаж його та натисни «Поставити запит».')));
+    'F4 — обрати модель; F5 — завантажити; F3 — поставити запит.')));
   RebuildProfileList;
 end;
 
@@ -524,7 +524,7 @@ begin
     end;
   end;
   Dispose(Dialog, Done);
-  UpdateInfo;
+  RebuildProfileList;
 end;
 
 procedure TLayaApp.LoadSelectedProfile;

@@ -103,6 +103,25 @@ assert PIXELS == EXPECTED, (
     f"brand mark must draw a cherry pair with a leaf; decoded {PIXELS!r}"
 )
 
+# The menu title must keep exactly the width it had with the ASCII mark, so
+# the brand change cannot shift the rest of the menu bar.
+import unicodedata as _ud
+
+
+def cell_width(text: str) -> int:
+    return sum(2 if _ud.east_asian_width(ch) in "WF" else 1 for ch in text)
+
+
+TITLE = f"{MARK} Vyshnia"
+assert cell_width(TITLE) == 11, (
+    f"brand title {TITLE!r} is {cell_width(TITLE)} cells wide; "
+    f"it must stay 11 so the menu bar layout does not shift"
+)
+
+# The source must remain valid UTF-8: a mis-encoded byte would corrupt the
+# Ukrainian labels that live in the same file.
+(ROOT / "tui" / "laya-tui.pas").read_bytes().decode("utf-8")
+
 # The fallback must be reachable from the command line and the environment.
 assert "'--ascii-logo'" in tui, "--ascii-logo must exist"
 assert "LAYA_TUI_ASCII" in tui, "LAYA_TUI_ASCII must exist"

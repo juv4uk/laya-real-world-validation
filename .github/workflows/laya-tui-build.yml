@@ -30,6 +30,11 @@ jobs:
       - name: Check TUI/backend contract
         run: python tui/check_contract.py
 
+      # The serving module imports rw_common, which imports PyYAML at module
+      # level. The hosted runner ships a bare Python, so install it explicitly.
+      - name: Install backend Python dependencies
+        run: python -m pip install --quiet pyyaml
+
       - name: Check /health payload contract
         run: python scripts/test_health_contract.py
 

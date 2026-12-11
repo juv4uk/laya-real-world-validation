@@ -112,3 +112,39 @@ for key in ("kbF2", "kbF3", "kbF4", "kbF5", "kbF6", "kbF7", "kbAltX"):
 assert "~П~ро Vyshnia Terminal" in tui, "the About item must remain available"
 
 print("Vyshnia brand mark contract: OK")
+
+
+# --- Ширина меню: знак не сміє розсувати меню-бар -------------------------
+# Free Vision міряє пункти через CTextWidth (menus.inc:1130), тобто
+# відображуваною шириною, а не кількістю байтів. Перевіряємо саме її.
+import unicodedata as _ud
+
+
+def _display_width(text: str) -> int:
+    total = 0
+    for ch in text:
+        total += 2 if _ud.east_asian_width(ch) in ("W", "F") else 1
+    return total
+
+
+def _visible(item: str) -> str:
+    # '~X~' позначає гарячу клавішу; тильди у меню не показуються.
+    return item.replace("~", "")
+
+
+_brand_old = "o-o " + _visible("~V~yshnia")
+_brand_new = _mark.group(1) + " " + _visible("~V~yshnia")
+assert _display_width(_brand_new) == _display_width(_brand_old), (
+    "the brand mark must not change the menu-bar width "
+    f"({_display_width(_brand_old)} -> {_display_width(_brand_new)})"
+)
+
+_bar = (
+    _display_width(_brand_new)
+    + _display_width(_visible("~М~одель"))
+    + _display_width(_visible("~З~апит"))
+)
+for narrow in (40, 60, 80):
+    assert _bar < narrow, f"the menu bar ({_bar} cols) must fit a {narrow}-column terminal"
+
+print(f"Menu bar width: {_bar} columns (unchanged by the mark)")

@@ -1,5 +1,6 @@
 """Source-contract checks for the Free Vision TUI/backend boundary."""
 import ast
+import runpy
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -20,6 +21,10 @@ assert 'router_cfg.get("auto_load_default", True)' in source
 assert 'self.load(default)' in source
 assert '"default_profile": self.default_profile' in source
 assert '"load_error": self.load_error' in source
+assert '"profile_details": self.profile_details' in source
+assert '"auto_task_detection": self.auto_task_detection' in source
+assert "def _profile_details" in source
+assert "def _auto_task_detection" in source
 assert '"model.safetensors"' in source
 assert "The model weights are local files and are intentionally not stored in Git." in source
 
@@ -37,6 +42,21 @@ assert menu.index("NewSubMenu('o-o ~V~yshnia'") < menu.index(
     "NewSubMenu('~М~одель'"
 ) < menu.index("NewSubMenu('~З~апит'"), "brand menu must precede application menus"
 assert "NewItem('~П~ро Vyshnia Terminal'" in menu
+assert "kbF2" in menu and "kbF3" in menu and "kbF4" in menu
+assert "kbF5" in menu and "kbF6" in menu and "kbF7" in menu
+assert "kbF8" in menu and "kbF9" in menu and "kbF10" in menu
+assert "kbAltX" in menu
+assert "cmLayaStatus: ShowStatusDetails" in tui
+assert "cmLayaSchema: ShowSchemaDetails" in tui
+assert "cmLayaRawJson: ShowRawJson" in tui
+assert "FLastPredictMs" in tui and "FLastResponseBytes" in tui
+assert "GetTickCount64" in tui
+assert "FLastRawJson := Raw" in tui
+assert "F10 — сирий JSON" in tui
+assert "!!! ПОМИЛКА АВТОЗАВАНТАЖЕННЯ:" in tui
+assert "StatusView, SchemaView" in tui
+assert "BuildStatusLines(Data)" in tui
+assert "BuildSchemaLines(Data, FLastDomainChoice, FLastFailureChoice)" in tui
 assert "Vyshnia Terminal — Laya" in tui
 http_get = tui.split("function HttpGet(const Path: string): UTF8String;", 1)[1].split(
     "function HttpPost(const Path: string; const Body: UTF8String): UTF8String;", 1
@@ -68,6 +88,27 @@ for required in (
     "cmLayaCopy: CopyAnswer",
 ):
     assert required in tui, f"missing Free Vision TUI/backend contract token: {required}"
+
+# The schema renderer must be data-driven: no canonical label keys or descriptions
+# may be embedded in Pascal source. The schema.py module remains the authority.
+questions = runpy.run_path(str(ROOT / "scripts" / "schema.py"))["QUESTIONS"]
+assert len(questions["domain"]["criteria"]) == 6
+assert len(questions["failure"]["criteria"]) == 8
+for task in questions.values():
+    for label, description in task["criteria"].items():
+        assert label not in tui, f"canonical label duplicated in Pascal: {label}"
+        assert description not in tui, f"canonical description duplicated in Pascal: {label}"
+
+status_view = (ROOT / "tui" / "status.pas").read_text(encoding="utf-8")
+schema_view = (ROOT / "tui" / "schema_view.pas").read_text(encoding="utf-8")
+assert "BuildStatusLines" in status_view and "load_error" in status_view
+assert "profile_details" in status_view and "auto_task_detection" in status_view
+assert "NOT_VERIFIED" in status_view
+assert "BuildSchemaLines" in schema_view and "criteria" in schema_view
+assert "Instructions" in schema_view and "[ОБРАНО]" in schema_view
+
+profile_test = ROOT / "scripts" / "test_profile_health.py"
+assert profile_test.is_file(), "backend /health metadata tests must exist"
 
 workflow = (ROOT / ".github" / "workflows" / "laya-tui-build.yml").read_text(encoding="utf-8")
 assert "fpc-3.3.1.x86_64-linux.tar.gz" in workflow, "CI must install the FPC 3.3.1 Unicode Free Vision toolchain"

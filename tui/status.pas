@@ -126,6 +126,23 @@ begin
   Result := JsonValueText(FindData(Parent, Key), DefaultValue);
 end;
 
+
+{ Returns API data without inventing absent values. Empty arrays and JSON null
+  are represented as a dash; absent keys are explicitly NOT_VERIFIED. }
+function ApiFieldText(Parent: TJSONData; const Key: string): UnicodeString;
+var
+  Value: TJSONData;
+begin
+  Value := FindData(Parent, Key);
+  if Value = nil then
+    Exit('NOT_VERIFIED');
+  if Value.JSONType = jtNull then
+    Exit(DashText);
+  if (Value.JSONType = jtArray) and (TJSONArray(Value).Count = 0) then
+    Exit(DashText);
+  Result := JsonValueText(Value, DashText);
+end;
+
 function JsonBool(const Parent: TJSONData; const Key: string;
   DefaultValue: Boolean): Boolean;
 var
@@ -181,7 +198,8 @@ end;
 function HealthPanel(Data: TJSONData): UnicodeString;
 var
   S: UnicodeString;
-  Loaded, MaxLoaded: Integer;
+  LoadedData: TJSONData;
+  LoadedCount: UnicodeString;
   Details: TJSONData;
   Names: TStringList;
   I: Integer;
@@ -191,31 +209,31 @@ begin
   if Data = nil then
     Exit('Backend ще не перевірено.' + #13#10);
 
-  MaxLoaded := JsonInt(Data, 'max_loaded', 1);
-  Loaded := JsonArrayCount(Data, 'loaded');
-
-  S := FactLine('Пристрій', JsonText(Data, 'device', DashText));
-  S := S + FactLine('У пам''яті',
-    IntToStr(Loaded) + ' / ' + IntToStr(MaxLoaded) + ': ' +
-    JsonFieldText(Data, 'loaded', DashText));
-  S := S + FactLine('Типовий',
-    JsonText(Data, 'default_profile', DashText));
-  S := S + FactLine('Автозавантаж.',
-    YesNo(JsonBool(Data, 'auto_load_default', False)));
-  S := S + FactLine('Зареєстровано',
-    JsonFieldText(Data, 'registered', DashText));
-  S := S + FactLine('Профілі',
-    JsonFieldText(Data, 'profiles', DashText));
-  S := S + FactLine('Автовизнач. задачі',
-    YesNo(JsonBool(Data, 'auto_task_detection', False)));
-
+  { The error is first so F12 lands on the exact reason, not on an unrelated
+    status value. The main window independently keeps its red/inverse alert. }
   ErrorText := HealthErrorText(Data);
   if ErrorText = '' then
-    S := S + FactLine('Помилка', DashText)
+    S := FactLine('Помилка', DashText)
   else
-    S := S + FactLine('Помилка', ErrorText);
+    S := FactLine('!!! Помилка', ErrorText);
 
-  { Метадані профілів із profiles.yaml через /health. }
+  LoadedData := FindData(Data, 'loaded');
+  if (LoadedData = nil) or (LoadedData.JSONType <> jtArray) then
+    LoadedCount := 'NOT_VERIFIED'
+  else
+    LoadedCount := IntToStr(TJSONArray(LoadedData).Count);
+
+  S := S + FactLine('Пристрій', ApiFieldText(Data, 'device'));
+  S := S + FactLine('У пам''яті',
+    LoadedCount + ' / ' + ApiFieldText(Data, 'max_loaded') + ': ' +
+    ApiFieldText(Data, 'loaded'));
+  S := S + FactLine('Типовий', ApiFieldText(Data, 'default_profile'));
+  S := S + FactLine('Автозавантаж.', ApiFieldText(Data, 'auto_load_default'));
+  S := S + FactLine('Зареєстровано', ApiFieldText(Data, 'registered'));
+  S := S + FactLine('Профілі', ApiFieldText(Data, 'profiles'));
+  S := S + FactLine('Автовизнач. задачі', ApiFieldText(Data, 'auto_task_detection'));
+
+  { Metadata is copied from every configured profile in /health. }
   Details := FindData(Data, 'profile_details');
   if (Details <> nil) and (Details.JSONType = jtObject) then
   begin
@@ -239,13 +257,13 @@ begin
           else
             S := S + ' [вимкнено]';
           S := S + #13#10;
-          S := S + '      source: ' + JsonText(Entry, 'source', DashText) + #13#10;
-          S := S + '      role: ' + JsonText(Entry, 'role', DashText) + #13#10;
+          S := S + '      source: ' + ApiFieldText(Entry, 'source') + #13#10;
+          S := S + '      role: ' + ApiFieldText(Entry, 'role') + #13#10;
           if (EnabledValue = nil) or (EnabledValue.JSONType <> jtBoolean) then
             S := S + '      enabled: NOT_VERIFIED' + #13#10
           else
             S := S + '      enabled: ' + YesNo(EnabledValue.AsBoolean) + #13#10;
-          S := S + '      ' + JsonText(Entry, 'description', DashText) + #13#10;
+          S := S + '      description: ' + ApiFieldText(Entry, 'description') + #13#10;
         end;
       end;
     finally
@@ -261,23 +279,32 @@ var
   S: UnicodeString;
   Last: TJSONData;
   LastText: UnicodeString;
+  Settings: TFormatSettings;
 begin
   if Data = nil then
     Exit('Діагностика недоступна.' + #13#10);
 
   Last := FindData(Data, 'last_response_ms');
-  if (Last = nil) or (Last.JSONType = jtNull) then
+  if Last = nil then
+    LastText := 'NOT_VERIFIED'
+  else if Last.JSONType = jtNull then
     LastText := DashText
+  else if Last.JSONType = jtNumber then
+  begin
+    Settings := DefaultFormatSettings;
+    Settings.DecimalSeparator := '.';
+    LastText := FloatToStrF(Last.AsFloat, ffFixed, 8, 1, Settings) + ' мс';
+  end
   else
-    LastText := IntToStr(Last.AsInteger) + ' мс';
+    LastText := ApiFieldText(Data, 'last_response_ms');
 
   S := 'Діагностика' + #13#10;
-  S := S + FactLine('Версія', JsonText(Data, 'server_version', DashText));
+  S := S + FactLine('Версія', ApiFieldText(Data, 'server_version'));
   S := S + FactLine('Запитів',
-    IntToStr(JsonInt(Data, 'requests_total', 0)) + ' (збоїв: ' +
-    IntToStr(JsonInt(Data, 'requests_failed', 0)) + ')');
+    ApiFieldText(Data, 'requests_total') + ' (збоїв: ' +
+    ApiFieldText(Data, 'requests_failed') + ')');
   S := S + FactLine('Остання відповідь', LastText);
-  S := S + FactLine('Конфігурація', JsonText(Data, 'config_path', DashText));
+  S := S + FactLine('Конфігурація', ApiFieldText(Data, 'config_path'));
   Result := S;
 end;
 

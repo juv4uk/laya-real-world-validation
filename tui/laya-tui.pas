@@ -20,6 +20,15 @@ const
   cmLayaSelect = 1106;
   cmLayaCopy = 1107;
 
+  // Бренд-знак Vyshnia: дві вишні на спільній гілці з черешком.
+  // Меню-бар Free Vision має висоту один рядок, тому багаторядковий
+  // піксельний малюнок там фізично не розміщується. Знак складено з
+  // двох глифів, які вже гарантовані терміналу: U+25CF (коло) і
+  // U+2534 (стик рамки, його TUI і так малює). Див. tui/README.md.
+  BRAND_MARK_UNICODE = '●┴●';
+  // Текстовий fallback для терміналів і шрифтів без цих глифів.
+  BRAND_MARK_ASCII = 'o-o';
+
 type
   TLayaApp = object(TApplication)
     FProfiles: TStringList;
@@ -61,6 +70,7 @@ type
 
 var
   ApiUrl: string;
+  BrandMark: string;
   MyApp: TLayaApp;
 
 function FindData(Parent: TJSONData; const Key: string): TJSONData;
@@ -354,8 +364,9 @@ begin
   R.B.Y := R.A.Y + 1;
 
   // The brand menu is the leftmost item, like the Apple menu in macOS.
-  // Keep the mark ASCII-only so it remains readable in Windows Terminal.
-  Items := NewSubMenu('o-o ~V~yshnia', hcNoContext,
+  // BrandMark is `●┴●` by default and falls back to ASCII `o-o` when the
+  // terminal font lacks those glyphs; see --ascii-logo.
+  Items := NewSubMenu(BrandMark + ' ~V~yshnia', hcNoContext,
     NewMenu(
       NewItem('~П~ро Vyshnia Terminal', '', kbNoKey, cmLayaAbout, hcNoContext,
       NewItem('~В~ихід', '', kbAltX, cmQuit, hcNoContext, nil))),
@@ -1085,8 +1096,11 @@ end;
 procedure ParseArguments;
 var
   I: Integer;
+  ForceAscii: Boolean;
 begin
   ApiUrl := DEFAULT_API_URL;
+  BrandMark := BRAND_MARK_UNICODE;
+  ForceAscii := GetEnvironmentVariable('LAYA_TUI_ASCII') <> '';
   I := 1;
   while I <= ParamCount do
   begin
@@ -1095,13 +1109,21 @@ begin
       Inc(I);
       ApiUrl := ParamStr(I);
     end
+    else if ParamStr(I) = '--ascii-logo' then
+      ForceAscii := True
     else if ParamStr(I) = '--help' then
     begin
-      WriteLn('Usage: LayaTui [--url http://127.0.0.1:8765]');
+      WriteLn('Usage: LayaTui [--url http://127.0.0.1:8765] [--ascii-logo]');
+      WriteLn('  --ascii-logo  draw the brand mark as ASCII "o-o" instead of');
+      WriteLn('                the default "', BRAND_MARK_UNICODE,
+        '"; use it when the terminal font lacks those glyphs.');
+      WriteLn('  LAYA_TUI_ASCII=1 in the environment has the same effect.');
       Halt(0);
     end;
     Inc(I);
   end;
+  if ForceAscii then
+    BrandMark := BRAND_MARK_ASCII;
   while (Length(ApiUrl) > 0) and (ApiUrl[Length(ApiUrl)] = '/') do
     Delete(ApiUrl, Length(ApiUrl), 1);
 end;

@@ -32,11 +32,48 @@ tui = (ROOT / "tui" / "laya-tui.pas").read_text(encoding="utf-8")
 menu = tui.split("procedure TLayaApp.InitMenuBar;", 1)[1].split(
     "procedure TLayaApp.InitStatusLine;", 1
 )[0]
-assert "NewSubMenu('o-o ~V~yshnia'" in menu, "Vyshnia must be the leftmost brand menu"
-assert menu.index("NewSubMenu('o-o ~V~yshnia'") < menu.index(
+# The brand menu is built from the BrandMark constant, so the source no longer
+# spells the mark inline. Assert the wiring instead of a literal, and check the
+# mark itself below.
+assert "NewSubMenu(BrandMark + ' ~V~yshnia'" in menu, (
+    "Vyshnia must be the leftmost brand menu, built from BrandMark"
+)
+assert menu.index("NewSubMenu(BrandMark + ' ~V~yshnia'") < menu.index(
     "NewSubMenu('~М~одель'"
 ) < menu.index("NewSubMenu('~З~апит'"), "brand menu must precede application menus"
 assert "NewItem('~П~ро Vyshnia Terminal'" in menu
+
+# --- Brand mark -------------------------------------------------------------
+import re
+
+mark_unicode = re.search(r"BRAND_MARK_UNICODE\s*=\s*'([^']*)'", tui)
+mark_ascii = re.search(r"BRAND_MARK_ASCII\s*=\s*'([^']*)'", tui)
+assert mark_unicode, "BRAND_MARK_UNICODE must be declared"
+assert mark_ascii, "BRAND_MARK_ASCII fallback must be declared"
+
+MARK = mark_unicode.group(1)
+FALLBACK = mark_ascii.group(1)
+
+# The fallback has to be pure ASCII: that is its entire reason to exist.
+assert FALLBACK.isascii(), "the fallback mark must be ASCII-only"
+assert FALLBACK.strip(), "the fallback mark must not be empty"
+
+# The Unicode mark may only use glyphs that the terminal is already guaranteed
+# to draw: the box-drawing joint the TUI frames rely on, and the solid circle.
+# Anything outside this whitelist risks a tofu box in a plain console font.
+SAFE_MARK_GLYPHS = set("\u2534\u25cf")
+assert set(MARK) <= SAFE_MARK_GLYPHS, (
+    f"brand mark {MARK!r} uses glyphs outside the verified set {SAFE_MARK_GLYPHS!r}"
+)
+assert len(MARK) == 3, "the brand mark must stay three cells wide"
+
+# The mark is a double cherry: two identical outer glyphs around a joint.
+assert MARK[0] == MARK[2], "the two cherries must use the same glyph"
+
+# The fallback must be reachable from the command line and the environment.
+assert "'--ascii-logo'" in tui, "--ascii-logo must exist"
+assert "LAYA_TUI_ASCII" in tui, "LAYA_TUI_ASCII must exist"
+assert "BrandMark := BRAND_MARK_ASCII" in tui, "the fallback must actually be applied"
 assert "Vyshnia Terminal — Laya" in tui
 http_get = tui.split("function HttpGet(const Path: string): UTF8String;", 1)[1].split(
     "function HttpPost(const Path: string; const Body: UTF8String): UTF8String;", 1

@@ -15,7 +15,7 @@
 
 ## Ліцензія та походження
 
-Власні оригінальні матеріали проєкту поширюються за **ВОЛЬНІСТЬ** — див. LICENSE. Код Laya та її upstream-модельні ваги мають окремі умови **Apache-2.0**; вони не relicensed кореневим файлом. Деталі й копія ліцензії: THIRD_PARTY_NOTICES.md та LICENSES/Apache-2.0.txt.
+Власні оригінальні матеріали проєкту поширюються за **ВОЛЬНІСТЬ** — див. LICENSE. Код Laya та її upstream-модельні ваги мають окремі умови **Apache-2.0**; вони не relicensed кореневим файлом. Деталі й копії: THIRD_PARTY_NOTICES.md, LICENSES/Apache-2.0.txt та LICENSES/MIT-mmBERT.txt.
 
 ## Середовище
 

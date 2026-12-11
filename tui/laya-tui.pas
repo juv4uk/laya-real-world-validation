@@ -12,6 +12,27 @@ uses
 const
   DEFAULT_API_URL = 'http://127.0.0.1:8765';
 
+  // Знак Vyshnia: дві вишні з листочком, намальовані символами Braille.
+  // Кожен символ Braille — це матриця 2x4 точки, тому три символи дають
+  // сітку 6x4. Це єдиний спосіб намалювати справжній піксельний знак
+  // у ОДНОМУ рядку меню: блокові елементи дають лише вертикальні смуги.
+  //
+  //   ···█··      U+28E4  ⣤
+  //   ··██··      U+281A  ⠚
+  //   ██··██      U+28E4  ⣤
+  //   ██··██
+  //
+  // Ширина — 3 колонки. Free Vision зберігає пункти меню як UnicodeString
+  // (menus.inc:123) і міряє їх через CTextWidth (menus.inc:1130), а не
+  // через Length байтів, тому багатобайтовий UTF-8 не ламає розкладку.
+  VYSHNIA_MARK: UnicodeString = #$28E4#$281A#$28E4;
+
+  // Текстовий відшкодувальний варіант: якщо шрифт термінала не має
+  // гліфів Braille (U+2800..U+28FF), користувач бачить порожні квадрати.
+  // Виявити це зсередини програми неможливо, тому перемикання явне:
+  //   LayaTui --ascii        або   set LAYATUI_ASCII=1
+  VYSHNIA_MARK_ASCII = 'o-o';
+
   cmLayaRefresh = 1101;
   cmLayaLoad = 1102;
   cmLayaUnload = 1103;
@@ -19,6 +40,10 @@ const
   cmLayaAbout = 1105;
   cmLayaSelect = 1106;
   cmLayaCopy = 1107;
+
+var
+  // Обраний спосіб показу знака. True — Braille, False — ASCII-fallback.
+  UseUnicodeMark: Boolean = True;
 
 type
   TLayaApp = object(TApplication)
@@ -349,13 +374,19 @@ procedure TLayaApp.InitMenuBar;
 var
   R: Objects.TRect;
   Items: PMenuItem;
+  BrandCaption: UnicodeString;
 begin
   GetExtent(R);
   R.B.Y := R.A.Y + 1;
 
-  // The brand menu is the leftmost item, like the Apple menu in macOS.
-  // Keep the mark ASCII-only so it remains readable in Windows Terminal.
-  Items := NewSubMenu('o-o ~V~yshnia', hcNoContext,
+  // Бренд-меню — найперше зліва, як меню Apple у macOS.
+  // Знак: дві вишні з листочком (Braille), з текстовим відшкодуванням.
+  if UseUnicodeMark then
+    BrandCaption := VYSHNIA_MARK + ' ~V~yshnia'
+  else
+    BrandCaption := VYSHNIA_MARK_ASCII + ' ~V~yshnia';
+
+  Items := NewSubMenu(BrandCaption, hcNoContext,
     NewMenu(
       NewItem('~П~ро Vyshnia Terminal', '', kbNoKey, cmLayaAbout, hcNoContext,
       NewItem('~В~ихід', '', kbAltX, cmQuit, hcNoContext, nil))),
@@ -1087,6 +1118,9 @@ var
   I: Integer;
 begin
   ApiUrl := DEFAULT_API_URL;
+  // Змінна середовища — те саме, що --ascii, але без правки командного рядка.
+  if GetEnvironmentVariable('LAYATUI_ASCII') <> '' then
+    UseUnicodeMark := False;
   I := 1;
   while I <= ParamCount do
   begin
@@ -1095,9 +1129,16 @@ begin
       Inc(I);
       ApiUrl := ParamStr(I);
     end
+    else if ParamStr(I) = '--ascii' then
+    begin
+      UseUnicodeMark := False;
+    end
     else if ParamStr(I) = '--help' then
     begin
-      WriteLn('Usage: LayaTui [--url http://127.0.0.1:8765]');
+      WriteLn('Usage: LayaTui [--url http://127.0.0.1:8765] [--ascii]');
+      WriteLn('');
+      WriteLn('  --ascii   show the Vyshnia mark as "o-o" instead of Braille');
+      WriteLn('            (use when the terminal font lacks U+2800..U+28FF)');
       Halt(0);
     end;
     Inc(I);

@@ -21,6 +21,8 @@ const
   cmLayaSelect = 1106;
   cmLayaCopy = 1107;
   cmLayaRawJson = 1108;
+  cmLayaSchema = 1109;
+  cmLayaHealth = 1110;
 
 var
   { False — усі панелі й знак показуються без не-ASCII гліфів.
@@ -55,6 +57,7 @@ type
     FLastResponseBytes: Integer;
     FLastRawJson: UnicodeString;
     FLastDomainLabel: UnicodeString;
+    FLastFailureLabel: UnicodeString;
     FOnline: Boolean;
     constructor Init;
     destructor Done; virtual;
@@ -70,7 +73,10 @@ type
     procedure UpdateQueryView;
     procedure UpdateResultView;
     procedure CopyAnswer;
+    procedure ShowScrollableText(const Title, TextValue: UnicodeString);
     procedure ShowRawJson;
+    procedure ShowSchema;
+    procedure ShowHealthDetails;
     function SelectedProfile: UnicodeString;
     procedure LoadSelectedProfile;
     procedure UnloadSelectedProfile;
@@ -378,7 +384,7 @@ begin
   Items := NewSubMenu('o-o ~V~yshnia', hcNoContext,
     NewMenu(
       NewItem('~П~ро Vyshnia Terminal', '', kbNoKey, cmLayaAbout, hcNoContext,
-      NewItem('~С~ирий JSON прогнозу', '', kbNoKey, cmLayaRawJson, hcNoContext,
+      NewItem('~С~ирий JSON прогнозу (F8)', '', kbF8, cmLayaRawJson, hcNoContext,
       NewItem('~В~ихід', '', kbAltX, cmQuit, hcNoContext, nil)))),
     NewSubMenu('~М~одель', hcNoContext,
       NewMenu(
@@ -386,11 +392,12 @@ begin
         NewItem('~В~ибрати модель', '', kbF4, cmLayaSelect, hcNoContext,
         NewItem('~З~авантажити профіль', '', kbF5, cmLayaLoad, hcNoContext,
         NewItem('~В~ивантажити профіль', '', kbF6, cmLayaUnload, hcNoContext,
-        nil))))),
+        NewItem('Детальний стан backend (F11)', '', kbF11, cmLayaHealth, hcNoContext, nil)))))),
       NewSubMenu('~З~апит', hcNoContext,
         NewMenu(
           NewItem('~П~оставити запит', '', kbF3, cmLayaAsk, hcNoContext,
-          NewItem('~К~опіювати відповідь', '', kbF7, cmLayaCopy, hcNoContext, nil))),
+          NewItem('Огляд схеми (F9)', '', kbF9, cmLayaSchema, hcNoContext,
+          NewItem('~К~опіювати відповідь', '', kbF7, cmLayaCopy, hcNoContext, nil)))),
         nil)));
 
   MenuBar := New(PMenuBar, Init(R, NewMenu(Items)));
@@ -553,7 +560,13 @@ procedure TLayaApp.UpdateInfo;
 var
   S: UnicodeString;
 begin
-  S := 'API: ' + UnicodeString(ApiUrl) + #13#10;
+  { Pin the latest backend load error at the first visible row; the full
+    payload remains available from the scrollable F11 status inspector. }
+  if FStartupLoadError <> '' then
+    S := '!!! ПОМИЛКА ЗАВАНТАЖЕННЯ: ' + FStartupLoadError + #13#10
+  else
+    S := 'load_error: -' + #13#10;
+  S := S + 'API: ' + UnicodeString(ApiUrl) + #13#10;
   if FOnline then
     S := S + 'Стан: ONLINE  |  GPU/CPU: ' + FDevice + #13#10
   else
@@ -771,6 +784,7 @@ begin
     on E: Exception do
     begin
       FDevice := '—';
+      FStartupLoadError := '';
       FHealthPanel := 'Backend недоступний: ' + UnicodeString(E.Message) + #13#10;
       FHealthHasError := False;
       FLastStatus := 'Backend недоступний: ' + UnicodeString(E.Message);
@@ -802,7 +816,7 @@ begin
   try
     Data := ParseJson(HttpGet('/schema'));
     try
-      FSchemaPanel := SchemaPanel(Data, FLastDomainLabel);
+      FSchemaPanel := SchemaPanel(Data, FLastDomainLabel, FLastFailureLabel);
     finally
       Data.Free;
     end;
@@ -927,6 +941,9 @@ begin
   except
     on E: Exception do
     begin
+      { /load stores the exact failure in GET /health. Refresh immediately so
+        the pinned error row reflects the backend's persisted reason. }
+      RefreshBackend;
       FLastStatus := 'Помилка завантаження: ' + UnicodeString(E.Message);
       UpdateInfo;
     end;
@@ -1108,7 +1125,9 @@ begin
       FLastElapsedMs := Int64(ElapsedMs);
       FLastResponseBytes := ResponseBytes;
       FLastRawJson := UnicodeString(UTF8Decode(Raw));
-      FLastDomainLabel := JsonText(FindData(Answers, 'domain'), 'label', '');
+      FLastDomainLabel := JsonText(FindData(Answers, 'domain'), 'choice', '');
+      FLastFailureLabel := JsonText(FindData(Answers, 'failure'), 'choice', '');
+      RefreshSchema;
       ResultText := 'Профіль: ' + Profile + #13#10 +
         'Маршрут: ' + JsonText(Routing, 'model', '—') + #13#10 +
         'Час: ' + IntToStr(Int64(ElapsedMs)) + ' мс' + #13#10 +

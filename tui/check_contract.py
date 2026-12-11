@@ -44,7 +44,7 @@ assert menu.index("NewSubMenu('o-o ~V~yshnia'") < menu.index(
 assert "NewItem('~П~ро Vyshnia Terminal'" in menu
 assert "kbF2" in menu and "kbF3" in menu and "kbF4" in menu
 assert "kbF5" in menu and "kbF6" in menu and "kbF7" in menu
-assert "kbF8" in menu and "kbF9" in menu and "kbF10" in menu
+assert "kbF8" in menu and "kbF9" in menu and "kbF12" in menu
 assert "kbAltX" in menu
 assert "cmLayaStatus: ShowStatusDetails" in tui
 assert "cmLayaSchema: ShowSchemaDetails" in tui
@@ -52,7 +52,7 @@ assert "cmLayaRawJson: ShowRawJson" in tui
 assert "FLastPredictMs" in tui and "FLastResponseBytes" in tui
 assert "GetTickCount64" in tui
 assert "FLastRawJson := Raw" in tui
-assert "F10 — сирий JSON" in tui
+assert "F12 — сирий JSON" in tui
 assert "!!! ПОМИЛКА АВТОЗАВАНТАЖЕННЯ:" in tui
 assert "Status, Schema_View" in tui
 assert "BuildStatusLines(Data)" in tui

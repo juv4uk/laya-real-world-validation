@@ -26,3 +26,24 @@ jobs:
       - name: Run fixture self-test (no model, no GPU)
         shell: pwsh
         run: python real_world/tools/rw_selftest.py
+
+      - name: Validate manual CPU training workflow contract
+        shell: pwsh
+        run: |
+          @'
+          from pathlib import Path
+          import yaml
+
+          path = Path(".github/workflows/laya-head-finetune.yml")
+          raw = path.read_text(encoding="utf-8")
+          data = yaml.safe_load(raw)
+          assert data["jobs"]["head-only-cpu"]["runs-on"] == "ubuntu-latest"
+          assert data["jobs"]["head-only-cpu"]["timeout-minutes"] == 240
+          assert "workflow_dispatch:" in raw
+          assert "pull_request:" not in raw and "push:" not in raw
+          assert "--device cpu" in raw and "--freeze-encoder" in raw
+          assert "confirm_synthetic_training" in raw
+          assert "upload_checkpoint_artifact" in raw
+          assert "real_world/intake.jsonl" not in raw
+          print("Manual CPU workflow YAML and safety contract: PASS")
+          '@ | python -

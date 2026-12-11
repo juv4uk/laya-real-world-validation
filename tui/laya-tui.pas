@@ -385,7 +385,7 @@ begin
         NewItem('~З~авантажити профіль', '', kbF5, cmLayaLoad, hcNoContext,
         NewItem('~В~ивантажити профіль', '', kbF6, cmLayaUnload, hcNoContext,
         NewItem('Деталі стану API', '', kbF10, cmLayaStatus, hcNoContext,
-        nil))))),
+        nil)))))),
       NewSubMenu('~З~апит', hcNoContext,
         NewMenu(
           NewItem('~П~оставити запит', '', kbF3, cmLayaAsk, hcNoContext,
@@ -664,8 +664,6 @@ var
   Items: PUnicodeStringCollection;
   Lines: TStringList;
   DialogWidth, DialogHeight, ItemCount, I, WrapWidth: Integer;
-  Remaining, Paragraph: UnicodeString;
-  StartAt: Integer;
 begin
   Desktop^.GetExtent(ScreenRect);
   R.Assign(ScreenRect.A.X + 2, ScreenRect.A.Y + 1,
@@ -681,19 +679,16 @@ begin
     Lines.Text := StringReplace(UTF8Encode(TextValue), #13, '', [rfReplaceAll]);
     Items := New(PUnicodeStringCollection, Init(Lines.Count * 3 + 8, 8));
     if Items = nil then
-    begin
-      Dispose(Dialog, Done);
       Exit;
-    end;
 
     ItemCount := 0;
     WrapWidth := DialogWidth - 8;
     for I := 0 to Lines.Count - 1 do
       AppendWrappedLine(Items, ItemCount, UnicodeString(Lines[I]), WrapWidth);
 
-    R.Assign(1, 1, DialogWidth - 3, DialogHeight - 3);
+    R.Assign(DialogWidth - 2, 1, DialogWidth - 1, DialogHeight - 3);
     Scroll := New(PScrollBar, Init(R));
-    R.Assign(1, 1, DialogWidth - 3, DialogHeight - 3);
+    R.Assign(1, 1, DialogWidth - 2, DialogHeight - 3);
     ListBox := New(PListBox, Init(R, 1, Scroll));
     Dialog^.Insert(Scroll);
     Dialog^.Insert(ListBox);

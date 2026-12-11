@@ -258,3 +258,12 @@ into inference signals.
 Original project code, documentation, schemas and authored fixtures are under
 ВОЛЬНІСТЬ; see the root LICENSE. Laya source and upstream model/checkpoint components
 remain subject to Apache-2.0. See THIRD_PARTY_NOTICES.md and LICENSES/Apache-2.0.txt.
+
+
+## Upstream encoder licence
+
+The fine-tuning report identifies `jhu-clsp/mmBERT-base` as the encoder used by the
+multilingual checkpoint. Its upstream Hugging Face model card identifies the encoder
+as MIT-licensed. A copy of that licence is kept in
+[`LICENSES/MIT-mmBERT.txt`](LICENSES/MIT-mmBERT.txt). This MIT notice is separate
+from the Apache-2.0 terms for Laya and its upstream multilingual checkpoint.

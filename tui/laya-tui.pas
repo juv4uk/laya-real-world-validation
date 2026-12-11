@@ -756,12 +756,14 @@ end;
 
 procedure TLayaApp.ShowAbout;
 begin
-  ShowTextDialog('Про програму',
+  FResultText := '';
+  FLastStatus :=
     'Laya — локальна консоль моделей' + #13#10 +
     'Інтерфейс: Free Vision Unicode / Free Pascal' + #13#10 +
     'Backend: локальний Python/Laya API' + #13#10 +
     'Адреса: ' + UnicodeString(ApiUrl) + #13#10#13#10 +
-    'Інтерфейс не тренує модель і не змінює ваги.');
+    'Інтерфейс не тренує модель і не змінює ваги.';
+  UpdateInfo;
 end;
 
 procedure TLayaApp.HandleEvent(var Event: TEvent);

@@ -1,4 +1,4 @@
-unit TUIStatus;
+unit status;
 
 {$mode objfpc}{$H+}
 {$codepage utf8}

@@ -59,7 +59,8 @@ Do not describe these as passed until evidence is captured.
 
 ## PR and repository state
 
-- Draft PR #14 contains repository cleanup and incident-provenance corrections.
-- Draft PR #15 contains the constructor-order fix and its supporting workflow/report changes; it targets the cleanup branch from PR #14 so it does not reintroduce generated build outputs.
-- PR #14 must be reviewed and merged before PR #15. Neither is merged.
-- This report supersedes the inaccurate current-state statements in earlier intermediate notes. Run #1–#3 remain historical diagnostic records; the Run #4 addendum and this Run #5 correction contain the established root cause and current verification scope.
+- Cleanup PR #14 has been merged into `master` as commit `fa4694c2b98b349d0caaac6a0ee4061a73aa007b`.
+- TUI fix PR #15 has been retargeted directly to `master`; it contains the constructor-order fix and supporting workflow/report changes without restoring generated build outputs.
+- The latest exact-PR-head Linux/Win64 workflow and fixture self-test passed before this documentation alignment. The documentation-only update triggers fresh CI.
+- This report supersedes inaccurate current-state statements in earlier intermediate notes. Run #1–#3 remain historical diagnostics; the Run #4 addendum and this Run #5 correction contain the established root cause and current verification scope.
+- Interactive keyboard/mouse/resize and backend-online `/load → /predict → /unload` validation remain open; do not describe TUI acceptance as complete until they pass.

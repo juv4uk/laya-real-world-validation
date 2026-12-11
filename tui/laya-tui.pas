@@ -1143,7 +1143,7 @@ begin
   Health := nil;
   try
     Health := ParseJson(FHealthJSON);
-    LayaStatus.ShowProfileDetails(Health, FSelectedProfile);
+    status.ShowProfileDetails(Health, FSelectedProfile);
   except
     on E: Exception do
     begin

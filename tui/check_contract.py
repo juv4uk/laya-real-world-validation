@@ -32,11 +32,100 @@ tui = (ROOT / "tui" / "laya-tui.pas").read_text(encoding="utf-8")
 menu = tui.split("procedure TLayaApp.InitMenuBar;", 1)[1].split(
     "procedure TLayaApp.InitStatusLine;", 1
 )[0]
-assert "NewSubMenu('o-o ~V~yshnia'" in menu, "Vyshnia must be the leftmost brand menu"
-assert menu.index("NewSubMenu('o-o ~V~yshnia'") < menu.index(
+# The brand menu is built from the BrandMark constant, so the source no longer
+# spells the mark inline. Assert the wiring instead of a literal, and check the
+# mark itself below.
+assert "NewSubMenu(BrandMark + ' ~V~yshnia'" in menu, (
+    "Vyshnia must be the leftmost brand menu, built from BrandMark"
+)
+assert menu.index("NewSubMenu(BrandMark + ' ~V~yshnia'") < menu.index(
     "NewSubMenu('~М~одель'"
 ) < menu.index("NewSubMenu('~З~апит'"), "brand menu must precede application menus"
 assert "NewItem('~П~ро Vyshnia Terminal'" in menu
+
+# --- Brand mark -------------------------------------------------------------
+import re
+
+mark_unicode = re.search(r"BRAND_MARK_UNICODE\s*=\s*'([^']*)'", tui)
+mark_ascii = re.search(r"BRAND_MARK_ASCII\s*=\s*'([^']*)'", tui)
+assert mark_unicode, "BRAND_MARK_UNICODE must be declared"
+assert mark_ascii, "BRAND_MARK_ASCII fallback must be declared"
+
+MARK = mark_unicode.group(1)
+FALLBACK = mark_ascii.group(1)
+
+# The fallback has to be pure ASCII: that is its entire reason to exist.
+assert FALLBACK.isascii(), "the fallback mark must be ASCII-only"
+assert FALLBACK.strip(), "the fallback mark must not be empty"
+
+# The mark is 1-bit pixel art in Unicode braille: one cell is a 2x4 canvas,
+# so three cells give a 6x4 bitmap. That is why a pixel mark fits in a
+# single-row menu bar at all.
+BRAILLE_BASE = 0x2800
+DOT_BITS = {(0, 0): 0x01, (0, 1): 0x02, (0, 2): 0x04, (1, 0): 0x08,
+            (1, 1): 0x10, (1, 2): 0x20, (0, 3): 0x40, (1, 3): 0x80}
+
+
+def decode_braille(text: str) -> list[str]:
+    """Braille cells -> a list of pixel rows ('#' drawn, '.' empty)."""
+    rows = [[] for _ in range(4)]
+    for ch in text:
+        code = ord(ch) - BRAILLE_BASE
+        for (dx, dy), bit in DOT_BITS.items():
+            rows[dy].append('#' if code & bit else '.')
+    return [''.join(row) for row in rows]
+
+
+assert all(BRAILLE_BASE <= ord(ch) <= BRAILLE_BASE + 0xFF for ch in MARK), (
+    f"brand mark {MARK!r} must be braille pixel art (U+2800..U+28FF)"
+)
+
+# Every glyph must be one cell wide. Braille is East Asian Width = Neutral;
+# Ambiguous-width glyphs (U+25CF, U+2534) render two cells in some terminals
+# and shift the whole menu bar.
+import unicodedata
+
+for ch in MARK:
+    width = unicodedata.east_asian_width(ch)
+    assert width != 'A', (
+        f"brand mark glyph {ch!r} is East Asian Width Ambiguous; "
+        f"it may render two cells wide and break the menu layout"
+    )
+
+PIXELS = decode_braille(MARK)
+EXPECTED = [
+    '....##',   # leaf on the upper right
+    '...#.#',   # stems
+    '##..##',   # two cherries
+    '##..##',
+]
+assert PIXELS == EXPECTED, (
+    f"brand mark must draw a cherry pair with a leaf; decoded {PIXELS!r}"
+)
+
+# The menu title must keep exactly the width it had with the ASCII mark, so
+# the brand change cannot shift the rest of the menu bar.
+import unicodedata as _ud
+
+
+def cell_width(text: str) -> int:
+    return sum(2 if _ud.east_asian_width(ch) in "WF" else 1 for ch in text)
+
+
+TITLE = f"{MARK} Vyshnia"
+assert cell_width(TITLE) == 11, (
+    f"brand title {TITLE!r} is {cell_width(TITLE)} cells wide; "
+    f"it must stay 11 so the menu bar layout does not shift"
+)
+
+# The source must remain valid UTF-8: a mis-encoded byte would corrupt the
+# Ukrainian labels that live in the same file.
+(ROOT / "tui" / "laya-tui.pas").read_bytes().decode("utf-8")
+
+# The fallback must be reachable from the command line and the environment.
+assert "'--ascii-logo'" in tui, "--ascii-logo must exist"
+assert "LAYA_TUI_ASCII" in tui, "LAYA_TUI_ASCII must exist"
+assert "BrandMark := BRAND_MARK_ASCII" in tui, "the fallback must actually be applied"
 assert "Vyshnia Terminal — Laya" in tui
 http_get = tui.split("function HttpGet(const Path: string): UTF8String;", 1)[1].split(
     "function HttpPost(const Path: string; const Body: UTF8String): UTF8String;", 1

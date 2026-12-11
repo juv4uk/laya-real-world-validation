@@ -142,7 +142,7 @@ var
   Details: TJSONData;
   Names: TStringList;
   I: Integer;
-  Entry: TJSONData;
+  Entry, EnabledData: TJSONData;
   ErrorText: UnicodeString;
 begin
   if Data = nil then
@@ -185,7 +185,10 @@ begin
         begin
           Entry := TJSONObject(Details).Find(Names[I]);
           S := S + '  ' + UnicodeString(Names[I]);
-          if JsonBool(Entry, 'enabled', True) then
+          EnabledData := FindData(Entry, 'enabled');
+          if (EnabledData = nil) or (EnabledData.JSONType = jtNull) then
+            S := S + ' [не вказано]'
+          else if EnabledData.AsBoolean then
             S := S + ' [увімкнено]'
           else
             S := S + ' [вимкнено]';

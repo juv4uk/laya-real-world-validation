@@ -65,10 +65,9 @@ def _profile_details(profiles: Mapping[str, Any]) -> Dict[str, Dict[str, Any]]:
     for name, raw_spec in profiles.items():
         spec = raw_spec if isinstance(raw_spec, Mapping) else {}
         details[str(name)] = {
-            "source": spec.get("source"),
-            "role": spec.get("role"),
-            "description": spec.get("description"),
-            "enabled": bool(spec.get("enabled", True)),
+            key: _jsonable(spec[key])
+            for key in ("source", "role", "description", "enabled")
+            if key in spec
         }
     return details
 

@@ -97,8 +97,11 @@ var
   BodyStream: TStringStream;
 begin
   Client := TFPHTTPClient.Create(nil);
-  BodyStream := TStringStream.Create(AnsiString(Body));
+  BodyStream := TStringStream.Create('');
   try
+    if Length(Body) > 0 then
+      BodyStream.WriteBuffer(Body[1], Length(Body));
+    BodyStream.Position := 0;
     Client.ConnectTimeout := 5000;
     Client.IOTimeout := 1800000;
     Client.AddHeader('Accept', 'application/json');

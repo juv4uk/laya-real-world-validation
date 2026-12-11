@@ -109,6 +109,8 @@ assert "Instructions" in schema_view and "[ОБРАНО]" in schema_view
 
 profile_test = ROOT / "scripts" / "test_profile_health.py"
 assert profile_test.is_file(), "backend /health metadata tests must exist"
+pascal_view_test = ROOT / "tui" / "test_status_views.pas"
+assert pascal_view_test.is_file(), "synthetic load_error and schema rendering tests must exist"
 
 workflow = (ROOT / ".github" / "workflows" / "laya-tui-build.yml").read_text(encoding="utf-8")
 assert "fpc-3.3.1.x86_64-linux.tar.gz" in workflow, "CI must install the FPC 3.3.1 Unicode Free Vision toolchain"

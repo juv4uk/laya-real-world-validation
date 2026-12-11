@@ -193,6 +193,7 @@ begin
           else
             S := S + ' [вимкнено]';
           S := S + #13#10;
+          S := S + '      джерело: ' + JsonText(Entry, 'source', DashText) + #13#10;
           S := S + '      роль: ' + JsonText(Entry, 'role', DashText) + #13#10;
           S := S + '      ' + JsonText(Entry, 'description', DashText) + #13#10;
         end;

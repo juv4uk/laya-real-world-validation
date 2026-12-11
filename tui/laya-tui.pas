@@ -364,10 +364,14 @@ begin
   Result := (GetEnvironmentVariable('WT_SESSION') <> '') and
     (GetConsoleOutputCP = 65001);
   {$ELSE}
-  LocaleValue := UpperCase(
-    GetEnvironmentVariable('LC_ALL') + ':' +
-    GetEnvironmentVariable('LC_CTYPE') + ':' +
-    GetEnvironmentVariable('LANG'));
+  // POSIX locale precedence is LC_ALL, then LC_CTYPE, then LANG.
+  // Do not enable Braille merely because a lower-priority variable is UTF-8.
+  LocaleValue := GetEnvironmentVariable('LC_ALL');
+  if LocaleValue = '' then
+    LocaleValue := GetEnvironmentVariable('LC_CTYPE');
+  if LocaleValue = '' then
+    LocaleValue := GetEnvironmentVariable('LANG');
+  LocaleValue := UpperCase(LocaleValue);
   Result := (Pos('UTF-8', LocaleValue) > 0) or
     (Pos('UTF8', LocaleValue) > 0);
   {$ENDIF}

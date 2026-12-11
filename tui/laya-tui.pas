@@ -353,21 +353,23 @@ begin
   GetExtent(R);
   R.B.Y := R.A.Y + 1;
 
-  Items := NewSubMenu('~М~одель', hcNoContext,
+  // The brand menu is the leftmost item, like the Apple menu in macOS.
+  // Keep the mark ASCII-only so it remains readable in Windows Terminal.
+  Items := NewSubMenu('o-o ~V~yshnia', hcNoContext,
     NewMenu(
-      NewItem('~О~новити стан', '', kbF2, cmLayaRefresh, hcNoContext,
-      NewItem('~В~ибрати модель', '', kbF4, cmLayaSelect, hcNoContext,
-      NewItem('~З~авантажити профіль', '', kbF5, cmLayaLoad, hcNoContext,
-      NewItem('~В~ивантажити профіль', '', kbF6, cmLayaUnload, hcNoContext,
-      nil))))),
-    NewSubMenu('~З~апит', hcNoContext,
+      NewItem('~П~ро Vyshnia Terminal', '', kbNoKey, cmLayaAbout, hcNoContext,
+      NewItem('~В~ихід', '', kbAltX, cmQuit, hcNoContext, nil))),
+    NewSubMenu('~М~одель', hcNoContext,
       NewMenu(
-        NewItem('~П~оставити запит', '', kbF3, cmLayaAsk, hcNoContext,
-        NewItem('~К~опіювати відповідь', '', kbF7, cmLayaCopy, hcNoContext, nil))),
-      NewSubMenu('~Д~овідка', hcNoContext,
+        NewItem('~О~новити стан', '', kbF2, cmLayaRefresh, hcNoContext,
+        NewItem('~В~ибрати модель', '', kbF4, cmLayaSelect, hcNoContext,
+        NewItem('~З~авантажити профіль', '', kbF5, cmLayaLoad, hcNoContext,
+        NewItem('~В~ивантажити профіль', '', kbF6, cmLayaUnload, hcNoContext,
+        nil))))),
+      NewSubMenu('~З~апит', hcNoContext,
         NewMenu(
-          NewItem('~П~ро програму', '', kbNoKey, cmLayaAbout, hcNoContext,
-          NewItem('~В~ихід', '', kbAltX, cmQuit, hcNoContext, nil))),
+          NewItem('~П~оставити запит', '', kbF3, cmLayaAsk, hcNoContext,
+          NewItem('~К~опіювати відповідь', '', kbF7, cmLayaCopy, hcNoContext, nil))),
         nil)));
 
   MenuBar := New(PMenuBar, Init(R, NewMenu(Items)));
@@ -421,7 +423,7 @@ begin
     ButtonTop := 18;
   end;
 
-  FMainWindow := New(PWindow, Init(R, 'Laya — локальна консоль', 0));
+  FMainWindow := New(PWindow, Init(R, 'Vyshnia Terminal — Laya', 0));
   if FMainWindow = nil then
     Exit;
   Desktop^.Insert(FMainWindow);
@@ -1052,8 +1054,8 @@ procedure TLayaApp.ShowAbout;
 begin
   FResultText := '';
   FLastStatus :=
-    'Laya — локальна консоль моделей' + #13#10 +
-    'Інтерфейс: Free Vision Unicode / Free Pascal' + #13#10 +
+    'Vyshnia Terminal — локальна консоль Laya' + #13#10 +
+    'Інтерфейс: Vyshnia / Free Vision Unicode / Free Pascal' + #13#10 +
     'Backend: локальний Python/Laya API' + #13#10 +
     'Адреса: ' + UnicodeString(ApiUrl) + #13#10#13#10 +
     'Інтерфейс не тренує модель і не змінює ваги.';

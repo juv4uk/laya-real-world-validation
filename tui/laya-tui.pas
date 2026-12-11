@@ -475,13 +475,14 @@ begin
         NewItem('~З~авантажити профіль', '', kbF5, cmLayaLoad, hcNoContext,
         NewItem('~Д~іагностика', '', kbNoKey, cmLayaDiag, hcNoContext,
         NewItem('~В~ивантажити профіль', '', kbF6, cmLayaUnload, hcNoContext,
-        nil))))),
+        nil)))))),
       NewSubMenu('~З~апит', hcNoContext,
         NewMenu(
           NewItem('~П~оставити запит', '', kbF3, cmLayaAsk, hcNoContext,
           NewItem('~К~опіювати відповідь', '', kbF7, cmLayaCopy, hcNoContext,
           NewItem('Огляд ~с~хеми', '', kbNoKey, cmLayaSchema, hcNoContext,
-          NewItem('~С~ирий JSON прогнозу', '', kbF8, cmLayaJson, hcNoContext, nil))))),
+          NewItem('~С~ирий JSON прогнозу', '', kbF8, cmLayaJson, hcNoContext,
+          nil))))),
         nil)));
 
   MenuBar := New(PMenuBar, Init(R, NewMenu(Items)));

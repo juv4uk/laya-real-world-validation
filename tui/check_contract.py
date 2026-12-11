@@ -79,7 +79,7 @@ assert '"source": spec.get("source")' in source
 assert '"role": spec.get("role")' in source
 assert '"description": spec.get("description")' in source
 assert '"enabled": bool(spec.get("enabled", True))' in source
-assert "self.profile_details" in (ROOT / "scripts" / "test_profile_health.py").read_text(encoding="utf-8")
+assert '"profile_details"' in (ROOT / "scripts" / "test_profile_health.py").read_text(encoding="utf-8")
 assert "disabled-control" in (ROOT / "scripts" / "test_profile_health.py").read_text(encoding="utf-8")
 
 # Health screen renders every field; a failing load is first and therefore visible

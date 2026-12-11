@@ -11,6 +11,8 @@ uses
 
 const
   DEFAULT_API_URL = 'http://127.0.0.1:8765';
+  VYSHNIA_MARK_UNICODE: UnicodeString = #$2880#$2856#$28CF;
+  VYSHNIA_MARK_ASCII: UnicodeString = 'o^o';
 
   cmLayaRefresh = 1101;
   cmLayaLoad = 1102;
@@ -345,6 +347,47 @@ begin
   FProfiles.Free;
 end;
 
+function VyshniaBrandMenuTitle: UnicodeString;
+var
+  Mode: string;
+  UseUnicode: Boolean;
+  {$IFNDEF MSWINDOWS}
+  Locale, Term: string;
+  {$ENDIF}
+begin
+  // The menu mark is a 6x4 one-bit image packed into three Braille cells.
+  // Use it only when the host is known to be UTF-8; font coverage can be
+  // overridden explicitly because terminals expose no portable glyph query.
+  Mode := LowerCase(Trim(GetEnvironmentVariable('VYSHNIA_MARK')));
+  if Mode = 'ascii' then
+    UseUnicode := False
+  else if Mode = 'unicode' then
+    UseUnicode := True
+  else
+  begin
+    {$IFDEF MSWINDOWS}
+    // Windows Terminal exposes WT_SESSION. run.ps1 also selects UTF-8.
+    UseUnicode := GetEnvironmentVariable('WT_SESSION') <> '';
+    {$ELSE}
+    Locale := GetEnvironmentVariable('LC_ALL');
+    if Locale = '' then
+      Locale := GetEnvironmentVariable('LC_CTYPE');
+    if Locale = '' then
+      Locale := GetEnvironmentVariable('LANG');
+    Term := LowerCase(GetEnvironmentVariable('TERM'));
+    UseUnicode :=
+      ((Pos('UTF-8', UpperCase(Locale)) > 0) or
+       (Pos('UTF8', UpperCase(Locale)) > 0)) and
+      (Term <> '') and (Term <> 'dumb');
+    {$ENDIF}
+  end;
+
+  if UseUnicode then
+    Result := VYSHNIA_MARK_UNICODE + ' ~V~yshnia'
+  else
+    Result := VYSHNIA_MARK_ASCII + ' ~V~yshnia';
+end;
+
 procedure TLayaApp.InitMenuBar;
 var
   R: Objects.TRect;
@@ -353,9 +396,8 @@ begin
   GetExtent(R);
   R.B.Y := R.A.Y + 1;
 
-  // The brand menu is the leftmost item, like the Apple menu in macOS.
-  // Keep the mark ASCII-only so it remains readable in Windows Terminal.
-  Items := NewSubMenu('o-o ~V~yshnia', hcNoContext,
+  // The brand menu is the leftmost item; both mark variants occupy 3 cells.
+  Items := NewSubMenu(VyshniaBrandMenuTitle, hcNoContext,
     NewMenu(
       NewItem('~П~ро Vyshnia Terminal', '', kbNoKey, cmLayaAbout, hcNoContext,
       NewItem('~В~ихід', '', kbAltX, cmQuit, hcNoContext, nil))),

@@ -44,8 +44,9 @@ var
   Rest, Part: UnicodeString;
   Cut, I: Integer;
 begin
-  Rest := StringReplace(Value, #13#10, #10, [rfReplaceAll]);
-  Rest := StringReplace(Rest, #13, #10, [rfReplaceAll]);
+  Rest := StringReplace(Value, #13#10, ' ', [rfReplaceAll]);
+  Rest := StringReplace(Rest, #13, ' ', [rfReplaceAll]);
+  Rest := StringReplace(Rest, #10, ' ', [rfReplaceAll]);
   if Width < 8 then
     Width := 8;
   if Rest = '' then

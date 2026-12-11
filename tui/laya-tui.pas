@@ -894,6 +894,9 @@ begin
   except
     on E: Exception do
     begin
+      // /load records a persistent load_error on the backend. Refresh /health
+      // immediately so the visible status panel shows the actual failure cause.
+      RefreshBackend;
       FLastStatus := 'Помилка завантаження: ' + UnicodeString(E.Message);
       UpdateInfo;
     end;

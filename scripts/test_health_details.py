@@ -44,7 +44,7 @@ SPECS = {
 
 def fake_service() -> SimpleNamespace:
     """Мінімальний об'єкт із тими самими полями, що й справжній сервіс."""
-    return SimpleNamespace(
+    service = SimpleNamespace(
         lock=threading.Lock(),
         metrics_lock=threading.Lock(),
         max_loaded=1,
@@ -64,6 +64,13 @@ def fake_service() -> SimpleNamespace:
         router=SimpleNamespace(loaded=["laya-uk-tech-v1"],
                                registered=sorted(SPECS)),
     )
+    service._diagnostics_snapshot = lambda: {
+        "requests_total": service.requests_total,
+        "requests_failed": service.requests_failed,
+        "last_response_ms": service.last_response_ms,
+        "config_path": service.config_path,
+    }
+    return service
 
 
 def test_all_health_fields_present() -> None:
@@ -123,20 +130,6 @@ def test_server_version_is_a_single_constant() -> None:
     )
 
 
-def main() -> int:
-    tests = [value for name, value in sorted(globals().items())
-             if name.startswith("test_") and callable(value)]
-    for test in tests:
-        test()
-        print(f"PASS {test.__name__}")
-    print(f"\n{len(tests)} tests passed")
-    return 0
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())
-
-
 def test_http_handler_updates_counters_and_last_response_time() -> None:
     from http.server import ThreadingHTTPServer
     from threading import Thread
@@ -169,3 +162,18 @@ def test_http_handler_updates_counters_and_last_response_time() -> None:
         server.shutdown()
         server.server_close()
         worker.join(timeout=3)
+
+
+def main() -> int:
+    tests = [value for name, value in sorted(globals().items())
+             if name.startswith("test_") and callable(value)]
+    for test in tests:
+        test()
+        print(f"PASS {test.__name__}")
+    print(f"\n{len(tests)} tests passed")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+

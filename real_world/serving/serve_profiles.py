@@ -59,6 +59,27 @@ def _jsonable(value: Any) -> Any:
     return str(value)
 
 
+def _profile_details(profiles: Mapping[str, Any]) -> Dict[str, Dict[str, Any]]:
+    """Return display metadata directly from profiles.yaml without probing models."""
+    details: Dict[str, Dict[str, Any]] = {}
+    for name, raw_spec in profiles.items():
+        spec = raw_spec if isinstance(raw_spec, Mapping) else {}
+        metadata = {
+            key: _jsonable(spec[key])
+            for key in ("source", "role", "description")
+            if key in spec
+        }
+        # Match ProfileService's existing enabled-profile default.
+        metadata["enabled"] = bool(spec.get("enabled", True))
+        details[str(name)] = metadata
+    return details
+
+
+def _auto_task_detection(router_config: Mapping[str, Any]) -> bool:
+    """Expose the configured Router option; do not infer runtime capabilities."""
+    return bool(router_config.get("auto_task_detection", False))
+
+
 class ProfileService:
     def __init__(self, config: Mapping[str, Any], device_override: Optional[str] = None,
                  auto_load_default: Optional[bool] = None):
@@ -82,13 +103,15 @@ class ProfileService:
         self.device = str(device_override or router_cfg.get("device", "cuda"))
         self.profile_names = sorted(enabled)
         self.profile_specs = enabled
+        self.profile_details = _profile_details(profiles)
+        self.auto_task_detection = _auto_task_detection(router_cfg)
         self.questions = _load_questions()
         self.router = Router(
             models={name: spec["source"] for name, spec in enabled.items()},
             device=self.device,
             max_loaded=self.max_loaded,
             default=default,
-            auto_task_detection=bool(router_cfg.get("auto_task_detection", False)),
+            auto_task_detection=self.auto_task_detection,
         )
         self.lock = threading.Lock()
         self._laya = laya
@@ -118,6 +141,8 @@ class ProfileService:
                 "loaded": list(self.router.loaded),
                 "registered": self.router.registered,
                 "profiles": self.profile_names,
+                "profile_details": self.profile_details,
+                "auto_task_detection": self.auto_task_detection,
             }
 
     def schema(self) -> Dict[str, Any]:

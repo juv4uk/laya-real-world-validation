@@ -61,12 +61,15 @@ for field in (
     "profile_details", "source", "role", "description", "enabled",
 ):
     assert f"'{field}'" in STATUS, f"status view does not expose {field}"
-assert "function FormatHealthSummary" in STATUS
+assert "procedure PopulateHealthPanel" in STATUS
 assert "procedure ShowHealthDetails" in STATUS
-summary = STATUS.split("function FormatHealthSummary", 1)[1].split(
-    "procedure AddLine", 1
+health_panel = STATUS.split("procedure PopulateHealthPanel", 1)[1].split(
+    "procedure AddArrayLines", 1
 )[0]
-assert "!!! load_error:" in summary, "non-empty load_error must remain visibly emphasized"
+assert "!!! load_error:" in health_panel, "non-empty load_error must remain visibly emphasized"
+assert health_panel.index("!!! load_error:") < health_panel.index("'device: '"), (
+    "load_error must stay at the top of the scrollable status panel"
+)
 
 # The schema unit is data-driven: it reads all question/type/instructions/
 # criteria entries and never owns taxonomy strings.
@@ -94,8 +97,10 @@ menu = MAIN.split("procedure TLayaApp.InitMenuBar;", 1)[1].split(
     "procedure TLayaApp.InitStatusLine;", 1
 )[0]
 assert "Status, Schema_View" in MAIN
-assert "FormatHealthSummary(HealthData)" in MAIN
+assert "FInfoView: PListBox" in MAIN
+assert "PopulateHealthPanel(FInfoView, HealthData, FLastStatus, FInfoWrapWidth)" in MAIN
 assert "ShowHealthDetails(HealthData, FSelectedProfile)" in MAIN
+assert "New(PListBox, Init(R, 1, HealthScroll))" in MAIN
 assert "ShowSchemaView(Questions, FChosenDomain, FChosenFailure)" in MAIN
 assert "HttpGet('/health')" in MAIN and "HttpGet('/schema')" in MAIN
 assert "cmLayaHealth: ShowHealth" in MAIN

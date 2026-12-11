@@ -112,6 +112,7 @@ function BuildLoadErrorText(Health: TJSONData; Online: Boolean): UnicodeString;
 var
   ErrorValue: TJSONData;
   ErrorText: UnicodeString;
+  I: Integer;
 begin
   if not Online then
     Exit('Помилка завантаження: NOT_AVAILABLE (backend offline)');
@@ -121,6 +122,17 @@ begin
     (ErrorText = '') or (ErrorText = '—') then
     Exit('Помилка завантаження: —');
   Result := '!!! ПОМИЛКА ЗАВАНТАЖЕННЯ: ' + ErrorText;
+  if Length(Result) > 72 then
+  begin
+    I := 72;
+    while (I > 20) and (Result[I] <> ' ') do
+      Dec(I);
+    if I > 20 then
+    begin
+      Delete(Result, I, 1);
+      Insert(#13#10, Result, I);
+    end;
+  end;
 end;
 
 function BuildHealthLines(Health: TJSONData; const ApiUrl, LastStatus: UnicodeString;

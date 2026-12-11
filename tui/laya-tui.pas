@@ -390,11 +390,14 @@ begin
         NewItem('~В~ибрати модель', '', kbF4, cmLayaSelect, hcNoContext,
         NewItem('~З~авантажити профіль', '', kbF5, cmLayaLoad, hcNoContext,
         NewItem('~В~ивантажити профіль', '', kbF6, cmLayaUnload, hcNoContext,
-        nil))))),
+        NewItem('Детальний стан', '', kbF10, cmLayaHealth, hcNoContext,
+        nil)))))),
       NewSubMenu('~З~апит', hcNoContext,
         NewMenu(
           NewItem('~П~оставити запит', '', kbF3, cmLayaAsk, hcNoContext,
-          NewItem('~К~опіювати відповідь', '', kbF7, cmLayaCopy, hcNoContext, nil))),
+          NewItem('~К~опіювати відповідь', '', kbF7, cmLayaCopy, hcNoContext,
+          NewItem('Огляд схеми', '', kbF8, cmLayaSchema, hcNoContext,
+          NewItem('Сирий JSON прогнозу', '', kbF9, cmLayaRawJson, hcNoContext, nil))))),
         nil)));
 
   MenuBar := New(PMenuBar, Init(R, NewMenu(Items)));

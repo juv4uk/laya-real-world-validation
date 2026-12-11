@@ -111,7 +111,7 @@ class HealthMetadataTests(unittest.TestCase):
         self.assertEqual(health["default_profile"], "tech")
         self.assertFalse(health["auto_load_default"])
         self.assertEqual(health["loaded"], [])
-        self.assertEqual(health["profiles"], ["stock", "tech"])
+        self.assertEqual(health["profiles"], ["minimal", "stock", "tech"])
         self.assertEqual(health["auto_task_detection"], True)
 
         self.assertEqual(

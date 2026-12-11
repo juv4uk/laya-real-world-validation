@@ -6,7 +6,10 @@
 # would duplicate VRAM, so simultaneous use must be separate services, not one router.
 router:
   max_loaded: 1
-  default: multilingual
+  # Start with the locally verified technical profile. Keep the stock
+  # multilingual checkpoint registered as an explicit manual fallback.
+  default: laya-uk-tech-v1
+  auto_load_default: true
   device: cuda
   auto_task_detection: false
 

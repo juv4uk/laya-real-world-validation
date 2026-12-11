@@ -214,12 +214,18 @@ assert "SchemaPanel(Data, FLastDomainLabel, FLastFailureLabel)" in tui
 assert "if FHealthHasError then" in tui and "FLoadError" in tui
 assert "!!! ПОМИЛКА ЗАВАНТАЖЕННЯ" in tui
 
-# 15. Backend really retains all YAML profile specs and tracks response time.
+# 15. load_error has its own visible red/inverse Free Vision palette row.
+assert "TErrorStaticText = object(TStaticText)" in tui
+assert "function TErrorStaticText.GetPalette: PPalette" in tui
+assert "ErrorPalette: String[1] = #79" in tui
+assert "FErrorView^.Show" in tui and "FErrorView^.Hide" in tui
+
+# 16. Backend really retains all YAML profile specs and tracks response time.
 assert "self.profile_specs = profiles" in health_src
 assert "def record_http_response" in health_src
 assert "service.record_http_response(code, started_at)" in health_src
 
-# 16. After a prediction, refresh /health so the diagnostics panel includes
+# 17. After a prediction, refresh /health so the diagnostics panel includes
 #     the completed /predict request and its server-side response time.
 _ask_model = tui.split("procedure TLayaApp.AskModel;", 1)[1].split(
     "procedure TLayaApp.ShowAbout;", 1
@@ -228,7 +234,7 @@ assert _ask_model.index("RefreshBackend;") < _ask_model.index(
     "FLastStatus := 'Прогноз завершено.'"
 ), "server diagnostics must refresh after /predict"
 
-# 17. Each push must get its own build; do not add a cancelling concurrency group.
+# 18. Each push must get its own build; do not add a cancelling concurrency group.
 assert "concurrency:" not in workflow
 
 print("TUI completeness contract: OK")

@@ -178,4 +178,35 @@ assert "status.AsciiOnly" in tui and "schema_view.AsciiOnly" in tui, (
     "one flag must switch every panel, not just the brand mark"
 )
 
+# 11. The complete details are reachable from real menu shortcuts and scroll.
+for key in ("kbF8", "kbF9", "kbF10"):
+    assert key in menu, f"{key} must open a full inspection view"
+for command in ("cmLayaSchema", "cmLayaRawJson", "cmLayaStatus"):
+    assert command in tui, f"{command} must be wired to a command handler"
+assert "ShowLinesDialog" in tui and "New(PScrollBar" in tui and "New(PListBox" in tui, (
+    "schema, status and raw JSON viewers must be scrollable"
+)
+
+# 12. Every profile metadata field, including source, must be rendered.
+assert "JsonText(Entry, 'source'" in status_src, "profile source is not displayed"
+assert "JsonText(Entry, 'role'" in status_src
+assert "JsonText(Entry, 'description'" in status_src
+assert "JsonBool(Entry, 'enabled'" in status_src
+
+# 13. The last prediction marks both task labels, not only domain.
+assert "FLastFailureLabel" in tui
+assert "SchemaPanel(Data, FLastDomainLabel, FLastFailureLabel)" in tui
+
+# 14. load_error is pinned to the main view until /health clears it.
+assert "if FHealthHasError then" in tui and "FLoadError" in tui
+assert "!!! ПОМИЛКА ЗАВАНТАЖЕННЯ" in tui
+
+# 15. Backend really retains all YAML profile specs and tracks response time.
+assert "self.profile_specs = profiles" in health_src
+assert "def record_http_response" in health_src
+assert "service.record_http_response(code, started_at)" in health_src
+
+# 16. Each push must get its own build; do not add a cancelling concurrency group.
+assert "concurrency:" not in workflow
+
 print("TUI completeness contract: OK")

@@ -59,9 +59,17 @@ def _jsonable(value: Any) -> Any:
     return str(value)
 
 
+SERVER_VERSION = "LayaProfileServer/1.2"
+
+# The per-profile metadata the TUI shows. These are exactly the keys that
+# already live in profiles.yaml; nothing here is computed or invented.
+PROFILE_DETAIL_FIELDS = ("source", "role", "description", "enabled")
+
+
 class ProfileService:
     def __init__(self, config: Mapping[str, Any], device_override: Optional[str] = None,
-                 auto_load_default: Optional[bool] = None):
+                 auto_load_default: Optional[bool] = None,
+                 config_path: Optional[str] = None):
         import laya
         from laya.router import Router
 
@@ -82,6 +90,10 @@ class ProfileService:
         self.device = str(device_override or router_cfg.get("device", "cuda"))
         self.profile_names = sorted(enabled)
         self.profile_specs = enabled
+        # Read-only mirrors of router settings the TUI displays. Stored here so
+        # /health can report them without touching Router behaviour.
+        self.auto_task_detection = bool(router_cfg.get("auto_task_detection", False))
+        self.config_path = config_path or ""
         self.questions = _load_questions()
         self.router = Router(
             models={name: spec["source"] for name, spec in enabled.items()},
@@ -118,7 +130,33 @@ class ProfileService:
                 "loaded": list(self.router.loaded),
                 "registered": self.router.registered,
                 "profiles": self.profile_names,
+                # Additive: the TUI needs the metadata that already sits in
+                # profiles.yaml. Nothing below influences routing or inference.
+                "profile_details": self._profile_details(),
+                "auto_task_detection": self.auto_task_detection,
+                "server_version": SERVER_VERSION,
+                "profiles_config_path": self.config_path,
             }
+
+    def _profile_details(self) -> Dict[str, Dict[str, Any]]:
+        """Per-profile metadata straight from profiles.yaml.
+
+        Only the keys listed in PROFILE_DETAIL_FIELDS are copied; anything the
+        config does not define is reported as an empty string rather than
+        guessed, so the TUI never invents a value.
+        """
+        details: Dict[str, Dict[str, Any]] = {}
+        for name in self.profile_names:
+            spec = self.profile_specs.get(name, {})
+            entry: Dict[str, Any] = {}
+            for field in PROFILE_DETAIL_FIELDS:
+                if field == "enabled":
+                    entry[field] = bool(spec.get("enabled", True))
+                else:
+                    value = spec.get(field)
+                    entry[field] = "" if value is None else str(value)
+            details[name] = entry
+        return details
 
     def schema(self) -> Dict[str, Any]:
         return {"questions": _jsonable(self.questions)}
@@ -181,7 +219,7 @@ class ProfileService:
 
 def make_handler(service: ProfileService):
     class Handler(BaseHTTPRequestHandler):
-        server_version = "LayaProfileServer/1.1"
+        server_version = SERVER_VERSION
 
         def log_message(self, fmt: str, *args: Any) -> None:
             sys.stderr.write("%s - %s\n" % (self.address_string(), fmt % args))
@@ -255,7 +293,8 @@ def main() -> int:
 
     config = load_yaml(args.profiles)
     service = ProfileService(config, device_override=args.device,
-                              auto_load_default=False if args.health_only else None)
+                              auto_load_default=False if args.health_only else None,
+                              config_path=str(args.profiles))
     if args.health_only:
         print(json.dumps(service.health(), ensure_ascii=False, indent=2))
         return 0

@@ -61,7 +61,33 @@ type
 
 var
   ApiUrl: string;
+  BrandAsciiFallback: Boolean;
   MyApp: TLayaApp;
+
+function DoubleCherryBrailleMark: UnicodeString;
+begin
+  // 12x4 one-bit mark, encoded as six 2x4 Braille Pattern cells.
+  // Matrix:
+  // ..###.......
+  // ...#..#.....
+  // ..###..###..
+  // .####..####.
+  SetLength(Result, 6);
+  Result[1] := WideChar($2880);
+  Result[2] := WideChar($28FD);
+  Result[3] := WideChar($2845);
+  Result[4] := WideChar($28A2);
+  Result[5] := WideChar($28E4);
+  Result[6] := WideChar($2840);
+end;
+
+function BrandMenuCaption: UnicodeString;
+begin
+  if BrandAsciiFallback then
+    Result := 'o-o ~V~yshnia'
+  else
+    Result := DoubleCherryBrailleMark + ' ~V~yshnia';
+end;
 
 function FindData(Parent: TJSONData; const Key: string): TJSONData;
 begin
@@ -354,8 +380,8 @@ begin
   R.B.Y := R.A.Y + 1;
 
   // The brand menu is the leftmost item, like the Apple menu in macOS.
-  // Keep the mark ASCII-only so it remains readable in Windows Terminal.
-  Items := NewSubMenu('o-o ~V~yshnia', hcNoContext,
+  // Use a one-row Braille pixel mark; callers can force the ASCII fallback.
+  Items := NewSubMenu(BrandMenuCaption, hcNoContext,
     NewMenu(
       NewItem('~П~ро Vyshnia Terminal', '', kbNoKey, cmLayaAbout, hcNoContext,
       NewItem('~В~ихід', '', kbAltX, cmQuit, hcNoContext, nil))),
@@ -1087,6 +1113,7 @@ var
   I: Integer;
 begin
   ApiUrl := DEFAULT_API_URL;
+  BrandAsciiFallback := SameText(GetEnvironmentVariable('VYSHNIA_BRAND'), 'ascii');
   I := 1;
   while I <= ParamCount do
   begin
@@ -1095,9 +1122,14 @@ begin
       Inc(I);
       ApiUrl := ParamStr(I);
     end
+    else if ParamStr(I) = '--brand-ascii' then
+    begin
+      BrandAsciiFallback := True;
+    end
     else if ParamStr(I) = '--help' then
     begin
-      WriteLn('Usage: LayaTui [--url http://127.0.0.1:8765]');
+      WriteLn('Usage: LayaTui [--url http://127.0.0.1:8765] [--brand-ascii]');
+      WriteLn('Use VYSHNIA_BRAND=ascii for the same text fallback.');
       Halt(0);
     end;
     Inc(I);

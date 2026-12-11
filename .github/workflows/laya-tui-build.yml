@@ -112,7 +112,7 @@ jobs:
           $env:FPCDIR = $FpcRoot
           "FPC_WIN64_COMPILER=$Compiler" >> $env:GITHUB_ENV
           "FPC_WIN64_ROOT=$FpcRoot" >> $env:GITHUB_ENV
-          "PPC_CONFIG_PATH=$env:RUNNER_TEMP" >> $env:GITHUB_ENV
+          "PPC_CONFIG_PATH=$ConfigDirectory" >> $env:GITHUB_ENV
           "PPC_EXEC_PATH=$FpcBin" >> $env:GITHUB_ENV
           "FPCDIR=$FpcRoot" >> $env:GITHUB_ENV
           "$FpcBin" >> $env:GITHUB_PATH

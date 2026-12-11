@@ -310,6 +310,8 @@ var
 begin
   if FProfileList = nil then
     Exit;
+  if FProfiles.Count = 0 then
+    Exit;
 
   List := New(PUnicodeStringCollection, Init(FProfiles.Count + 1, 4));
   if List = nil then

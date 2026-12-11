@@ -1195,7 +1195,9 @@ begin
     end
     else if ParamStr(I) = '--help' then
     begin
-      WriteLn('Usage: LayaTui [--url http://127.0.0.1:8765]');
+      WriteLn('Usage: LayaTui [--url http://127.0.0.1:8765] [--ascii]');
+      WriteLn('');
+      WriteLn('  --ascii   do not use non-ASCII glyphs in panels or the brand mark');
       Halt(0);
     end;
     Inc(I);

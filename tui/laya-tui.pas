@@ -379,7 +379,7 @@ begin
       NewItem('~П~оставити запит', '', kbF3, cmLayaAsk, hcNoContext,
       NewItem('~К~опіювати відповідь', '', kbF7, cmLayaCopy, hcNoContext,
       NewItem('Огляд ~с~хеми', '', kbF8, cmLayaSchema, hcNoContext,
-      NewItem('Сирий ~J~SON', '', kbF9, cmLayaRaw, hcNoContext, nil)))),
+      NewItem('Сирий ~J~SON', '', kbF9, cmLayaRaw, hcNoContext, nil))))),
     nil);
 
   Items := NewSubMenu('~М~одель', hcNoContext,
@@ -388,7 +388,7 @@ begin
       NewItem('~В~ибрати модель', '', kbF4, cmLayaSelect, hcNoContext,
       NewItem('~З~авантажити профіль', '', kbF5, cmLayaLoad, hcNoContext,
       NewItem('~В~ивантажити профіль', '', kbF6, cmLayaUnload, hcNoContext,
-      NewItem('Деталі стану API', '', kbF10, cmLayaStatus, hcNoContext, nil))))),
+      NewItem('Деталі стану API', '', kbF10, cmLayaStatus, hcNoContext, nil))))));
     Items);
 
   Items := NewSubMenu('o-o ~V~yshnia', hcNoContext,

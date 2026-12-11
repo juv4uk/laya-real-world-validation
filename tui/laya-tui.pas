@@ -1019,6 +1019,9 @@ begin
   except
     on E: Exception do
     begin
+      // /load may have updated the backend load_error field before returning HTTP 500.
+      // Re-read /health so the exact cause is visible immediately in the status pane.
+      RefreshBackend;
       FLastStatus := 'Помилка завантаження: ' + UnicodeString(E.Message);
       UpdateInfo;
     end;

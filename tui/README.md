@@ -27,6 +27,14 @@ max_loaded=1 зберігається: одночасно резидентний
 
     .\tui\build.ps1
 
+За замовчуванням скрипт використовує компілятор:
+
+    C:\fpcupdeluxe\fpc\bin\x86_64-win64\fpc.exe
+
+Це той самий шлях FPCUPdeluxe, який відповідає стандартній структурі Windows-інсталяції. Якщо компілятор встановлений інакше, передай точний шлях:
+
+    .\tui\build.ps1 -FpcCompiler "D:\FPC\bin\x86_64-win64\fpc.exe"
+
 Скрипт автоматично додає шлях до вихідного Free Vision, якщо він знайдений. Якщо потрібен інший шлях:
 
     .\tui\build.ps1 -FpcSourceRoot D:\fpcupdeluxe\fpcsrc

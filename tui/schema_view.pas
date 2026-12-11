@@ -34,8 +34,6 @@ function SchemaHasQuestion(Data: TJSONData; const Question: string): Boolean;
 
 implementation
 
-const
-
 function DashText: UnicodeString;
 begin
   if AsciiOnly then

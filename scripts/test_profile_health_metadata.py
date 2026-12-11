@@ -7,11 +7,18 @@ from __future__ import annotations
 
 import sys
 import threading
+import types
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "real_world" / "serving"))
+
+# The health unit tests never call load_yaml. Stub rw_common so this test stays
+# stdlib-only on the FPC CI runner, where PyYAML is intentionally not installed.
+fake_common = types.ModuleType("rw_common")
+fake_common.load_yaml = lambda _path: {}
+sys.modules.setdefault("rw_common", fake_common)
 
 from serve_profiles import (  # noqa: E402
     ProfileService,

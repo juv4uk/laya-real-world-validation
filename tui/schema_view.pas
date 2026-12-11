@@ -118,10 +118,14 @@ begin
   end;
 
   AddLine(Result, '');
-  AddLine(Result, 'Останній вибір domain: ' +
-    (ifthen(DomainChoice = '', 'NOT_VERIFIED', DomainChoice)));
-  AddLine(Result, 'Останній вибір failure: ' +
-    (ifthen(FailureChoice = '', 'NOT_VERIFIED', FailureChoice)));
+  if DomainChoice = '' then
+    AddLine(Result, 'Останній вибір domain: NOT_VERIFIED')
+  else
+    AddLine(Result, 'Останній вибір domain: ' + DomainChoice);
+  if FailureChoice = '' then
+    AddLine(Result, 'Останній вибір failure: NOT_VERIFIED')
+  else
+    AddLine(Result, 'Останній вибір failure: ' + FailureChoice);
 end;
 
 end.

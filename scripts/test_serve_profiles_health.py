@@ -135,6 +135,21 @@ class HealthMetadataTests(unittest.TestCase):
         self.assertTrue(service.router.auto_task_detection)
         self.assertEqual(service.health()["auto_task_detection"], service.router.auto_task_detection)
 
+    def test_synthetic_load_failure_remains_in_health(self):
+        service = self.make_service()
+
+        def fail_checkpoint(_profile):
+            raise RuntimeError("synthetic checkpoint failure")
+
+        service._validate_local_checkpoint = fail_checkpoint
+        with self.assertRaises(RuntimeError):
+            service.load("tech")
+
+        self.assertEqual(
+            service.health()["load_error"],
+            "RuntimeError: synthetic checkpoint failure",
+        )
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

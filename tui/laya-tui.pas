@@ -414,51 +414,6 @@ begin
 end;
 
 
-  R: Objects.TRect;
-  Scroll: PScrollBar;
-  List: PUnicodeStringCollection;
-  I: Integer;
-begin
-  R.Assign(1, 1, 79, 22);
-  FMainWindow := New(PWindow, Init(R, 'Laya — локальна консоль', 0));
-  if FMainWindow = nil then
-    Exit;
-  Desktop^.Insert(FMainWindow);
-
-  R.Assign(2, 2, 27, 3);
-  FMainWindow^.Insert(New(PStaticText, Init(R, 'ДОСТУПНІ МОДЕЛІ')));
-
-  R.Assign(27, 3, 28, 14);
-  Scroll := New(PScrollBar, Init(R));
-  R.Assign(2, 3, 27, 14);
-  FProfileList := New(PListBox, Init(R, 1, Scroll));
-  FMainWindow^.Insert(Scroll);
-  FMainWindow^.Insert(FProfileList);
-
-  R.Assign(30, 2, 75, 3);
-  FMainWindow^.Insert(New(PStaticText, Init(R, 'СТАН І РЕЗУЛЬТАТ')));
-
-  R.Assign(30, 3, 75, 14);
-  FInfoView := New(PStaticText, Init(R, 'Backend ще не перевірено.'));
-  FMainWindow^.Insert(FInfoView);
-
-  R.Assign(2, 15, 16, 17);
-  FMainWindow^.Insert(New(PButton, Init(R, '~В~ибрати', cmLayaSelect, bfNormal)));
-  R.Assign(16, 15, 30, 17);
-  FMainWindow^.Insert(New(PButton, Init(R, '~З~авантажити', cmLayaLoad, bfNormal)));
-  R.Assign(30, 15, 44, 17);
-  FMainWindow^.Insert(New(PButton, Init(R, '~З~апит', cmLayaAsk, bfNormal)));
-  R.Assign(44, 15, 60, 17);
-  FMainWindow^.Insert(New(PButton, Init(R, '~В~ивантажити', cmLayaUnload, bfNormal)));
-  R.Assign(60, 15, 75, 17);
-  FMainWindow^.Insert(New(PButton, Init(R, '~О~новити', cmLayaRefresh, bfNormal)));
-
-  R.Assign(2, 18, 75, 19);
-  FMainWindow^.Insert(New(PStaticText, Init(R,
-    'F4 — обрати модель; F5 — завантажити; F3 — поставити запит.')));
-  RebuildProfileList;
-end;
-
 procedure TLayaApp.RebuildProfileList;
 var
   List: PUnicodeStringCollection;

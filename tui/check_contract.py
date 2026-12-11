@@ -55,9 +55,9 @@ brand_sketches = {
     "C": ["....##", "..###.", "..#.#.", ".##.##"],
 }
 expected_braille = {
-    "A": "\\u28c0\\u2814\\u28cd",
-    "B": "\\u2880\\u285d\\u28c4",
-    "C": "\\u2880\\u2856\\u28cf",
+    "A": "⣀⠔⣍",
+    "B": "⢀⡝⣄",
+    "C": "⢀⡖⣏",
 }
 for name, rows in brand_sketches.items():
     encoded = encode_braille(rows)

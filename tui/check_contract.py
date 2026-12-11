@@ -105,7 +105,10 @@ for field in ("max_loaded", "auto_load_default", "registered"):
 
 # 3. load_error має окремий видимий рядок, а не лише рядок стану.
 assert "HealthHasError" in status_src, "load_error needs a dedicated visible marker"
-assert "Помилка" in status_src, "the error row must have its own caption"
+assert "!!! load_error:" in status_src, "the full status list must prioritize a non-empty load_error"
+assert "FErrorView^.Text := '!!! load_error: ' + FStartupLoadError" in tui, (
+    "load_error must also remain visible in the main window after status changes"
+)
 
 # 4. Схема показує мітки й тип, і бере їх лише з /schema.
 #    Мітки лежать у ОБ'ЄКТІ criteria (ключ = мітка, значення = опис),
@@ -155,20 +158,47 @@ assert "GetTickCount64" in tui, "prediction duration must be measured in the TUI
 
 # 7. Панелі справді підключені, а не лежать окремими файлами.
 assert "status, schema_view" in tui, "both units must be in the uses clause"
-assert "HealthPanel(Data)" in tui, "the status panel must be built from /health"
-assert "SchemaPanel(Data" in tui, "the schema panel must be built from /schema"
+assert "CreateHealthDialog(HealthData)" in tui, "the complete /health view must be a scrollable dialog"
+assert "BuildHealthRows" in status_src, "the health dialog must show the entire health payload"
+assert "CreateSchemaDialog(SchemaData, FLastDomainLabel, FLastFailureLabel)" in tui, (
+    "the schema dialog must mark domain and failure choices separately"
+)
+assert "BuildSchemaRows" in schema_src and "LastFailure" in schema_src
+assert "CreateHealthDialog" in status_src and "CreateSchemaDialog" in schema_src
 
 # 8. Нові можливості не зламали наявні команди.
 for cmd in ("cmLayaRefresh", "cmLayaSelect", "cmLayaLoad", "cmLayaUnload",
-            "cmLayaAsk", "cmLayaCopy", "cmLayaAbout"):
+            "cmLayaAsk", "cmLayaCopy", "cmLayaAbout", "cmLayaRawJson",
+            "cmLayaHealth", "cmLayaSchema"):
     assert cmd in tui, f"{cmd} must remain wired"
 
-# 9. Діагностика: версія, лічильники, шлях до конфігурації.
+# 9. Діагностика: версія, лічильники, тривалість HTTP-відповіді та шлях.
 for field in ("server_version", "requests_total", "requests_failed",
               "last_response_ms", "config_path"):
     assert f'"{field}"' in health_src, f"/health must expose diagnostics field {field}"
-    assert f"'{field}'" in status_src, f"the diagnostics panel must show {field}"
-assert "DiagnosticsPanel" in tui, "the diagnostics panel must be wired into the TUI"
+    assert f"'{field}'" in status_src, f"the scrollable status dialog must show {field}"
+assert "time.perf_counter()" in health_src, "server HTTP response timing must be measured"
+assert "service.last_response_ms = round(elapsed_ms, 3)" in health_src
+assert "self.all_profile_specs = profiles" in health_src
+assert "build_profile_details(self.all_profile_specs)" in health_src, (
+    "profile_details must include disabled YAML profiles too"
+)
+assert "'source'" in status_src or '"source"' in status_src, "TUI must display profile source"
+assert "FLastFailureLabel := JsonText(FindData(Answers, 'failure'), 'choice', '')" in tui
+assert "FLastDomainLabel := JsonText(FindData(Answers, 'domain'), 'choice', '')" in tui
+assert "kbF8, cmLayaRawJson" in menu, "raw prediction JSON must have a separate F8 key"
+for unchanged in (
+    "kbF2, cmLayaRefresh", "kbF3, cmLayaAsk", "kbF4, cmLayaSelect",
+    "kbF5, cmLayaLoad", "kbF6, cmLayaUnload", "kbF7, cmLayaCopy",
+    "kbAltX, cmQuit",
+):
+    assert unchanged in menu, f"existing key binding changed: {unchanged}"
+load_section = tui.split("procedure TLayaApp.LoadSelectedProfile;", 1)[1].split(
+    "procedure TLayaApp.UnloadSelectedProfile;", 1
+)[0]
+assert "RefreshBackend;" in load_section.split("except", 1)[1], (
+    "failed /load must refresh /health so load_error remains visible"
+)
 
 # 10. Відкат на ASCII: панелі не сміють мати власних не-ASCII гліфів поза
 #     єдиним перемикачем AsciiOnly.

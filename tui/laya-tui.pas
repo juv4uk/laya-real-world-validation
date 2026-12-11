@@ -7,7 +7,8 @@ uses
   {$IFDEF UNIX}fpwidestring,{$ENDIF}
   {$IFDEF MSWINDOWS}Windows,{$ENDIF}
   Objects, UDrivers, UViews, UMenus, UDialogs, UApp,
-  Classes, SysUtils, fphttpclient, fpjson, jsonparser;
+  Classes, SysUtils, fphttpclient, fpjson, jsonparser,
+  status, schema_view;
 
 const
   DEFAULT_API_URL = 'http://127.0.0.1:8765';
@@ -19,6 +20,7 @@ const
   cmLayaAbout = 1105;
   cmLayaSelect = 1106;
   cmLayaCopy = 1107;
+  cmLayaRawJson = 1108;
 
 type
   TLayaApp = object(TApplication)
@@ -38,6 +40,16 @@ type
     FDefaultProfile: UnicodeString;
     FStartupLoadError: UnicodeString;
     FDevice: UnicodeString;
+    // Повні панелі, зібрані з відповідей /health і /schema.
+    FHealthPanel: UnicodeString;
+    FSchemaPanel: UnicodeString;
+    FHealthHasError: Boolean;
+    // Деталі останнього прогнозу.
+    FLastProfile: UnicodeString;
+    FLastElapsedMs: Int64;
+    FLastResponseBytes: Integer;
+    FLastRawJson: UnicodeString;
+    FLastDomainLabel: UnicodeString;
     FOnline: Boolean;
     constructor Init;
     destructor Done; virtual;
@@ -46,12 +58,14 @@ type
     procedure HandleEvent(var Event: TEvent); virtual;
     procedure BuildWorkspace;
     procedure RefreshBackend;
+    procedure RefreshSchema;
     procedure RebuildProfileList;
     procedure SelectProfile;
     procedure UpdateInfo;
     procedure UpdateQueryView;
     procedure UpdateResultView;
     procedure CopyAnswer;
+    procedure ShowRawJson;
     function SelectedProfile: UnicodeString;
     procedure LoadSelectedProfile;
     procedure UnloadSelectedProfile;
@@ -336,6 +350,7 @@ begin
   FOnline := False;
   BuildWorkspace;
   RefreshBackend;
+  RefreshSchema;
 end;
 
 destructor TLayaApp.Done;
@@ -358,7 +373,8 @@ begin
   Items := NewSubMenu('o-o ~V~yshnia', hcNoContext,
     NewMenu(
       NewItem('~П~ро Vyshnia Terminal', '', kbNoKey, cmLayaAbout, hcNoContext,
-      NewItem('~В~ихід', '', kbAltX, cmQuit, hcNoContext, nil))),
+      NewItem('~С~ирий JSON прогнозу', '', kbNoKey, cmLayaRawJson, hcNoContext,
+      NewItem('~В~ихід', '', kbAltX, cmQuit, hcNoContext, nil)))),
     NewSubMenu('~М~одель', hcNoContext,
       NewMenu(
         NewItem('~О~новити стан', '', kbF2, cmLayaRefresh, hcNoContext,
@@ -550,7 +566,11 @@ begin
     S := S + #13#10;
   end;
 
-  S := S + 'Статус: ' + FLastStatus;
+  S := S + 'Статус: ' + FLastStatus + #13#10 + #13#10;
+  if FHealthPanel <> '' then
+    S := S + FHealthPanel;
+  if FSchemaPanel <> '' then
+    S := S + #13#10 + FSchemaPanel;
 
   if FInfoView <> nil then
   begin
@@ -671,6 +691,34 @@ begin
   UpdateInfo;
 end;
 
+procedure TLayaApp.ShowRawJson;
+var
+  R: Objects.TRect;
+  Dialog: PDialog;
+  Viewer: PStaticText;
+begin
+  { Сирий JSON останнього прогнозу — для звірки з бекендом.
+    Нічого не переписуємо: показуємо рівно те, що прийшло. }
+  if FLastRawJson = '' then
+  begin
+    FLastStatus := 'Ще немає прогнозу: сирий JSON порожній.';
+    UpdateInfo;
+    Exit;
+  end;
+
+  R.Assign(3, 3, 90, 22);
+  Dialog := New(PDialog, Init(R, 'Сирий JSON останнього прогнозу'));
+  if Dialog = nil then
+    Exit;
+  R.Assign(2, 2, 85, 17);
+  Viewer := New(PStaticText, Init(R, FLastRawJson));
+  Dialog^.Insert(Viewer);
+  R.Assign(2, 18, 20, 20);
+  Dialog^.Insert(New(PButton, Init(R, 'OK', cmOK, bfDefault)));
+  DeskTop^.ExecView(Dialog);
+  Dispose(Dialog, Done);
+end;
+
 procedure TLayaApp.RefreshBackend;
 var
   Data, Items: TJSONData;
@@ -696,6 +744,9 @@ begin
       FDevice := JsonText(Data, 'device', 'невідомо');
       FDefaultProfile := JsonText(Data, 'default_profile', '');
       FStartupLoadError := JsonText(Data, 'load_error', '');
+      // Уся панель стану збирається ТУТ, поки JSON ще живий.
+      FHealthPanel := HealthPanel(Data);
+      FHealthHasError := HealthHasError(Data);
       FOnline := True;
       if FStartupLoadError <> '' then
         FLastStatus := 'Автозавантаження ' + FDefaultProfile +
@@ -715,6 +766,8 @@ begin
     on E: Exception do
     begin
       FDevice := '—';
+      FHealthPanel := 'Backend недоступний: ' + UnicodeString(E.Message) + #13#10;
+      FHealthHasError := False;
       FLastStatus := 'Backend недоступний: ' + UnicodeString(E.Message);
     end;
   end;
@@ -733,6 +786,25 @@ begin
 
   RebuildProfileList;
   UpdateInfo;
+end;
+
+procedure TLayaApp.RefreshSchema;
+var
+  Data: TJSONData;
+begin
+  { Схема береться лише з /schema. У Pascal немає жодного задубльованого
+    підпису мітки: якщо бекенд не віддав схему, панель так і скаже. }
+  try
+    Data := ParseJson(HttpGet('/schema'));
+    try
+      FSchemaPanel := SchemaPanel(Data, FLastDomainLabel);
+    finally
+      Data.Free;
+    end;
+  except
+    on E: Exception do
+      FSchemaPanel := 'Схема недоступна: ' + UnicodeString(E.Message) + #13#10;
+  end;
 end;
 
 procedure TLayaApp.SelectProfile;
@@ -906,6 +978,8 @@ var
   Request: TJSONObject;
   Raw: UTF8String;
   Stage: UnicodeString;
+  StartedAt, ElapsedMs: QWord;
+  ResponseBytes: Integer;
 begin
   if not FOnline then
   begin
@@ -995,7 +1069,12 @@ begin
         Request.Add('questions', ParseJson(UTF8String(Questions.AsJSON)));
 
         Stage := 'HTTP POST /predict';
+        { Час міряємо в TUI навколо самого запиту, а не беремо з бекенда:
+          так видно саме те, що відчуває користувач. }
+        StartedAt := GetTickCount64;
         Raw := HttpPost('/predict', UTF8String(UTF8Encode(Request.AsJSON)));
+        ElapsedMs := GetTickCount64 - StartedAt;
+        ResponseBytes := Length(Raw);
       finally
         Request.Free;
       end;
@@ -1020,8 +1099,15 @@ begin
       Routing := FindData(ResponseData, 'routing');
 
       Stage := 'формування результату: domain';
+      FLastProfile := Profile;
+      FLastElapsedMs := Int64(ElapsedMs);
+      FLastResponseBytes := ResponseBytes;
+      FLastRawJson := UnicodeString(UTF8Decode(Raw));
+      FLastDomainLabel := JsonText(FindData(Answers, 'domain'), 'label', '');
       ResultText := 'Профіль: ' + Profile + #13#10 +
-        'Маршрут: ' + JsonText(Routing, 'model', '—') + #13#10#13#10 +
+        'Маршрут: ' + JsonText(Routing, 'model', '—') + #13#10 +
+        'Час: ' + IntToStr(Int64(ElapsedMs)) + ' мс' + #13#10 +
+        'Розмір відповіді: ' + IntToStr(ResponseBytes) + ' Б' + #13#10#13#10 +
         TaskSummary('ПІДСИСТЕМА', FindData(Answers, 'domain'));
 
       Stage := 'формування результату: failure';
@@ -1075,6 +1161,7 @@ begin
       cmLayaAsk: AskModel;
       cmLayaAbout: ShowAbout;
       cmLayaCopy: CopyAnswer;
+      cmLayaRawJson: ShowRawJson;
       else
         Exit;
     end;

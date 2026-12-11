@@ -73,3 +73,74 @@ workflow = (ROOT / ".github" / "workflows" / "laya-tui-build.yml").read_text(enc
 assert "fpc-3.3.1.x86_64-linux.tar.gz" in workflow, "CI must install the FPC 3.3.1 Unicode Free Vision toolchain"
 
 print("Free Vision TUI/backend source contract: PASS")
+
+
+# --- Повнота TUI: усе, що бекенд віддає, мусить бути видимим ---------------
+# Джерело істини — /health і /schema. Якщо поле є в API і його немає в TUI,
+# користувач не бачить стану власної моделі.
+
+health_src = (ROOT / "real_world" / "serving" / "serve_profiles.py").read_text(encoding="utf-8")
+status_src = (ROOT / "tui" / "status.pas").read_text(encoding="utf-8")
+schema_src = (ROOT / "tui" / "schema_view.pas").read_text(encoding="utf-8")
+
+# 1. Бекенд віддає метадані профілів і auto_task_detection.
+for field in ("profile_details", "auto_task_detection"):
+    assert f'"{field}"' in health_src, f"/health must expose {field}"
+for key in ('"role"', '"description"', '"enabled"', '"source"'):
+    assert key in health_src, f"profile_details must carry {key}"
+
+# 2. Кожне з 8 полів /health видно в TUI — або в панелі стану, або в списках.
+#    profiles і loaded уже мають окремі віджети, тому шукаємо по обох файлах.
+_shown_anywhere = status_src + tui
+for field in ("max_loaded", "device", "default_profile", "auto_load_default",
+              "load_error", "loaded", "registered", "profiles"):
+    assert f"'{field}'" in _shown_anywhere, (
+        f"/health field {field} is fetched but never displayed"
+    )
+# Ті, що раніше губилися, мусять бути саме в панелі стану.
+for field in ("max_loaded", "auto_load_default", "registered"):
+    assert f"'{field}'" in status_src, (
+        f"/health field {field} must appear in the status panel"
+    )
+
+# 3. load_error має окремий видимий рядок, а не лише рядок стану.
+assert "HealthHasError" in status_src, "load_error needs a dedicated visible marker"
+assert "Помилка" in status_src, "the error row must have its own caption"
+
+# 4. Схема показує мітки й тип, і бере їх лише з /schema.
+for token in ("labels", "type", "instructions"):
+    assert token in schema_src, f"the schema view must read {token} from /schema"
+
+# 5. Жодного задубльованого підпису мітки в Pascal.
+#    Підписи міток живуть у scripts/schema.py; якщо вони з'явились у .pas —
+#    джерело істини роздвоїлось.
+schema_py = (ROOT / "scripts" / "schema.py").read_text(encoding="utf-8")
+import re as _re2
+
+_label_names = set()
+for _match in _re2.finditer(r'^\s{4,}([a-z][a-z0-9_]{3,}):\s*\{', schema_py, _re2.M):
+    _label_names.add(_match.group(1))
+for _name in sorted(_label_names):
+    for _pas in (ROOT / "tui").glob("*.pas"):
+        _text = _pas.read_text(encoding="utf-8")
+        assert f"'{_name}'" not in _text, (
+            f"label {_name!r} is hard-coded in {_pas.name}; "
+            "labels must come from /schema only"
+        )
+
+# 6. Деталі прогнозу: профіль, час, розмір.
+for token in ("FLastProfile", "FLastElapsedMs", "FLastResponseBytes"):
+    assert token in tui, f"prediction details must include {token}"
+assert "GetTickCount64" in tui, "prediction duration must be measured in the TUI"
+
+# 7. Панелі справді підключені, а не лежать окремими файлами.
+assert "status, schema_view" in tui, "both units must be in the uses clause"
+assert "HealthPanel(Data)" in tui, "the status panel must be built from /health"
+assert "SchemaPanel(Data" in tui, "the schema panel must be built from /schema"
+
+# 8. Нові можливості не зламали наявні команди.
+for cmd in ("cmLayaRefresh", "cmLayaSelect", "cmLayaLoad", "cmLayaUnload",
+            "cmLayaAsk", "cmLayaCopy", "cmLayaAbout"):
+    assert cmd in tui, f"{cmd} must remain wired"
+
+print("TUI completeness contract: OK")

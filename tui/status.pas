@@ -100,7 +100,8 @@ end;
 function BuildStatusLines(Health: TJSONData): TStringList;
 var
   Loaded, Registered, Profiles, Details: TJSONData;
-  LoadedCount, MaxLoaded: Integer;
+  LoadedCount: Integer;
+  LoadedCountText: UnicodeString;
 begin
   Result := TStringList.Create;
   if (Health = nil) or (Health.JSONType <> jtObject) then
@@ -114,17 +115,15 @@ begin
   Profiles := FieldValue(Health, 'profiles');
   Details := FieldValue(Health, 'profile_details');
 
-  LoadedCount := 0;
   if (Loaded <> nil) and (Loaded.JSONType = jtArray) then
-    LoadedCount := TJSONArray(Loaded).Count;
-  MaxLoaded := 0;
-  if FieldValue(Health, 'max_loaded') <> nil then
-    MaxLoaded := FieldValue(Health, 'max_loaded').AsInteger;
+    LoadedCountText := IntToStr(TJSONArray(Loaded).Count)
+  else
+    LoadedCountText := 'NOT_VERIFIED';
 
   AddLine(Result, 'GET /health — ПОВНИЙ СТАН LAYA');
   AddLine(Result, 'Пристрій (device): ' + FieldText(Health, 'device'));
-  AddLine(Result, 'У пам’яті (loaded): ' + IntToStr(LoadedCount) + ' / ' +
-    IntToStr(MaxLoaded) + ' — ' + ArrayText(Loaded));
+  AddLine(Result, 'У пам’яті (loaded): ' + LoadedCountText + ' / ' +
+    FieldText(Health, 'max_loaded') + ' — ' + ArrayText(Loaded));
   AddLine(Result, 'Типовий профіль (default_profile): ' +
     FieldText(Health, 'default_profile'));
   AddLine(Result, 'Автозавантаження (auto_load_default): ' +

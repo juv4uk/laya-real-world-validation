@@ -30,6 +30,9 @@ jobs:
       - name: Check TUI/backend contract
         run: python tui/check_contract.py
 
+      - name: Check /health payload contract
+        run: python scripts/test_health_contract.py
+
       - name: Download official FPC 3.3.1 snapshot
         shell: bash
         run: |

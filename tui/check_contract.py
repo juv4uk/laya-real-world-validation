@@ -73,3 +73,77 @@ workflow = (ROOT / ".github" / "workflows" / "laya-tui-build.yml").read_text(enc
 assert "fpc-3.3.1.x86_64-linux.tar.gz" in workflow, "CI must install the FPC 3.3.1 Unicode Free Vision toolchain"
 
 print("Free Vision TUI/backend source contract: PASS")
+
+
+# --- /health completeness ---------------------------------------------------
+# Every field the backend already returns must be surfaced. The panel is the
+# single place that decides what the user sees, so the assertions live there.
+update_info = tui.split("procedure TLayaApp.UpdateInfo;", 1)[1].split(
+    "procedure TLayaApp.UpdateQueryView;", 1
+)[0]
+for field, token in [
+    ("device", "FDevice"),
+    ("max_loaded", "FMaxLoaded"),
+    ("default_profile", "FDefaultProfile"),
+    ("auto_load_default", "FAutoLoadDefault"),
+    ("registered", "FRegistered"),
+    ("loaded", "FLoaded"),
+    ("load_error", "FStartupLoadError"),
+    ("auto_task_detection", "FAutoTaskDetection"),
+]:
+    assert token in update_info, f"/health field {field} is not rendered in the panel"
+
+# load_error must be rendered by the panel itself, not only carried in the
+# transient status line that the next action overwrites.
+assert "ПОМИЛКА" in update_info, "load_error needs a permanent, visible marker"
+
+# --- schema comes from /schema only ----------------------------------------
+schema_proc = tui.split("procedure TLayaApp.ShowSchema;", 1)[1].split(
+    "procedure TLayaApp.ShowRawJson;", 1
+)[0]
+assert "HttpGet('/schema')" in schema_proc, "the schema view must read /schema"
+assert "criteria" in schema_proc, "the schema view must render label criteria"
+assert "FChosenDomain" in schema_proc and "FChosenFailure" in schema_proc, (
+    "the schema view must highlight the labels the model chose"
+)
+
+# Criterion 4: no label text may be duplicated in Pascal. The canonical labels
+# live in scripts/schema.py and reach the UI through /schema.
+import importlib.util
+
+spec = importlib.util.spec_from_file_location("schema_labels", ROOT / "scripts" / "schema.py")
+schema_module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(schema_module)
+all_labels = list(schema_module.DOMAIN_LABELS) + list(schema_module.FAILURE_LABELS)
+leaked = [label for label in all_labels if label in tui]
+assert not leaked, f"label text duplicated in the TUI source: {leaked}"
+assert len(schema_module.DOMAIN_LABELS) == 6, "domain must have 6 labels"
+assert len(schema_module.FAILURE_LABELS) == 8, "failure must have 8 labels"
+
+# --- prediction details -----------------------------------------------------
+ask = tui.split("procedure TLayaApp.AskModel;", 1)[1].split(
+    "procedure TLayaApp.ShowAbout;", 1
+)[0]
+assert "GetTickCount64" in ask, "the prediction must be timed"
+assert "Length(Raw)" in ask, "the response size must be measured"
+assert "FLastPredictProfile" in ask, "the answering profile must be recorded"
+assert "FRawJson" in ask, "the raw response must be kept for inspection"
+for token in ("FLastPredictMs", "FLastPredictBytes"):
+    assert token in update_info, f"{token} is measured but never shown"
+
+# --- raw JSON reachable -----------------------------------------------------
+assert "cmLayaRawJson" in menu, "the raw JSON must be reachable from the menu"
+assert "cmLayaSchema" in menu, "the schema view must be reachable from the menu"
+assert "procedure TLayaApp.ShowRawJson;" in tui, "ShowRawJson must exist"
+
+# --- backend contract -------------------------------------------------------
+serving = (ROOT / "real_world" / "serving" / "serve_profiles.py").read_text(encoding="utf-8")
+for field in ("profile_details", "auto_task_detection", "server_version"):
+    assert f'"{field}"' in serving, f"/health must expose {field}"
+assert "PROFILE_DETAIL_FIELDS" in serving, "profile metadata keys must be declared once"
+for key in ("role", "description", "enabled", "source"):
+    assert f'"{key}"' in serving, f"profile_details must carry {key}"
+
+# The existing hotkeys must survive this change.
+for hotkey in ("kbF2", "kbF3", "kbF4", "kbF5", "kbF6", "kbF7", "kbAltX"):
+    assert hotkey in tui, f"hotkey {hotkey} disappeared"

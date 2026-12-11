@@ -19,6 +19,8 @@ const
   cmLayaAbout = 1105;
   cmLayaSelect = 1106;
   cmLayaCopy = 1107;
+  cmLayaSchema = 1108;
+  cmLayaRawJson = 1109;
 
 type
   TLayaApp = object(TApplication)
@@ -39,6 +41,25 @@ type
     FStartupLoadError: UnicodeString;
     FDevice: UnicodeString;
     FOnline: Boolean;
+    // Стан, який бекенд уже віддає в /health. Раніше частина полів
+    // губилася: TUI їх читав і не показував.
+    FRegistered: TStringList;
+    FMaxLoaded: Integer;
+    FAutoLoadDefault: Boolean;
+    FAutoTaskDetection: Boolean;
+    FServerVersion: UnicodeString;
+    FConfigPath: UnicodeString;
+    FProfileRole: UnicodeString;
+    FProfileDescription: UnicodeString;
+    // Деталі останнього прогнозу.
+    FLastPredictProfile: UnicodeString;
+    FLastPredictMs: Int64;
+    FLastPredictBytes: Integer;
+    FRawJson: UnicodeString;
+    FChosenDomain: UnicodeString;
+    FChosenFailure: UnicodeString;
+    FRequestCount: Integer;
+    FFailureCount: Integer;
     constructor Init;
     destructor Done; virtual;
     procedure InitMenuBar; virtual;
@@ -56,6 +77,8 @@ type
     procedure LoadSelectedProfile;
     procedure UnloadSelectedProfile;
     procedure AskModel;
+    procedure ShowSchema;
+    procedure ShowRawJson;
     procedure ShowAbout;
   end;
 
@@ -83,6 +106,19 @@ begin
   if Value.JSONType = jtNull then
     Exit(DefaultValue);
   Result := UnicodeString(Value.AsString);
+end;
+
+function JsonBool(Parent: TJSONData; const Key: string;
+  const DefaultValue: Boolean): Boolean;
+var
+  Value: TJSONData;
+begin
+  Value := FindData(Parent, Key);
+  if Value = nil then
+    Exit(DefaultValue);
+  if Value.JSONType <> jtBoolean then
+    Exit(DefaultValue);
+  Result := Value.AsBoolean;
 end;
 
 function JsonNumber(Parent: TJSONData; const Key: string;
@@ -319,6 +355,22 @@ begin
   inherited Init;
   FProfiles := TStringList.Create;
   FLoaded := TStringList.Create;
+  FRegistered := TStringList.Create;
+  FMaxLoaded := 0;
+  FAutoLoadDefault := False;
+  FAutoTaskDetection := False;
+  FServerVersion := '';
+  FConfigPath := '';
+  FProfileRole := '';
+  FProfileDescription := '';
+  FLastPredictProfile := '';
+  FLastPredictMs := 0;
+  FLastPredictBytes := 0;
+  FRawJson := '';
+  FChosenDomain := '';
+  FChosenFailure := '';
+  FRequestCount := 0;
+  FFailureCount := 0;
   FProfileList := nil;
   FInfoView := nil;
   FPromptList := nil;
@@ -342,6 +394,7 @@ destructor TLayaApp.Done;
 begin
   inherited Done;
   FLoaded.Free;
+  FRegistered.Free;
   FProfiles.Free;
 end;
 
@@ -369,7 +422,9 @@ begin
       NewSubMenu('~З~апит', hcNoContext,
         NewMenu(
           NewItem('~П~оставити запит', '', kbF3, cmLayaAsk, hcNoContext,
-          NewItem('~К~опіювати відповідь', '', kbF7, cmLayaCopy, hcNoContext, nil))),
+          NewItem('~К~опіювати відповідь', '', kbF7, cmLayaCopy, hcNoContext,
+          NewItem('С~х~ема запитань', '', kbNoKey, cmLayaSchema, hcNoContext,
+          NewItem('~С~ирий JSON', '', kbF8, cmLayaRawJson, hcNoContext, nil))))),
         nil)));
 
   MenuBar := New(PMenuBar, Init(R, NewMenu(Items)));
@@ -388,7 +443,8 @@ begin
       NewStatusKey('~F4~ Модель', kbF4, cmLayaSelect,
       NewStatusKey('~F5~ Завантажити', kbF5, cmLayaLoad,
       NewStatusKey('~F6~ Вивантажити', kbF6, cmLayaUnload,
-      NewStatusKey('~Alt-X~ Вихід', kbAltX, cmQuit, nil)))))),
+      NewStatusKey('~F8~ JSON', kbF8, cmLayaRawJson,
+      NewStatusKey('~Alt-X~ Вихід', kbAltX, cmQuit, nil))))))),
       nil)));
 end;
 
@@ -531,12 +587,29 @@ end;
 procedure TLayaApp.UpdateInfo;
 var
   S: UnicodeString;
+  Flag: UnicodeString;
 begin
   S := 'API: ' + UnicodeString(ApiUrl) + #13#10;
   if FOnline then
-    S := S + 'Стан: ONLINE  |  GPU/CPU: ' + FDevice + #13#10
+    S := S + 'Стан: ONLINE  |  Пристрій: ' + FDevice + #13#10
   else
     S := S + 'Стан: OFFLINE' + #13#10;
+
+  // Усі поля /health, які бекенд уже віддає.
+  S := S + 'У пам''яті: ' + UnicodeString(IntToStr(FLoaded.Count)) + ' / ' +
+    UnicodeString(IntToStr(FMaxLoaded)) + #13#10;
+  if FAutoLoadDefault then
+    Flag := 'так'
+  else
+    Flag := 'ні';
+  S := S + 'Типовий: ' + FDefaultProfile + #13#10;
+  S := S + 'Автозавантаж.: ' + Flag + #13#10;
+  S := S + 'Зареєстровано: ' + UnicodeString(IntToStr(FRegistered.Count)) + #13#10;
+  if FAutoTaskDetection then
+    Flag := 'так'
+  else
+    Flag := 'ні';
+  S := S + 'Автовизначення: ' + Flag + #13#10;
 
   if FSelectedProfile = '' then
     S := S + 'Модель: не вибрана' + #13#10
@@ -549,6 +622,17 @@ begin
       S := S + ' [не завантажена]';
     S := S + #13#10;
   end;
+  if FProfileRole <> '' then
+    S := S + 'Роль: ' + FProfileRole + #13#10;
+
+  // Помилка завантаження мусить бути видна завжди, поки вона не порожня:
+  // раніше вона жила лише в одноразовому статусі й зникала з наступним.
+  if FStartupLoadError <> '' then
+    S := S + '!!! ПОМИЛКА: ' + FStartupLoadError + #13#10;
+
+  if FLastPredictMs > 0 then
+    S := S + 'Останній прогноз: ' + UnicodeString(IntToStr(FLastPredictMs)) +
+      ' мс, ' + UnicodeString(IntToStr(FLastPredictBytes)) + ' Б' + #13#10;
 
   S := S + 'Статус: ' + FLastStatus;
 
@@ -673,7 +757,7 @@ end;
 
 procedure TLayaApp.RefreshBackend;
 var
-  Data, Items: TJSONData;
+  Data, Items, Details, Entry: TJSONData;
   I: Integer;
 begin
   FOnline := False;
@@ -696,6 +780,34 @@ begin
       FDevice := JsonText(Data, 'device', 'невідомо');
       FDefaultProfile := JsonText(Data, 'default_profile', '');
       FStartupLoadError := JsonText(Data, 'load_error', '');
+
+      // Раніше ці поля приходили й викидалися.
+      FRegistered.Clear;
+      Items := FindData(Data, 'registered');
+      if (Items <> nil) and (Items.JSONType = jtArray) then
+        for I := 0 to TJSONArray(Items).Count - 1 do
+          FRegistered.Add(TJSONArray(Items).Items[I].AsString);
+
+      FMaxLoaded := Trunc(JsonNumber(Data, 'max_loaded', 0));
+      FAutoLoadDefault := JsonBool(Data, 'auto_load_default', False);
+      FAutoTaskDetection := JsonBool(Data, 'auto_task_detection', False);
+      FServerVersion := JsonText(Data, 'server_version', '');
+      FConfigPath := JsonText(Data, 'profiles_config_path', '');
+
+      // Метадані вибраного профілю — з profile_details, які віддає /health.
+      FProfileRole := '';
+      FProfileDescription := '';
+      Details := FindData(Data, 'profile_details');
+      if (Details <> nil) and (Details.JSONType = jtObject) and
+         (FSelectedProfile <> '') then
+      begin
+        Entry := FindData(Details, string(UTF8Encode(FSelectedProfile)));
+        if Entry <> nil then
+        begin
+          FProfileRole := JsonText(Entry, 'role', '');
+          FProfileDescription := JsonText(Entry, 'description', '');
+        end;
+      end;
       FOnline := True;
       if FStartupLoadError <> '' then
         FLastStatus := 'Автозавантаження ' + FDefaultProfile +
@@ -906,6 +1018,7 @@ var
   Request: TJSONObject;
   Raw: UTF8String;
   Stage: UnicodeString;
+  T0: QWord;
 begin
   if not FOnline then
   begin
@@ -995,7 +1108,14 @@ begin
         Request.Add('questions', ParseJson(UTF8String(Questions.AsJSON)));
 
         Stage := 'HTTP POST /predict';
+        // Час міряємо навколо самого запиту, без побудови JSON.
+        T0 := GetTickCount64;
         Raw := HttpPost('/predict', UTF8String(UTF8Encode(Request.AsJSON)));
+        FLastPredictMs := Int64(GetTickCount64 - T0);
+        FLastPredictBytes := Length(Raw);
+        FLastPredictProfile := Profile;
+        FRawJson := UnicodeString(Raw);
+        Inc(FRequestCount);
       finally
         Request.Free;
       end;
@@ -1020,8 +1140,13 @@ begin
       Routing := FindData(ResponseData, 'routing');
 
       Stage := 'формування результату: domain';
+      FChosenDomain := JsonText(FindData(Answers, 'domain'), 'choice', '');
+      FChosenFailure := JsonText(FindData(Answers, 'failure'), 'choice', '');
       ResultText := 'Профіль: ' + Profile + #13#10 +
-        'Маршрут: ' + JsonText(Routing, 'model', '—') + #13#10#13#10 +
+        'Маршрут: ' + JsonText(Routing, 'model', '—') + #13#10 +
+        'Час: ' + UnicodeString(IntToStr(FLastPredictMs)) + ' мс' + #13#10 +
+        'Розмір відповіді: ' + UnicodeString(IntToStr(FLastPredictBytes)) + ' Б' +
+        #13#10#13#10 +
         TaskSummary('ПІДСИСТЕМА', FindData(Answers, 'domain'));
 
       Stage := 'формування результату: failure';
@@ -1043,10 +1168,208 @@ begin
     on E: Exception do
     begin
       FResultText := '';
+      Inc(FFailureCount);
       FLastStatus := 'Помилка прогнозу [' + Stage + ']: ' +
         UnicodeString(E.ClassName) + ': ' + UnicodeString(E.Message);
       UpdateInfo;
     end;
+  end;
+end;
+
+// Розбиває довгий рядок на частини, щоб він умістився у список діалогу.
+procedure WrapInto(Lines: TStrings; const Text: UnicodeString;
+  Width: Integer; const Prefix: UnicodeString);
+var
+  Rest, Chunk: UnicodeString;
+  Cut, I: Integer;
+begin
+  Rest := Text;
+  while Length(Rest) > Width do
+  begin
+    Cut := Width;
+    for I := Width downto 1 do
+      if Rest[I] = ' ' then
+      begin
+        Cut := I;
+        Break;
+      end;
+    Chunk := Copy(Rest, 1, Cut);
+    Lines.Add(Prefix + Chunk);
+    Rest := TrimLeft(Copy(Rest, Cut + 1, Length(Rest)));
+  end;
+  Lines.Add(Prefix + Rest);
+end;
+
+procedure TLayaApp.ShowSchema;
+var
+  R, DesktopRect: Objects.TRect;
+  Dialog: PDialog;
+  Scroll: PScrollBar;
+  ListBox: PListBox;
+  List: PUnicodeStringCollection;
+  Data, Questions, Question, Criteria: TJSONData;
+  Lines: TStringList;
+  I, J, W, H, X, Y: Integer;
+  Key, Label_, Chosen: UnicodeString;
+  Mark: UnicodeString;
+begin
+  Lines := TStringList.Create;
+  try
+    try
+      Data := ParseJson(HttpGet('/schema'));
+      try
+        Questions := FindData(Data, 'questions');
+        if (Questions = nil) or (Questions.JSONType <> jtObject) then
+        begin
+          FLastStatus := 'Backend не повернув canonical questions schema.';
+          UpdateInfo;
+          Exit;
+        end;
+
+        // Підписи й описи беремо ТУТ, з /schema. У Pascal жодного
+        // задубльованого тексту мітки — це вимога контракту.
+        for I := 0 to TJSONObject(Questions).Count - 1 do
+        begin
+          Key := UnicodeString(TJSONObject(Questions).Names[I]);
+          Question := TJSONObject(Questions).Items[I];
+          if Key = 'domain' then
+            Chosen := FChosenDomain
+          else if Key = 'failure' then
+            Chosen := FChosenFailure
+          else
+            Chosen := '';
+
+          Lines.Add('');
+          Lines.Add('=== ' + Key + ' ===');
+          WrapInto(Lines, JsonText(Question, 'instructions', ''), 70, '  ');
+
+          Criteria := FindData(Question, 'criteria');
+          if (Criteria <> nil) and (Criteria.JSONType = jtObject) then
+            for J := 0 to TJSONObject(Criteria).Count - 1 do
+            begin
+              Label_ := UnicodeString(TJSONObject(Criteria).Names[J]);
+              if Label_ = Chosen then
+                Mark := '  [>] '
+              else
+                Mark := '  [ ] ';
+              Lines.Add(Mark + Label_);
+              WrapInto(Lines, UnicodeString(
+                TJSONObject(Criteria).Items[J].AsString), 66, '      ');
+            end;
+        end;
+      finally
+        Data.Free;
+      end;
+    except
+      on E: Exception do
+      begin
+        FLastStatus := 'Помилка читання /schema: ' + UnicodeString(E.Message);
+        UpdateInfo;
+        Exit;
+      end;
+    end;
+
+    Desktop^.GetExtent(DesktopRect);
+    W := 76;
+    H := 22;
+    X := DesktopRect.A.X + ((DesktopRect.B.X - DesktopRect.A.X) - W) div 2;
+    Y := DesktopRect.A.Y + ((DesktopRect.B.Y - DesktopRect.A.Y) - H) div 2;
+    if X < DesktopRect.A.X then
+      X := DesktopRect.A.X;
+    if Y < DesktopRect.A.Y then
+      Y := DesktopRect.A.Y;
+
+    R.Assign(X, Y, X + W, Y + H);
+    Dialog := New(PDialog, Init(R, 'Схема запитань (з /schema)'));
+    if Dialog = nil then
+      Exit;
+
+    R.Assign(W - 3, 2, W - 2, H - 4);
+    Scroll := New(PScrollBar, Init(R));
+    Dialog^.Insert(Scroll);
+    R.Assign(2, 2, W - 3, H - 4);
+    ListBox := New(PListBox, Init(R, 1, Scroll));
+    Dialog^.Insert(ListBox);
+
+    List := New(PUnicodeStringCollection, Init(Lines.Count + 1, 4));
+    if List <> nil then
+    begin
+      for I := 0 to Lines.Count - 1 do
+        List^.AtInsert(I, UnicodeString(Lines[I]));
+      ListBox^.NewList(List);
+    end;
+
+    R.Assign((W - 12) div 2, H - 3, (W - 12) div 2 + 12, H - 1);
+    Dialog^.Insert(New(PButton, Init(R, '~О~К', cmOK, bfDefault)));
+
+    Desktop^.ExecView(Dialog);
+    Dispose(Dialog, Done);
+  finally
+    Lines.Free;
+  end;
+end;
+
+procedure TLayaApp.ShowRawJson;
+var
+  R, DesktopRect: Objects.TRect;
+  Dialog: PDialog;
+  Scroll: PScrollBar;
+  ListBox: PListBox;
+  List: PUnicodeStringCollection;
+  Lines: TStringList;
+  I, W, H, X, Y: Integer;
+  Text: UnicodeString;
+begin
+  if FRawJson = '' then
+  begin
+    FLastStatus := 'Сирий JSON ще порожній: виконай прогноз (F3).';
+    UpdateInfo;
+    Exit;
+  end;
+
+  Lines := TStringList.Create;
+  try
+    Text := StringReplace(FRawJson, #13#10, ' ', [rfReplaceAll]);
+    Text := StringReplace(Text, #10, ' ', [rfReplaceAll]);
+    WrapInto(Lines, Text, 70, '');
+
+    Desktop^.GetExtent(DesktopRect);
+    W := 76;
+    H := 20;
+    X := DesktopRect.A.X + ((DesktopRect.B.X - DesktopRect.A.X) - W) div 2;
+    Y := DesktopRect.A.Y + ((DesktopRect.B.Y - DesktopRect.A.Y) - H) div 2;
+    if X < DesktopRect.A.X then
+      X := DesktopRect.A.X;
+    if Y < DesktopRect.A.Y then
+      Y := DesktopRect.A.Y;
+
+    R.Assign(X, Y, X + W, Y + H);
+    Dialog := New(PDialog, Init(R, 'Сира відповідь /predict'));
+    if Dialog = nil then
+      Exit;
+
+    R.Assign(W - 3, 2, W - 2, H - 4);
+    Scroll := New(PScrollBar, Init(R));
+    Dialog^.Insert(Scroll);
+    R.Assign(2, 2, W - 3, H - 4);
+    ListBox := New(PListBox, Init(R, 1, Scroll));
+    Dialog^.Insert(ListBox);
+
+    List := New(PUnicodeStringCollection, Init(Lines.Count + 1, 4));
+    if List <> nil then
+    begin
+      for I := 0 to Lines.Count - 1 do
+        List^.AtInsert(I, UnicodeString(Lines[I]));
+      ListBox^.NewList(List);
+    end;
+
+    R.Assign((W - 12) div 2, H - 3, (W - 12) div 2 + 12, H - 1);
+    Dialog^.Insert(New(PButton, Init(R, '~О~К', cmOK, bfDefault)));
+
+    Desktop^.ExecView(Dialog);
+    Dispose(Dialog, Done);
+  finally
+    Lines.Free;
   end;
 end;
 
@@ -1075,6 +1398,8 @@ begin
       cmLayaAsk: AskModel;
       cmLayaAbout: ShowAbout;
       cmLayaCopy: CopyAnswer;
+      cmLayaSchema: ShowSchema;
+      cmLayaRawJson: ShowRawJson;
       else
         Exit;
     end;

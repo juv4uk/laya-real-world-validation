@@ -2,65 +2,65 @@
 
 Base: `14821dfa1fa01c81d5aa0f9125dfae8d0287c5af`
 
-## Three compact menu sketches
+## Three 1-bit sketches
 
-The menu bar is one terminal row high. Therefore the mark must encode its vertical pixel structure inside single-column glyphs rather than occupy multiple terminal rows.
+All concepts are monochrome 8×4 pixel rasters. Each pair of raster columns is encoded into one Unicode Braille Pattern cell. The four cells therefore occupy exactly four terminal columns before the word `Vyshnia`.
 
-### A — ASCII text fallback (3 columns)
-
-```text
-o-o
-```
-
-Pros: deterministic on essentially every terminal and font. Cons: it does not communicate two cherries plus a leaf; this is compatibility fallback only, not the primary identity.
-
-### B — geometric Unicode glyphs (5 columns)
+### A — centered leaf with balanced cherries (recommended)
 
 ```text
-●╲╱●
+....##..
+...##...
+.##..##.
+.###.###
 ```
 
-Pros: two solid fruit shapes and converging stems are immediately visible. Cons: the leaf is not sufficiently explicit; glyph outlines and diagonals vary by font, and some terminals may substitute a fallback font.
+Braille: `⢠⣔⢫⣄` (U+28A0 U+28D4 U+28AB U+28C4).
 
-### C — Braille 1-bit raster mark (3 columns) — recommended
+The leaf is centered above a shared branch; the two lower fruit shapes are balanced. Strongest recognition and silhouette at four columns.
+
+### B — diagonal leaf / moving branch
 
 ```text
-⣰⠛⣆ Vyshnia
+.....##.
+....##..
+.##..##.
+.###.###
 ```
 
-The three Braille Patterns each encode a 2×4 pixel cell. Together they form this exact 6×4 bitmap (1 = foreground dot, 0 = background):
+Braille: `⢠⣄⢺⣅` (U+28A0 U+28C4 U+28BA U+28C5).
+
+The angled leaf adds movement but makes the left edge feel less connected at very small sizes.
+
+### C — side leaf / compact pair
 
 ```text
-..##..
-.####.
-.#..#.
-##..##
+.#......
+.##.....
+..##.##.
+.###.###
 ```
 
-Interpretation: the upper diamond is one leaf; the short central branch separates into two stems; the two lower clusters are the paired cherries. There is no antialiasing, colour, gradient, shadow or external image dependency.
+Braille: `⢘⣦⢠⣄` (U+2898 U+28E6 U+28A0 U+28C4).
 
-Braille code points, left to right:
+The fruits remain visible, but the leaf can look like a detached mark instead of part of the shared stem.
 
-| Cell | Code point | Glyph |
-|---|---:|---|
-| 1 | U+28F0 | ⣰ |
-| 2 | U+281B | ⠛ |
-| 3 | U+28C6 | ⣆ |
+## Comparison
 
-Cell mapping uses the Unicode Braille dot order (left column dots 1,2,3,7; right column dots 4,5,6,8). Each Braille pattern is one terminal cell in a fixed-width terminal, so the mark consumes exactly three menu columns.
-
-## Readability comparison
-
-| Candidate | Width | Pair of cherries | Leaf | Menu reliability |
-|---|---:|---|---|---|
-| A — ASCII `o-o` | 3 | weak | no | highest |
-| B — geometric | 5 | strong | weak/implicit | medium; font-dependent |
-| C — Braille raster | 3 | strong at 6×4 | explicit | high with a Braille-capable mono font; explicit ASCII override otherwise |
+| Variant | Footprint | Recognition | Small-size assessment |
+|---|---:|---|---|
+| A | 4 cells | Two fruits, joined stems, one leaf | High; balanced silhouette |
+| B | 4 cells | Pair plus angled leaf | Medium; visual weight shifts right |
+| C | 4 cells | Pair and side leaf | Low–medium; leaf/stem connection ambiguous |
 
 ## Recommendation
 
-Use C by default in Unicode Free Vision, retaining the existing ASCII `o-o` representation as an explicit fallback. The fallback is selected with `VYSHNIA_BRAND_MARK=ascii`; the TUI must not attempt to infer font glyph coverage from UTF-8 or terminal identity because that would be a false-positive capability test.
+Choose A: `⢠⣔⢫⣄ Vyshnia`. It is a 1-bit 8×4 raster, not an emoji or colored pictogram. Each Braille cell represents 2×4 foreground/background dots; the exact matrix above is the canonical artwork.
 
-Do not use a colour emoji, external bitmap, custom font, or a multi-row child view: the one-row menu bar cannot display a vertical logo without redesigning its layout.
+Keep `o-o` as the plain ASCII fallback. The fallback has the same three-character width as the old placeholder, while the chosen mark takes four columns, only one more than the old prefix.
 
-No source file, model, API, licence or third-party asset is modified by this design report.
+## Rendering notes
+
+Braille Patterns are a compact raster carrier, not intended to be read as linguistic Braille. The app can select the fallback with `--brand-ascii` or `VYSHNIA_BRAND=ascii`; use `--brand-braille` to force the raster mark. Font coverage cannot be reliably inferred by the TUI.
+
+No source code, model, backend, API, dependency, licence or third-party asset is changed by this design report.

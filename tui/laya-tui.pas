@@ -20,6 +20,22 @@ const
   cmLayaSelect = 1106;
   cmLayaCopy = 1107;
 
+  // Бренд-знак Vyshnia: вишня на торті.
+  //
+  //   (o)
+  //
+  // Дужки читаються як поверхня торта, `o` — як вишня на ній. Знак
+  // складається з трьох символів і є ЧИСТИМ ASCII: жодного ризику
+  // tofu-квадрата в будь-якому шрифті чи терміналі. Саме тому окремий
+  // текстовий fallback тут не потрібен — основний знак уже текстовий.
+  //
+  // Меню-бар Free Vision має висоту один рядок (`R.B.Y := R.A.Y + 1`),
+  // тому багаторядковий піксельний малюнок там фізично не розміщується.
+  // Цей знак обходить обмеження: він не малює торт, а позначає його.
+  BRAND_MARK = '(o)';
+  // Попередній знак лишається доступним для порівняння та відкату.
+  BRAND_MARK_LEGACY = 'o-o';
+
 type
   TLayaApp = object(TApplication)
     FProfiles: TStringList;
@@ -61,6 +77,7 @@ type
 
 var
   ApiUrl: string;
+  BrandMark: string;
   MyApp: TLayaApp;
 
 function FindData(Parent: TJSONData; const Key: string): TJSONData;
@@ -354,8 +371,9 @@ begin
   R.B.Y := R.A.Y + 1;
 
   // The brand menu is the leftmost item, like the Apple menu in macOS.
-  // Keep the mark ASCII-only so it remains readable in Windows Terminal.
-  Items := NewSubMenu('o-o ~V~yshnia', hcNoContext,
+  // BrandMark is the cherry-on-the-cake sign `(o)`; it is pure ASCII, so it
+  // renders in every terminal without a fallback path.
+  Items := NewSubMenu(BrandMark + ' ~V~yshnia', hcNoContext,
     NewMenu(
       NewItem('~П~ро Vyshnia Terminal', '', kbNoKey, cmLayaAbout, hcNoContext,
       NewItem('~В~ихід', '', kbAltX, cmQuit, hcNoContext, nil))),
@@ -1087,6 +1105,7 @@ var
   I: Integer;
 begin
   ApiUrl := DEFAULT_API_URL;
+  BrandMark := BRAND_MARK;
   I := 1;
   while I <= ParamCount do
   begin
@@ -1095,9 +1114,13 @@ begin
       Inc(I);
       ApiUrl := ParamStr(I);
     end
+    else if ParamStr(I) = '--legacy-logo' then
+      BrandMark := BRAND_MARK_LEGACY
     else if ParamStr(I) = '--help' then
     begin
-      WriteLn('Usage: LayaTui [--url http://127.0.0.1:8765]');
+      WriteLn('Usage: LayaTui [--url http://127.0.0.1:8765] [--legacy-logo]');
+      WriteLn('  --legacy-logo  draw the previous brand mark "', BRAND_MARK_LEGACY,
+        '" instead of the cherry-on-the-cake sign "', BRAND_MARK, '".');
       Halt(0);
     end;
     Inc(I);

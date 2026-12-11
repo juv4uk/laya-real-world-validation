@@ -32,11 +32,40 @@ tui = (ROOT / "tui" / "laya-tui.pas").read_text(encoding="utf-8")
 menu = tui.split("procedure TLayaApp.InitMenuBar;", 1)[1].split(
     "procedure TLayaApp.InitStatusLine;", 1
 )[0]
-assert "NewSubMenu('o-o ~V~yshnia'" in menu, "Vyshnia must be the leftmost brand menu"
-assert menu.index("NewSubMenu('o-o ~V~yshnia'") < menu.index(
+# The brand menu is built from the BrandMark constant, so the source no longer
+# spells the mark inline. Assert the wiring here and the mark itself below.
+assert "NewSubMenu(BrandMark + ' ~V~yshnia'" in menu, (
+    "Vyshnia must be the leftmost brand menu, built from BrandMark"
+)
+assert menu.index("NewSubMenu(BrandMark + ' ~V~yshnia'") < menu.index(
     "NewSubMenu('~М~одель'"
 ) < menu.index("NewSubMenu('~З~апит'"), "brand menu must precede application menus"
 assert "NewItem('~П~ро Vyshnia Terminal'" in menu
+
+# --- Brand mark -------------------------------------------------------------
+import re
+
+mark_match = re.search(r"BRAND_MARK\s*=\s*'([^']*)'", tui)
+assert mark_match, "BRAND_MARK must be declared"
+MARK = mark_match.group(1)
+
+# The mark is the cherry on the cake: brackets read as the cake surface and the
+# `o` as the cherry sitting on it.
+assert MARK == "(o)", f"unexpected brand mark {MARK!r}"
+assert len(MARK) == 3, "the brand mark must stay three cells wide"
+assert MARK[0] == "(" and MARK[2] == ")", "the cake surface must bracket the cherry"
+assert MARK[1] == "o", "the cherry must be the `o` between the brackets"
+
+# Pure ASCII is the whole point: it removes the tofu-box risk entirely, so no
+# separate text fallback path is needed for the primary mark.
+assert MARK.isascii(), "the brand mark must be pure ASCII"
+assert MARK.isprintable(), "the brand mark must be printable"
+
+# The previous mark stays reachable for comparison and rollback.
+assert "BRAND_MARK_LEGACY" in tui, "the previous mark must stay available"
+assert "'--legacy-logo'" in tui, "--legacy-logo must exist"
+assert "BrandMark := BRAND_MARK_LEGACY" in tui, "the legacy mark must actually be applied"
+assert "BrandMark := BRAND_MARK;" in tui, "the brand mark must be the default"
 assert "Vyshnia Terminal — Laya" in tui
 http_get = tui.split("function HttpGet(const Path: string): UTF8String;", 1)[1].split(
     "function HttpPost(const Path: string; const Body: UTF8String): UTF8String;", 1

@@ -32,11 +32,16 @@ tui = (ROOT / "tui" / "laya-tui.pas").read_text(encoding="utf-8")
 menu = tui.split("procedure TLayaApp.InitMenuBar;", 1)[1].split(
     "procedure TLayaApp.InitStatusLine;", 1
 )[0]
-assert "NewSubMenu('o-o ~V~yshnia'" in menu, "Vyshnia must be the leftmost brand menu"
-assert menu.index("NewSubMenu('o-o ~V~yshnia'") < menu.index(
+assert "NewSubMenu(BrandMenuLabel" in menu, "Vyshnia must use the generated brand label"
+assert menu.index("NewSubMenu(BrandMenuLabel") < menu.index(
     "NewSubMenu('~М~одель'"
 ) < menu.index("NewSubMenu('~З~апит'"), "brand menu must precede application menus"
 assert "NewItem('~П~ро Vyshnia Terminal'" in menu
+assert "VYSHNIA_MARK_BRAILLE: UnicodeString = #$2880#$2854#$28AB#$2840" in tui
+assert "CStrLen(BrandMenuLabel) <> 12" in tui
+assert "CStrLen(BrandMenuLabel) <> 11" in tui
+assert "ParamStr(I) = '--ascii-brand'" in tui
+assert "ParamStr(I) = '--brand-selftest'" in tui
 assert "Vyshnia Terminal — Laya" in tui
 http_get = tui.split("function HttpGet(const Path: string): UTF8String;", 1)[1].split(
     "function HttpPost(const Path: string; const Body: UTF8String): UTF8String;", 1
@@ -69,7 +74,13 @@ for required in (
 ):
     assert required in tui, f"missing Free Vision TUI/backend contract token: {required}"
 
+brand_doc = (ROOT / "tui" / "BRAND-MARK.md").read_text(encoding="utf-8")
+for sketch in ("⢀⡔⢫⡀", "⢀⡴⢳⡄", "⢠⡞⢳⡄"):
+    assert sketch in brand_doc, f"missing documented Vyshnia sketch: {sketch}"
+assert "--ascii-brand" in brand_doc, "the documented manual fallback must be available"
+
 workflow = (ROOT / ".github" / "workflows" / "laya-tui-build.yml").read_text(encoding="utf-8")
+assert "--brand-selftest" in workflow, "both OS builds must test logo cell width"
 assert "fpc-3.3.1.x86_64-linux.tar.gz" in workflow, "CI must install the FPC 3.3.1 Unicode Free Vision toolchain"
 
 print("Free Vision TUI/backend source contract: PASS")

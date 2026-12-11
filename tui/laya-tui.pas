@@ -1270,6 +1270,8 @@ begin
       cmLayaAbout: ShowAbout;
       cmLayaCopy: CopyAnswer;
       cmLayaRawJson: ShowRawJson;
+      cmLayaSchema: ShowSchema;
+      cmLayaHealth: ShowHealthDetails;
       else
         Exit;
     end;

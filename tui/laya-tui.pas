@@ -388,7 +388,7 @@ begin
         NewItem('~З~авантажити профіль', '', kbF5, cmLayaLoad, hcNoContext,
         NewItem('~В~ивантажити профіль', '', kbF6, cmLayaUnload, hcNoContext,
         NewItem('~С~тан і профілі', '', kbF8, cmLayaStatus, hcNoContext,
-        NewItem('О~г~ляд схеми', '', kbF9, cmLayaSchema, hcNoContext, nil)))))),
+        NewItem('О~г~ляд схеми', '', kbF9, cmLayaSchema, hcNoContext, nil))))))),
       NewSubMenu('~З~апит', hcNoContext,
         NewMenu(
           NewItem('~П~оставити запит', '', kbF3, cmLayaAsk, hcNoContext,

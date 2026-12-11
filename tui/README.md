@@ -80,7 +80,7 @@ Backend має використовувати те саме Python-середо�
 
 Знак є 1-bit матрицею 8×4, упакованою по дві колонки в одну Braille Pattern-клітинку. Це звичайний Unicode-текст у заголовку наявного `PMenuBar`; власний renderer, сторонні бібліотеки, emoji або шрифти проєкт не додає.
 
-Windows Terminal постачається з Cascadia Mono за замовчуванням; цей шрифт має glyph coverage для блоку Braille Patterns. На Linux рендеринг залежить від обраного термінального шрифту. Free Vision і термінал не надають надійного способу запитати, чи конкретний шрифт малює певний Unicode-гліф, тому доступний явний ASCII fallback:
+За замовчуванням Braille-знак вмикається у Windows Terminal (ознака `WT_SESSION`) та в Linux, коли ефективна locale (`LC_ALL`, далі `LC_CTYPE`, далі `LANG`) є UTF-8, а `TERM` заданий і не дорівнює `dumb`. На інших Windows/Linux хостах автоматично використовується ASCII. Windows Terminal постачається з Cascadia Mono за замовчуванням; цей шрифт має glyph coverage для блоку Braille Patterns. Free Vision і термінал не надають надійного способу запитати, чи конкретний користувацький шрифт малює певний Unicode-гліф, тому явний ASCII fallback лишається доступним:
 
     .\tui\bin\LayaTui.exe --brand-ascii
 
@@ -89,7 +89,7 @@ Windows Terminal постачається з Cascadia Mono за замовчув
     $env:VYSHNIA_BRAND = "ascii"
     .\tui\bin\LayaTui.exe
 
-Використай `--brand-braille`, щоб явно повернути піксельний знак попри змінну середовища. За замовчуванням використовується Braille-знак; fallback `o-o` зберігає текстове компонування, коли гліфи не підтримуються обраним шрифтом.
+Використай `--brand-braille`, щоб явно повернути піксельний знак попри змінну середовища. Для явного вибору можна встановити `VYSHNIA_BRAND=ascii` або `VYSHNIA_BRAND=braille`; параметри `--brand-ascii` і `--brand-braille` мають пріоритет над авто-режимом. Авто-визначення розрізняє відомі UTF-8 хости, але не може перевірити glyph coverage довільного шрифту — для такого шрифту використовуй ASCII fallback.
 
 Для перевірки фактичної ширини підпису у Free Vision без запуску інтерактивного UI виконай `LayaTui.exe --brand-selftest`. Перевірка очікує 12 колонок для Braille-знака та 11 для ASCII fallback; вона запускається в Linux і Win64 CI.
 

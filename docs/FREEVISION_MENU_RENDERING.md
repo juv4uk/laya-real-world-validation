@@ -31,11 +31,16 @@ This supports Braille as the default for Windows Terminal's default font, but do
 
 Use ordinary Unicode menu text: `⢠⣔⢫⣄ Vyshnia`. No custom drawing or menu class override. Existing `~V~` mnemonic remains attached to Vyshnia; the submenu and all child items remain unchanged.
 
-Expose plain ASCII fallback by command-line/environment override:
-- `--brand-ascii`
-- `VYSHNIA_BRAND=ascii`
+Default host selection:
+- Windows Terminal (`WT_SESSION` is present): use the Braille mark.
+- Linux: use Braille only when the effective locale (`LC_ALL`, else `LC_CTYPE`, else `LANG`) is UTF-8 and `TERM` is neither empty nor `dumb`.
+- Other/unknown hosts: use ASCII `o-o` automatically.
 
-A terminal application cannot reliably query whether the selected font contains a particular glyph: terminal/font fallback behavior is outside the Free Vision menu API. Therefore the override is the safe fallback rather than a false automatic-detection claim. `--brand-braille` can explicitly restore the pixel mark after an ASCII environment default.
+Explicit overrides:
+- `--brand-ascii` or `VYSHNIA_BRAND=ascii` forces text fallback.
+- `--brand-braille` or `VYSHNIA_BRAND=braille` forces the pixel mark.
+
+A terminal application cannot reliably query whether the selected font contains a particular glyph: terminal/font fallback behavior is outside the Free Vision menu API. Host detection therefore covers known UTF-8 environments only; a custom font without Braille glyphs must use the explicit ASCII override.
 
 ## Scope
 

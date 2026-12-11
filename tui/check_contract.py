@@ -57,6 +57,12 @@ assert len(encoded_mark) == 4, "the pixel mark must occupy four terminal columns
 assert "BRAND_MARK_BRAILLE = '⢠⣔⢫⣄'" in tui
 assert "BRAND_MARK_ASCII = 'o-o'" in tui
 assert "{$codepage utf8}" in tui, "Pascal source must remain UTF-8"
+assert "function ShouldUseAsciiBrand: Boolean;" in tui
+assert "GetEnvironmentVariable('WT_SESSION')" in tui
+assert "GetEnvironmentVariable('LC_ALL')" in tui
+assert "GetEnvironmentVariable('LC_CTYPE')" in tui
+assert "GetEnvironmentVariable('LANG')" in tui
+assert "GetEnvironmentVariable('TERM')" in tui
 assert "GetEnvironmentVariable('VYSHNIA_BRAND')" in tui
 assert "'--brand-ascii'" in tui and "'--brand-braille'" in tui
 

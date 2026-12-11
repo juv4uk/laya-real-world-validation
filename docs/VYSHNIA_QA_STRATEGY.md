@@ -24,9 +24,9 @@ Existing CI workflow `.github/workflows/laya-tui-build.yml` already includes Lin
 
 | Environment | Expected validation | Evidence status |
 |---|---|---|
-| Windows Terminal + Cascadia Mono | Braille mark 4 cells wide; Ukrainian menu remains legible | Source/font compatibility evidence; interactive session still required |
-| Windows Terminal + custom font lacking Braille | Run `LayaTui.exe --brand-ascii` or set `VYSHNIA_BRAND=ascii` | Fallback path can be compile/contract-tested; visual run requires the user's terminal |
-| Linux UTF-8 terminal with Braille font | Same four-cell mark | Linux CI compiles only; actual visual run is not implied |
+| Windows Terminal + Cascadia Mono | Auto-select 4-cell Braille mark; Ukrainian menu remains legible | Host detection and CI width test pass; interactive session still required |
+| Windows Terminal + custom font lacking Braille | Use `LayaTui.exe --brand-ascii` or `VYSHNIA_BRAND=ascii` | Explicit fallback is compile/runtime width-tested; visual run requires the user's terminal |
+| Linux UTF-8 terminal with Braille font and non-`dumb` TERM | Auto-select same four-cell mark | Host detection and CI width test pass; actual visual run is not implied |
 | Narrow terminal | Header still fits; submenu remains keyboard-accessible | Check static label width and manual run at 80/100/120 columns |
 
 ## CI evidence for code/test commit

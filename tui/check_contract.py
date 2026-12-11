@@ -36,6 +36,9 @@ assert BRAND_MARK == "⢀⣼⢹⣄", "selected A sketch must match the integrate
 assert len(BRAND_MARK) == 4, "the menu logo must occupy four character cells"
 assert all(0x2800 <= ord(char) <= 0x28FF for char in BRAND_MARK)
 assert all(unicodedata.east_asian_width(char) not in ("W", "F") for char in BRAND_MARK)
+assert encode_braille(BRAND_VARIANTS["B"]) == "⢀⣮⢱⣄"
+assert encode_braille(BRAND_VARIANTS["C"]) == "⢀⣴⢹⣅"
+assert all(set("".join(rows)) <= {".", "#"} for rows in BRAND_VARIANTS.values())
 assert len({encode_braille(rows) for rows in BRAND_VARIANTS.values()}) == 3
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -119,5 +122,6 @@ for required in (
 
 workflow = (ROOT / ".github" / "workflows" / "laya-tui-build.yml").read_text(encoding="utf-8")
 assert "fpc-3.3.1.x86_64-linux.tar.gz" in workflow, "CI must install the FPC 3.3.1 Unicode Free Vision toolchain"
+assert "concurrency:" not in workflow, "each push must retain its own workflow run"
 
 print("Free Vision TUI/backend source contract: PASS")

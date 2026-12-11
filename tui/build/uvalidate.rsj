@@ -1,7 +1,0 @@
-{"version":1,"strings":[
-{"hash":26017722,"name":"uvalidate.spxerrmsgpicture","sourcebytes":[73,110,112,117,116,32,100,111,101,115,32,110,111,116,32,99,111,110,102,111,114,109,32,116,111,32,112,105,99,116,117,114,101,58],"value":"Input does not conform to picture:"},
-{"hash":85411941,"name":"uvalidate.spxerrmsgnoname","sourcebytes":[78,111,32,110,97,109,101],"value":"No name"},
-{"hash":160871220,"name":"uvalidate.spxerrmsgfilter","sourcebytes":[73,110,118,97,108,105,100,32,99,104,97,114,97,99,116,101,114,32,105,110,32,105,110,112,117,116],"value":"Invalid character in input"},
-{"hash":209571524,"name":"uvalidate.spxerrmsgrange","sourcebytes":[86,97,108,117,101,32,110,111,116,32,105,110,32,116,104,101,32,114,97,110,103,101,32,37,100,32,116,111,32,37,100],"value":"Value not in the range %d to %d"},
-{"hash":87222052,"name":"uvalidate.spxerrmsglookup","sourcebytes":[73,110,112,117,116,32,110,111,116,32,105,110,32,118,97,108,105,100,45,108,105,115,116],"value":"Input not in valid-list"}
-]}

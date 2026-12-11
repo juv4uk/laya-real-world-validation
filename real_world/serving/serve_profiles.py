@@ -82,13 +82,26 @@ class ProfileService:
         self.device = str(device_override or router_cfg.get("device", "cuda"))
         self.profile_names = sorted(enabled)
         self.profile_specs = enabled
+        # Publish the existing YAML metadata for every configured profile,
+        # including disabled profiles. This is read-only introspection; Router
+        # registration and inference continue to use only enabled profiles.
+        self.profile_details = {
+            name: {
+                "source": spec.get("source"),
+                "role": spec.get("role"),
+                "description": spec.get("description"),
+                "enabled": spec.get("enabled", True),
+            }
+            for name, spec in profiles.items()
+        }
+        self.auto_task_detection = bool(router_cfg.get("auto_task_detection", False))
         self.questions = _load_questions()
         self.router = Router(
             models={name: spec["source"] for name, spec in enabled.items()},
             device=self.device,
             max_loaded=self.max_loaded,
             default=default,
-            auto_task_detection=bool(router_cfg.get("auto_task_detection", False)),
+            auto_task_detection=self.auto_task_detection,
         )
         self.lock = threading.Lock()
         self._laya = laya
@@ -118,6 +131,8 @@ class ProfileService:
                 "loaded": list(self.router.loaded),
                 "registered": self.router.registered,
                 "profiles": self.profile_names,
+                "profile_details": self.profile_details,
+                "auto_task_detection": self.auto_task_detection,
             }
 
     def schema(self) -> Dict[str, Any]:

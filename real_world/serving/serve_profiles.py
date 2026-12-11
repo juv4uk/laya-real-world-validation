@@ -82,7 +82,7 @@ def _auto_task_detection(config: Mapping[str, Any]) -> bool:
     router = config.get("router", {})
     if not isinstance(router, Mapping):
         return False
-    return bool(router.get("auto_task_detection", False))
+    return router.get("auto_task_detection", False)
 
 
 class ProfileService:

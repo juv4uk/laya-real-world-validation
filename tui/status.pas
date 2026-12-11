@@ -175,7 +175,8 @@ begin
   begin
     Names := TStringList.Create;
     try
-      TJSONObject(Details).GetNames(Names);
+      for I := 0 to TJSONObject(Details).Count - 1 do
+        Names.Add(TJSONObject(Details).Names[I]);
       Names.Sort;
       if Names.Count > 0 then
       begin

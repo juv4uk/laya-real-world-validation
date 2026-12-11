@@ -113,7 +113,8 @@ begin
 
   Names := TStringList.Create;
   try
-    TJSONObject(Questions).GetNames(Names);
+    for I := 0 to TJSONObject(Questions).Count - 1 do
+      Names.Add(TJSONObject(Questions).Names[I]);
     Names.Sort;
     for I := 0 to Names.Count - 1 do
     begin
@@ -132,7 +133,8 @@ begin
       begin
         LabelNames := TStringList.Create;
         try
-          TJSONObject(Labels).GetNames(LabelNames);
+          for J := 0 to TJSONObject(Labels).Count - 1 do
+            LabelNames.Add(TJSONObject(Labels).Names[J]);
           LabelNames.Sort;
           S := S + '  мітки (' + IntToStr(LabelNames.Count) + '):' + #13#10;
           for J := 0 to LabelNames.Count - 1 do

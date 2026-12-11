@@ -4,7 +4,7 @@ program TestStatusViews;
 {$codepage utf8}
 
 uses
-  Classes, SysUtils, fpjson, jsonparser, StatusView, SchemaView;
+  Classes, SysUtils, fpjson, jsonparser, Status, Schema_View;
 
 procedure Require(Condition: Boolean; const MessageText: string);
 begin

@@ -188,9 +188,9 @@ assert "ShowLinesDialog" in tui and "New(PScrollBar" in tui and "New(PListBox" i
 )
 
 # 12. Every profile metadata field, including source, must be rendered.
-assert "JsonText(Entry, 'source'" in status_src, "profile source is not displayed"
-assert "JsonText(Entry, 'role'" in status_src
-assert "JsonText(Entry, 'description'" in status_src
+assert "JsonFieldText(Entry, 'source'" in status_src, "profile source is not displayed"
+assert "JsonFieldText(Entry, 'role'" in status_src
+assert "JsonFieldText(Entry, 'description'" in status_src
 assert "JsonFieldText(Entry, 'enabled'" in status_src
 
 # 13. The last prediction marks both task labels, not only domain.

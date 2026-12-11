@@ -98,7 +98,7 @@ TUI залишається тонким клієнтом: жодні мітки,
 | `profile_details` | Та сама панель: source, role, description, enabled кожного профілю, включно з вимкненими |
 | `auto_task_detection` | Та сама панель |
 
-Панель не має власної копії конфігурації. Backend повертає `profile_details` із поточного `profiles.yaml` та значення `router.auto_task_detection`; це read-only поля, вони не впливають на Router або inference.
+Панель не має власної копії конфігурації. Backend повертає `profile_details` із поточного `profiles.yaml` та значення `router.auto_task_detection`; це read-only поля, вони не впливають на Router або inference. У `profile_details` копіюються тільки ключі, які реально присутні в YAML; відсутній `enabled` не перетворюється на вигадане `true`. Чинне правило Router щодо реєстрації профілів без `enabled` не змінюється. Для відсутніх API-полів TUI показує `NOT_VERIFIED`, а не вигадане значення.
 
 ### Огляд канонічної схеми
 

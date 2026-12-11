@@ -1,6 +1,6 @@
-# Laya TUI — локальна консоль моделей
+# Vyshnia Terminal — локальна консоль Laya
 
-Локальний текстовий інтерфейс Laya на Free Pascal, побудований на **Free Vision Unicode** — Turbo Vision-сумісному TUI-фреймворку, який використовує і текстова IDE Free Pascal.
+**Vyshnia Terminal** — назва й інтерфейсний бренд цієї консолі; Laya залишається рушієм моделей і backend. У верхньому лівому куті меню-бару стоїть пункт `o-o Vyshnia` — аналог системного меню Apple у macOS. У ньому розміщено «Про Vyshnia Terminal» та вихід; далі йдуть меню «Модель» і «Запит». Знак `o-o` навмисно ASCII-only, щоб він стабільно відображався в Windows Terminal.
 
 Для українського Unicode TUI потрібен FPC **3.3.1 або новіший trunk**, який містить Unicode-модулі Free Vision (UDrivers, UViews, UMenus, UDialogs, UApp). Старий пакет Free Vision із FPC 3.2.2 містить класичні модулі без Unicode-префікса; з ним ця програма не збирається.
 

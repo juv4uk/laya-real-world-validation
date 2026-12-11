@@ -8,7 +8,7 @@ interface
 uses
   UViews, fpjson, SysUtils;
 
-function BuildHealthLines(Health: TJSONData; const ApiUrl: UnicodeString;
+function BuildHealthLines(Health: TJSONData; const ApiUrl, LastStatus: UnicodeString;
   Online: Boolean): PUnicodeStringCollection;
 function BuildLoadErrorText(Health: TJSONData; Online: Boolean): UnicodeString;
 function BuildProfileDetailLines(Health: TJSONData): PUnicodeStringCollection;
@@ -123,7 +123,7 @@ begin
   Result := '!!! ПОМИЛКА ЗАВАНТАЖЕННЯ: ' + ErrorText;
 end;
 
-function BuildHealthLines(Health: TJSONData; const ApiUrl: UnicodeString;
+function BuildHealthLines(Health: TJSONData; const ApiUrl, LastStatus: UnicodeString;
   Online: Boolean): PUnicodeStringCollection;
 var
   Items, Loaded, Registered, Profiles, MaxLoaded, DefaultProfile: TJSONData;
@@ -191,6 +191,8 @@ begin
   end;
 
   AddWrappedLine(Items, Count, BuildLoadErrorText(Health, Online), 58);
+  if LastStatus <> '' then
+    AddWrappedLine(Items, Count, 'Операція: ' + LastStatus, 58);
   Result := Items;
 end;
 

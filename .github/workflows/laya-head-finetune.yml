@@ -1,0 +1,238 @@
+name: Laya manual CPU head-only fine-tuning
+
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Safe default is dry-run; train runs one new synthetic experiment
+        type: choice
+        required: true
+        default: dry-run
+        options: [dry-run, train]
+      seed:
+        description: Experiment seed (42 and 43 are historical controls; 44 is new)
+        type: choice
+        required: true
+        default: "44"
+        options: ["42", "43", "44"]
+      confirm_synthetic_training:
+        description: Required explicit consent to train on synthetic-authored data
+        type: boolean
+        required: true
+        default: false
+      upload_checkpoint_artifact:
+        description: Required for train; upload checkpoint privately for 7 days
+        type: boolean
+        required: true
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  head-only-cpu:
+    name: Head-only fine-tuning on GitHub CPU runner
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    env:
+      OPERATION: ${{ inputs.operation }}
+      SEED: ${{ inputs.seed }}
+      CONFIRM_SYNTHETIC_TRAINING: ${{ inputs.confirm_synthetic_training }}
+      UPLOAD_CHECKPOINT_ARTIFACT: ${{ inputs.upload_checkpoint_artifact }}
+      OMP_NUM_THREADS: "2"
+      MKL_NUM_THREADS: "2"
+      OPENBLAS_NUM_THREADS: "2"
+      TOKENIZERS_PARALLELISM: "false"
+      HF_HUB_DISABLE_SYMLINKS_WARNING: "1"
+
+    steps:
+      - name: Guard branch and explicit consent
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF" != "refs/heads/master" ]]; then
+            echo "::error::Run this workflow only from master."
+            exit 1
+          fi
+          if [[ "$OPERATION" == "train" && "$CONFIRM_SYNTHETIC_TRAINING" != "true" ]]; then
+            echo "::error::Training requires confirm_synthetic_training=true."
+            exit 1
+          fi
+          if [[ "$OPERATION" == "train" && "$UPLOAD_CHECKPOINT_ARTIFACT" != "true" ]]; then
+            echo "::error::Hosted runners are ephemeral. Training requires explicit checkpoint artifact upload."
+            exit 1
+          fi
+          echo "Runner: GitHub-hosted ubuntu-latest (CPU only)"
+          echo "Operation: $OPERATION | seed: $SEED"
+          echo "No real-world incident data will be read or uploaded."
+
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          architecture: x64
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: "0.13.12"
+          enable-cache: false
+
+      - name: Restore multilingual base checkpoint cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface/hub
+          key: ${{ runner.os }}-laya-0.6.0-multilingual-cpu-v1
+
+      - name: Create isolated CPU environment
+        id: environment
+        shell: bash
+        run: |
+          set -euo pipefail
+          VENV="$RUNNER_TEMP/laya-cpu-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          if [[ -e "$VENV" ]]; then
+            echo "::error::Refusing to reuse existing venv: $VENV"
+            exit 1
+          fi
+          uv venv --python 3.12 "$VENV"
+          PYTHON="$VENV/bin/python"
+          uv pip install --python "$PYTHON" --torch-backend=cpu "torch==2.14.1" "laya==0.6.0"
+          echo "python=$PYTHON" >> "$GITHUB_OUTPUT"
+          echo "venv=$VENV" >> "$GITHUB_OUTPUT"
+
+      - name: Verify CPU runtime and available memory
+        shell: bash
+        env:
+          TRAIN_PYTHON: ${{ steps.environment.outputs.python }}
+        run: |
+          set -euo pipefail
+          free -h
+          df -h "$RUNNER_TEMP"
+          "$TRAIN_PYTHON" - <<'PY'
+          import laya
+          import torch
+          print("Laya:", laya.__version__)
+          print("PyTorch:", torch.__version__)
+          print("CUDA runtime:", torch.version.cuda)
+          print("CUDA available:", torch.cuda.is_available())
+          print("CPU threads:", torch.get_num_threads())
+          assert laya.__version__ == "0.6.0"
+          assert torch.__version__.startswith("2.14.1")
+          assert torch.version.cuda is None
+          assert not torch.cuda.is_available()
+          torch.set_num_threads(2)
+          x = torch.randn((1024, 1024))
+          y = x @ x
+          print("CPU tensor smoke test: PASS", float(y[0, 0]))
+          PY
+
+      - name: Validate synthetic train and validation data only
+        shell: bash
+        env:
+          TRAIN_PYTHON: ${{ steps.environment.outputs.python }}
+        run: |
+          set -euo pipefail
+          "$TRAIN_PYTHON" - <<'PY'
+          import json
+          from pathlib import Path
+          for name in ("data/train.jsonl", "data/validation.jsonl"):
+              path = Path(name)
+              if not path.is_file():
+                  raise SystemExit(f"Missing dataset: {name}")
+              rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+              if not rows:
+                  raise SystemExit(f"Empty dataset: {name}")
+              for index, row in enumerate(rows, 1):
+                  if row.get("meta", {}).get("provenance") != "synthetic_authored":
+                      raise SystemExit(f"{name}:{index} is not synthetic_authored")
+                  if not row.get("state") or not row.get("questions") or not row.get("expected"):
+                      raise SystemExit(f"{name}:{index} is incomplete")
+              print(f"{name}: {len(rows)} synthetic rows: PASS")
+          print("Real-world intake, calibration and locked-test files are not used.")
+          PY
+
+      - name: Mandatory dry-run; optional head-only CPU training
+        id: training
+        shell: bash
+        env:
+          TRAIN_PYTHON: ${{ steps.environment.outputs.python }}
+        run: |
+          set -euo pipefail
+          VENV="$(dirname "$(dirname "$TRAIN_PYTHON")")"
+          CLI="$VENV/bin/laya-train"
+          if [[ ! -x "$CLI" ]]; then
+            echo "::error::laya-train CLI not found: $CLI"
+            exit 1
+          fi
+          RUN_NAME="run-$GITHUB_RUN_ID-attempt-$GITHUB_RUN_ATTEMPT-seed-$SEED"
+          OUTPUT_DIR="$RUNNER_TEMP/laya-training/$RUN_NAME"
+          if [[ -e "$OUTPUT_DIR" ]]; then
+            echo "::error::Refusing to overwrite $OUTPUT_DIR"
+            exit 1
+          fi
+          mkdir -p "$(dirname "$OUTPUT_DIR")"
+          TRAIN_ARGS=(
+            --base multilingual
+            --data data/train.jsonl
+            --eval data/validation.jsonl
+            --out "$OUTPUT_DIR"
+            --epochs 8
+            --micro-batch 2
+            --grad-accum 4
+            --head-lr 5e-4
+            --freeze-encoder
+            --loss soft-ce
+            --device cpu
+            --seed "$SEED"
+            --max-len 512
+            --head-max-len 320
+          )
+          echo "Running mandatory laya-train CPU dry-run..."
+          "$CLI" "${TRAIN_ARGS[@]}" --dry-run
+
+          if [[ "$OPERATION" == "train" ]]; then
+            echo "::warning::Starting confirmed head-only fine-tuning on synthetic-authored data using CPU."
+            "$CLI" "${TRAIN_ARGS[@]}"
+            "$TRAIN_PYTHON" - "$OUTPUT_DIR" <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+          import torch
+          import laya
+          output = Path(sys.argv[1])
+          weights = output / "model.safetensors"
+          config_path = output / "rl_agent_config.json"
+          if not weights.is_file() or weights.stat().st_size == 0:
+              raise SystemExit("Checkpoint weights are missing or empty")
+          if not config_path.is_file():
+              raise SystemExit("rl_agent_config.json is missing")
+          config = json.loads(config_path.read_text(encoding="utf-8"))
+          if config.get("training", {}).get("laya_train", {}).get("freeze_encoder") is not True:
+              raise SystemExit("Checkpoint does not record freeze_encoder=true")
+          agent = laya.load(str(output), device="cpu")
+          parameter_device = next(agent.model.parameters()).device
+          print("Agent device:", agent.device)
+          print("Parameter device:", parameter_device)
+          if agent.device.type != "cpu" or parameter_device.type != "cpu":
+              raise SystemExit("Checkpoint did not load on CPU")
+          print("Checkpoint verification: PASS")
+          PY
+          else
+            echo "Dry-run complete. No model weights were trained or changed."
+          fi
+          echo "output_dir=$OUTPUT_DIR" >> "$GITHUB_OUTPUT"
+
+      - name: Upload checkpoint artifact (explicit opt-in)
+        if: ${{ inputs.operation == 'train' && inputs.upload_checkpoint_artifact }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: laya-uk-tech-seed-${{ inputs.seed }}-run-${{ github.run_id }}
+          path: ${{ steps.training.outputs.output_dir }}
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0

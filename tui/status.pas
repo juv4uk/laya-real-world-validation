@@ -1,12 +1,6 @@
 unit status;
 
-{ Панель стану Vyshnia Terminal.
-
-  Показує ВСІ поля GET /health, а не підмножину. Нічого не обчислює:
-  бере готові значення з відповіді бекенда.
-
-  Цей модуль навмисно НЕ залежить від Free Vision: лише рядки.
-  Так його можна перевірити окремо від віконного шару. }
+{ Повний прокручуваний перегляд GET /health і серверної діагностики. }
 
 {$mode objfpc}{$H+}
 {$codepage utf8}
@@ -14,35 +8,17 @@ unit status;
 interface
 
 uses
-  Classes, SysUtils, fpjson;
+  Objects, UViews, UDialogs, SysUtils, fpjson;
 
 var
-  { Коли True, панель не використовує жодного не-ASCII гліфа.
-    Перемикається з laya-tui.pas тим самим прапорцем --ascii. }
   AsciiOnly: Boolean = False;
 
-{ Один рядок «підпис: значення» з вирівняним підписом. }
-function FactLine(const Caption, ValueText: UnicodeString): UnicodeString;
-
-{ Тіло панелі стану: усі поля /health.
-  Data може бути nil — тоді панель чесно каже, що даних немає. }
-function HealthPanel(Data: TJSONData): UnicodeString;
-
-{ Чи є в /health непорожній load_error. Використовується, щоб підсвітити
-  панель інверсією, а не ховати помилку в лог. }
-function HealthHasError(Data: TJSONData): Boolean;
-
-{ Текст помилки завантаження, або порожній рядок. }
 function HealthErrorText(Data: TJSONData): UnicodeString;
-
-{ Діагностика сервера: версія, лічильники запитів, останній час,
-  шлях до конфігурації. Це стан сервера, не моделі. }
-function DiagnosticsPanel(Data: TJSONData): UnicodeString;
+function HealthHasError(Data: TJSONData): Boolean;
+function BuildHealthRows(Health: TJSONData; MaxWidth: Integer): PUnicodeStringCollection;
+function CreateHealthDialog(Health: TJSONData): PDialog;
 
 implementation
-
-const
-  CAPTION_WIDTH = 16;
 
 function DashText: UnicodeString;
 begin
@@ -52,82 +28,66 @@ begin
     Result := '—';
 end;
 
-function FindData(Parent: TJSONData; const Key: string): TJSONData;
+function Field(Parent: TJSONData; const Name: string): TJSONData;
 begin
   Result := nil;
-  if Parent = nil then
-    Exit;
-  if Parent.JSONType = jtObject then
-    Result := TJSONObject(Parent).Find(Key);
+  if (Parent <> nil) and (Parent.JSONType = jtObject) then
+    Result := TJSONObject(Parent).Find(Name);
 end;
 
-function JsonText(Parent: TJSONData; const Key: string;
-  const DefaultValue: UnicodeString): UnicodeString;
-var
-  Value: TJSONData;
+function Scalar(Value: TJSONData): UnicodeString;
 begin
-  Value := FindData(Parent, Key);
-  if (Value = nil) or (Value.JSONType = jtNull) then
-    Exit(DefaultValue);
-  Result := UnicodeString(Value.AsString);
-end;
-
-function JsonInt(Parent: TJSONData; const Key: string;
-  DefaultValue: Integer): Integer;
-var
-  Value: TJSONData;
-begin
-  Value := FindData(Parent, Key);
-  if (Value = nil) or (Value.JSONType = jtNull) then
-    Exit(DefaultValue);
-  Result := Value.AsInteger;
-end;
-
-function JsonBool(const Parent: TJSONData; const Key: string;
-  DefaultValue: Boolean): Boolean;
-var
-  Value: TJSONData;
-begin
-  Value := FindData(Parent, Key);
-  if (Value = nil) or (Value.JSONType = jtNull) then
-    Exit(DefaultValue);
-  Result := Value.AsBoolean;
-end;
-
-function JsonArrayCount(Parent: TJSONData; const Key: string): Integer;
-var
-  Value: TJSONData;
-begin
-  Result := 0;
-  Value := FindData(Parent, Key);
-  if (Value = nil) or (Value.JSONType <> jtArray) then
-    Exit;
-  Result := TJSONArray(Value).Count;
-end;
-
-function PadRight(const Text: UnicodeString; Width_: Integer): UnicodeString;
-begin
-  Result := Text;
-  while Length(Result) < Width_ do
-    Result := Result + ' ';
-end;
-
-function FactLine(const Caption, ValueText: UnicodeString): UnicodeString;
-begin
-  Result := PadRight(Caption + ':', CAPTION_WIDTH) + ' ' + ValueText + #13#10;
-end;
-
-function YesNo(Value: Boolean): UnicodeString;
-begin
-  if Value then
-    Result := 'так'
+  if Value = nil then
+    Exit('NOT_VERIFIED');
+  if Value.JSONType = jtNull then
+    Exit(DashText);
+  case Value.JSONType of
+    jtString:
+      Result := UnicodeString(Value.AsString);
+    jtBoolean:
+      if Value.AsBoolean then
+        Result := 'так'
+      else
+        Result := 'ні';
   else
-    Result := 'ні';
+    Result := UnicodeString(Value.AsString);
+  end;
+end;
+
+function CollectionText(Value: TJSONData): UnicodeString;
+var
+  I: Integer;
+begin
+  Result := '';
+  if Value = nil then
+    Exit('NOT_VERIFIED');
+  case Value.JSONType of
+    jtArray:
+      for I := 0 to TJSONArray(Value).Count - 1 do
+      begin
+        if Result <> '' then
+          Result := Result + ', ';
+        Result := Result + Scalar(TJSONArray(Value).Items[I]);
+      end;
+    jtObject:
+      for I := 0 to TJSONObject(Value).Count - 1 do
+      begin
+        if Result <> '' then
+          Result := Result + ', ';
+        Result := Result + UnicodeString(TJSONObject(Value).Names[I]);
+      end;
+  else
+    Result := Scalar(Value);
+  end;
+  if Result = '' then
+    Result := DashText;
 end;
 
 function HealthErrorText(Data: TJSONData): UnicodeString;
 begin
-  Result := JsonText(Data, 'load_error', '');
+  Result := Scalar(Field(Data, 'load_error'));
+  if Result = DashText then
+    Result := '';
 end;
 
 function HealthHasError(Data: TJSONData): Boolean;
@@ -135,96 +95,135 @@ begin
   Result := HealthErrorText(Data) <> '';
 end;
 
-function HealthPanel(Data: TJSONData): UnicodeString;
+procedure AddWrapped(Items: PUnicodeStringCollection; var Count: Integer;
+  const Value: UnicodeString; MaxWidth: Integer);
 var
-  S: UnicodeString;
-  Loaded, MaxLoaded: Integer;
-  Details: TJSONData;
-  Names: TStringList;
-  I: Integer;
-  Entry: TJSONData;
+  Remaining, Line: UnicodeString;
+  BreakAt: Integer;
+begin
+  Remaining := Value;
+  if MaxWidth < 12 then
+    MaxWidth := 12;
+  if Remaining = '' then
+  begin
+    Items^.AtInsert(Count, '');
+    Inc(Count);
+    Exit;
+  end;
+
+  while Length(Remaining) > MaxWidth do
+  begin
+    BreakAt := MaxWidth;
+    while (BreakAt > 1) and (Remaining[BreakAt] <> ' ') do
+      Dec(BreakAt);
+    if BreakAt <= 1 then
+      BreakAt := MaxWidth;
+    Line := Copy(Remaining, 1, BreakAt);
+    while (Length(Line) > 0) and (Line[Length(Line)] = ' ') do
+      Delete(Line, Length(Line), 1);
+    Items^.AtInsert(Count, Line);
+    Inc(Count);
+    Delete(Remaining, 1, BreakAt);
+    while (Length(Remaining) > 0) and (Remaining[1] = ' ') do
+      Delete(Remaining, 1, 1);
+  end;
+  Items^.AtInsert(Count, Remaining);
+  Inc(Count);
+end;
+
+procedure AddField(Items: PUnicodeStringCollection; var Count: Integer;
+  const Name: UnicodeString; Value: TJSONData; MaxWidth: Integer);
+begin
+  AddWrapped(Items, Count, Name + ': ' + Scalar(Value), MaxWidth);
+end;
+
+function BuildHealthRows(Health: TJSONData; MaxWidth: Integer): PUnicodeStringCollection;
+var
+  Details, Profile: TJSONData;
+  I, Count: Integer;
+  ProfileName: UnicodeString;
   ErrorText: UnicodeString;
 begin
-  if Data = nil then
-    Exit('Backend ще не перевірено.' + #13#10);
+  Result := New(PUnicodeStringCollection, Init(64, 16));
+  if Result = nil then
+    Exit;
+  Count := 0;
 
-  MaxLoaded := JsonInt(Data, 'max_loaded', 1);
-  Loaded := JsonArrayCount(Data, 'loaded');
+  if Health = nil then
+  begin
+    AddWrapped(Result, Count, 'GET /health: дані не отримані.', MaxWidth);
+    Exit;
+  end;
 
-  S := FactLine('Пристрій', JsonText(Data, 'device', DashText));
-  S := S + FactLine('У пам''яті',
-    IntToStr(Loaded) + ' / ' + IntToStr(MaxLoaded));
-  S := S + FactLine('Типовий',
-    JsonText(Data, 'default_profile', DashText));
-  S := S + FactLine('Автозавантаж.',
-    YesNo(JsonBool(Data, 'auto_load_default', False)));
-  S := S + FactLine('Зареєстровано',
-    IntToStr(JsonArrayCount(Data, 'registered')));
-  S := S + FactLine('Автовизнач. задачі',
-    YesNo(JsonBool(Data, 'auto_task_detection', False)));
-
-  ErrorText := HealthErrorText(Data);
-  if ErrorText = '' then
-    S := S + FactLine('Помилка', DashText)
+  ErrorText := HealthErrorText(Health);
+  if ErrorText <> '' then
+    AddWrapped(Result, Count, '!!! load_error: ' + ErrorText, MaxWidth)
   else
-    S := S + FactLine('Помилка', ErrorText);
+    AddWrapped(Result, Count, 'load_error: ' + DashText, MaxWidth);
 
-  { Метадані профілів із profiles.yaml через /health. }
-  Details := FindData(Data, 'profile_details');
+  AddField(Result, Count, 'device', Field(Health, 'device'), MaxWidth);
+  AddField(Result, Count, 'max_loaded', Field(Health, 'max_loaded'), MaxWidth);
+  AddWrapped(Result, Count, 'loaded: ' + CollectionText(Field(Health, 'loaded')), MaxWidth);
+  AddWrapped(Result, Count, 'registered: ' + CollectionText(Field(Health, 'registered')), MaxWidth);
+  AddWrapped(Result, Count, 'profiles: ' + CollectionText(Field(Health, 'profiles')), MaxWidth);
+  AddField(Result, Count, 'default_profile', Field(Health, 'default_profile'), MaxWidth);
+  AddField(Result, Count, 'auto_load_default', Field(Health, 'auto_load_default'), MaxWidth);
+  AddField(Result, Count, 'auto_task_detection', Field(Health, 'auto_task_detection'), MaxWidth);
+
+  Details := Field(Health, 'profile_details');
   if (Details <> nil) and (Details.JSONType = jtObject) then
   begin
-    Names := TStringList.Create;
-    try
-      for I := 0 to TJSONObject(Details).Count - 1 do
-        Names.Add(TJSONObject(Details).Names[I]);
-      Names.Sort;
-      if Names.Count > 0 then
-      begin
-        S := S + #13#10 + 'Профілі:' + #13#10;
-        for I := 0 to Names.Count - 1 do
-        begin
-          Entry := TJSONObject(Details).Find(Names[I]);
-          S := S + '  ' + UnicodeString(Names[I]);
-          if JsonBool(Entry, 'enabled', True) then
-            S := S + ' [увімкнено]'
-          else
-            S := S + ' [вимкнено]';
-          S := S + #13#10;
-          S := S + '      роль: ' + JsonText(Entry, 'role', DashText) + #13#10;
-          S := S + '      ' + JsonText(Entry, 'description', DashText) + #13#10;
-        end;
-      end;
-    finally
-      Names.Free;
+    AddWrapped(Result, Count, '', MaxWidth);
+    AddWrapped(Result, Count, 'profile_details:', MaxWidth);
+    for I := 0 to TJSONObject(Details).Count - 1 do
+    begin
+      ProfileName := UnicodeString(TJSONObject(Details).Names[I]);
+      Profile := TJSONObject(Details).Items[I];
+      AddWrapped(Result, Count, '  ' + ProfileName, MaxWidth);
+      AddField(Result, Count, '    source', Field(Profile, 'source'), MaxWidth);
+      AddField(Result, Count, '    role', Field(Profile, 'role'), MaxWidth);
+      AddField(Result, Count, '    enabled', Field(Profile, 'enabled'), MaxWidth);
+      AddField(Result, Count, '    description', Field(Profile, 'description'), MaxWidth);
     end;
   end;
 
-  Result := S;
+  AddWrapped(Result, Count, '', MaxWidth);
+  AddWrapped(Result, Count, 'Діагностика сервера:', MaxWidth);
+  AddField(Result, Count, 'server_version', Field(Health, 'server_version'), MaxWidth);
+  AddField(Result, Count, 'requests_total', Field(Health, 'requests_total'), MaxWidth);
+  AddField(Result, Count, 'requests_failed', Field(Health, 'requests_failed'), MaxWidth);
+  AddField(Result, Count, 'last_response_ms', Field(Health, 'last_response_ms'), MaxWidth);
+  AddField(Result, Count, 'config_path', Field(Health, 'config_path'), MaxWidth);
 end;
 
-function DiagnosticsPanel(Data: TJSONData): UnicodeString;
+function CreateHealthDialog(Health: TJSONData): PDialog;
 var
-  S: UnicodeString;
-  Last: TJSONData;
-  LastText: UnicodeString;
+  R: Objects.TRect;
+  Dialog: PDialog;
+  Scroll: PScrollBar;
+  ListBox: PListBox;
+  Items: PUnicodeStringCollection;
 begin
-  if Data = nil then
-    Exit('Діагностика недоступна.' + #13#10);
+  Result := nil;
+  R.Assign(2, 1, 78, 22);
+  Dialog := New(PDialog, Init(R, 'Повний стан Laya — GET /health'));
+  if Dialog = nil then
+    Exit;
 
-  Last := FindData(Data, 'last_response_ms');
-  if (Last = nil) or (Last.JSONType = jtNull) then
-    LastText := DashText
-  else
-    LastText := IntToStr(Last.AsInteger) + ' мс';
+  R.Assign(73, 3, 74, 19);
+  Scroll := New(PScrollBar, Init(R));
+  R.Assign(2, 3, 73, 19);
+  ListBox := New(PListBox, Init(R, 1, Scroll));
+  Dialog^.Insert(Scroll);
+  Dialog^.Insert(ListBox);
 
-  S := 'Діагностика' + #13#10;
-  S := S + FactLine('Версія', JsonText(Data, 'server_version', DashText));
-  S := S + FactLine('Запитів',
-    IntToStr(JsonInt(Data, 'requests_total', 0)) + ' (збоїв: ' +
-    IntToStr(JsonInt(Data, 'requests_failed', 0)) + ')');
-  S := S + FactLine('Остання відповідь', LastText);
-  S := S + FactLine('Конфігурація', JsonText(Data, 'config_path', DashText));
-  Result := S;
+  Items := BuildHealthRows(Health, 68);
+  if Items <> nil then
+    ListBox^.NewList(Items);
+
+  R.Assign(31, 19, 45, 21);
+  Dialog^.Insert(New(PButton, Init(R, '~З~акрити', cmCancel, bfDefault)));
+  Result := Dialog;
 end;
 
 end.

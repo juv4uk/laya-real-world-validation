@@ -114,21 +114,21 @@ Backend має використовувати те саме Python-середо�
 | Поле API | Де в TUI | Файл |
 |---|---|---|
 | `GET /health` → `device` | панель стану, рядок «Пристрій» | `tui/status.pas` |
-| `max_loaded` + `loaded` | «У пам'яті: N / M» | `tui/status.pas` |
+| `max_loaded` + `loaded` | «У пам'яті: N / M: завантажені profile names» | `tui/status.pas` |
 | `default_profile` | «Типовий» | `tui/status.pas` |
 | `auto_load_default` | «Автозавантаж.» | `tui/status.pas` |
-| `registered` | «Зареєстровано: N» | `tui/status.pas` |
+| `registered` | повний список зареєстрованих профілів | `tui/status.pas` |
 | `auto_task_detection` | «Автовизнач. задачі» | `tui/status.pas` |
 | `load_error` | «Помилка» — **окремий рядок, видно завжди** | `tui/status.pas` |
 | `profiles` | список профілів (віджет) | `tui/laya-tui.pas` |
 | `profile_details` → `source`, `role`, `description`, `enabled` | повні метадані кожного профілю, включно з вимкненими | `tui/status.pas` |
-| `GET /schema` → `questions`, `type`, `instructions`, `labels` | панель схеми | `tui/schema_view.pas` |
+| `GET /schema` → `questions`, `type`, `instructions`, `criteria` (мітка → опис) | прокручуваний огляд схеми | `tui/schema_view.pas` |
 | `POST /predict` → `answers` | результат | `tui/laya-tui.pas` |
 | час і розмір відповіді | рядок «Час / Розмір» | `tui/laya-tui.pas` |
 | сирий JSON | меню Vyshnia → «Сирий JSON прогнозу» | `tui/laya-tui.pas` |
 | `server_version` | блок «Діагностика» | `tui/status.pas` |
 | `requests_total` / `requests_failed` | «Запитів: N (збоїв: M)» | `tui/status.pas` |
-| `last_response_ms` | «Остання відповідь» | `tui/status.pas` |
+| `last_response_ms` | точний час останньої серверної відповіді з десятою мілісекунди | `tui/status.pas` |
 | `config_path` | «Конфігурація» | `tui/status.pas` |
 
 Після успішного прогнозу TUI повторно читає `/health`, тому F10 відразу показує
@@ -206,6 +206,9 @@ set LAYATUI_ASCII=1
 | `tui/status.pas` | повний стан, усі поля та метадані профілів, діагностика |
 | `tui/schema_view.pas` | огляд `/schema`, обидві останні мітки |
 | `scripts/test_health_details.py` | model-free тести реального `ProfileService`, метаданих і лічильників |
+| `tui/test_status_views.pas` | model-free перевірка форматування полів `/health` та міток схеми 6/8 |
 
-Обидва модулі навмисно не залежать від віконного шару: їх можна
-перевірити окремо, і вони не тягнуть нових залежностей.
+Тест форматерів збирається й виконується FPC 3.3.1 на Linux і Win64.
+Він перевіряє постійну причину `load_error`, повні профільні метадані,
+`NOT_VERIFIED` для відсутніх значень і точність дробового часу відповіді.
+Тест не завантажує Laya, ваги чи GPU та не додає runtime-залежностей.

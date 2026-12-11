@@ -5,6 +5,7 @@ program LayaTui;
 
 uses
   {$IFDEF UNIX}fpwidestring,{$ENDIF}
+  {$IFDEF MSWINDOWS}Windows,{$ENDIF}
   Objects, UDrivers, UViews, UMenus, UDialogs, UApp,
   Classes, SysUtils, fphttpclient, fpjson, jsonparser;
 
@@ -17,6 +18,7 @@ const
   cmLayaAsk = 1104;
   cmLayaAbout = 1105;
   cmLayaSelect = 1106;
+  cmLayaCopy = 1107;
 
 type
   TLayaApp = object(TApplication)
@@ -24,10 +26,13 @@ type
     FLoaded: TStringList;
     FProfileList: PListBox;
     FInfoView: PStaticText;
+    FPromptList: PListBox;
     FResultList: PListBox;
+    FPromptWrapWidth: Integer;
     FResultWrapWidth: Integer;
     FMainWindow: PWindow;
     FLastStatus: UnicodeString;
+    FLastQuery: UnicodeString;
     FResultText: UnicodeString;
     FSelectedProfile: UnicodeString;
     FDevice: UnicodeString;
@@ -42,7 +47,9 @@ type
     procedure RebuildProfileList;
     procedure SelectProfile;
     procedure UpdateInfo;
+    procedure UpdateQueryView;
     procedure UpdateResultView;
+    procedure CopyAnswer;
     function SelectedProfile: UnicodeString;
     procedure LoadSelectedProfile;
     procedure UnloadSelectedProfile;
@@ -254,6 +261,55 @@ begin
   Inc(ItemCount);
 end;
 
+{$IFDEF MSWINDOWS}
+function CopyUnicodeToClipboard(const Value: UnicodeString): Boolean;
+var
+  MemoryHandle: HGLOBAL;
+  MemoryPointer: Pointer;
+  ByteCount: PtrUInt;
+begin
+  Result := False;
+  if Value = '' then
+    Exit;
+
+  ByteCount := (Length(Value) + 1) * SizeOf(WideChar);
+  MemoryHandle := GlobalAlloc(GMEM_MOVEABLE, ByteCount);
+  if MemoryHandle = 0 then
+    Exit;
+
+  MemoryPointer := GlobalLock(MemoryHandle);
+  if MemoryPointer = nil then
+  begin
+    GlobalFree(MemoryHandle);
+    Exit;
+  end;
+
+  Move(PWideChar(Value)^, MemoryPointer^, ByteCount);
+  GlobalUnlock(MemoryHandle);
+
+  if not OpenClipboard(0) then
+  begin
+    GlobalFree(MemoryHandle);
+    Exit;
+  end;
+
+  try
+    if not EmptyClipboard then
+      Exit;
+    if SetClipboardData(CF_UNICODETEXT, MemoryHandle) <> 0 then
+    begin
+      // The system owns the movable memory after SetClipboardData succeeds.
+      MemoryHandle := 0;
+      Result := True;
+    end;
+  finally
+    CloseClipboard;
+    if MemoryHandle <> 0 then
+      GlobalFree(MemoryHandle);
+  end;
+end;
+{$ENDIF}
+
 constructor TLayaApp.Init;
 begin
   // Free Vision's inherited TObject.Init clears object data fields.
@@ -263,10 +319,13 @@ begin
   FLoaded := TStringList.Create;
   FProfileList := nil;
   FInfoView := nil;
+  FPromptList := nil;
   FResultList := nil;
+  FPromptWrapWidth := 70;
   FResultWrapWidth := 70;
   FMainWindow := nil;
   FLastStatus := 'Початкове підключення до локального backend...';
+  FLastQuery := '';
   FResultText := '';
   FSelectedProfile := '';
   FDevice := '—';
@@ -299,7 +358,8 @@ begin
       nil))))),
     NewSubMenu('~З~апит', hcNoContext,
       NewMenu(
-        NewItem('~П~оставити запит', '', kbF3, cmLayaAsk, hcNoContext, nil)),
+        NewItem('~П~оставити запит', '', kbF3, cmLayaAsk, hcNoContext,
+        NewItem('~К~опіювати відповідь', '', kbF7, cmLayaCopy, hcNoContext, nil))),
       NewSubMenu('~Д~овідка', hcNoContext,
         NewMenu(
           NewItem('~П~ро програму', '', kbNoKey, cmLayaAbout, hcNoContext,
@@ -329,7 +389,7 @@ end;
 procedure TLayaApp.BuildWorkspace;
 var
   R, ScreenRect: Objects.TRect;
-  ProfileScroll, ResultScroll: PScrollBar;
+  ProfileScroll, PromptScroll, ResultScroll: PScrollBar;
   ScreenWidth, ScreenHeight, WindowWidth, WindowHeight: Integer;
   ContentRight, ContentBottom, ButtonTop, ButtonWidth, X: Integer;
 begin
@@ -379,13 +439,24 @@ begin
   FInfoView := New(PStaticText, Init(R, 'Backend ще не перевірено.'));
   FMainWindow^.Insert(FInfoView);
 
-  R.Assign(2, 9, ContentRight, 10);
-  FMainWindow^.Insert(New(PStaticText, Init(R,
-    'ВІДПОВІДЬ МОДЕЛІ  |  PgUp/PgDn або смуга праворуч — прокручування')));
+  R.Assign(2, 8, ContentRight, 9);
+  FMainWindow^.Insert(New(PStaticText, Init(R, 'ОСТАННІЙ ЗАПИТ')));
 
-  R.Assign(ContentRight, 10, ContentRight + 1, ButtonTop);
+  R.Assign(ContentRight, 9, ContentRight + 1, 12);
+  PromptScroll := New(PScrollBar, Init(R));
+  R.Assign(2, 9, ContentRight, 12);
+  FPromptList := New(PListBox, Init(R, 1, PromptScroll));
+  FMainWindow^.Insert(PromptScroll);
+  FMainWindow^.Insert(FPromptList);
+  FPromptWrapWidth := ContentRight - 5;
+
+  R.Assign(2, 12, ContentRight, 13);
+  FMainWindow^.Insert(New(PStaticText, Init(R,
+    'ВІДПОВІДЬ МОДЕЛІ  |  F7 — копіювати  |  PgUp/PgDn — гортати')));
+
+  R.Assign(ContentRight, 13, ContentRight + 1, ButtonTop);
   ResultScroll := New(PScrollBar, Init(R));
-  R.Assign(2, 10, ContentRight, ButtonTop);
+  R.Assign(2, 13, ContentRight, ButtonTop);
   FResultList := New(PListBox, Init(R, 1, ResultScroll));
   FMainWindow^.Insert(ResultScroll);
   FMainWindow^.Insert(FResultList);
@@ -403,13 +474,14 @@ begin
   FMainWindow^.Insert(New(PButton, Init(R, '~З~апит', cmLayaAsk, bfNormal)));
   Inc(X, ButtonWidth);
   R.Assign(X, ButtonTop, X + ButtonWidth, ContentBottom);
-  FMainWindow^.Insert(New(PButton, Init(R, '~В~ивантажити', cmLayaUnload, bfNormal)));
+  FMainWindow^.Insert(New(PButton, Init(R, '~К~опіювати', cmLayaCopy, bfNormal)));
   Inc(X, ButtonWidth);
   R.Assign(X, ButtonTop, ContentRight, ContentBottom);
   FMainWindow^.Insert(New(PButton, Init(R, '~О~новити', cmLayaRefresh, bfNormal)));
 
-  RebuildProfileList;
+  UpdateQueryView;
   UpdateResultView;
+  RebuildProfileList;
 end;
 
 
@@ -479,7 +551,53 @@ begin
     FInfoView^.Text := S;
     FInfoView^.DrawView;
   end;
+  UpdateQueryView;
   UpdateResultView;
+end;
+
+procedure TLayaApp.UpdateQueryView;
+var
+  Items: PUnicodeStringCollection;
+  TextValue, Paragraph: UnicodeString;
+  I, StartAt, ItemCount: Integer;
+begin
+  if FPromptList = nil then
+    Exit;
+
+  Items := New(PUnicodeStringCollection, Init(8, 4));
+  if Items = nil then
+    Exit;
+
+  ItemCount := 0;
+  TextValue := FLastQuery;
+  if TextValue = '' then
+    AppendWrappedLine(Items, ItemCount,
+      'Тут відображатиметься останній надісланий запит.',
+      FPromptWrapWidth)
+  else
+  begin
+    StartAt := 1;
+    I := 1;
+    while I <= Length(TextValue) do
+    begin
+      if (TextValue[I] = #10) or (TextValue[I] = #13) then
+      begin
+        Paragraph := Copy(TextValue, StartAt, I - StartAt);
+        AppendWrappedLine(Items, ItemCount, Paragraph, FPromptWrapWidth);
+        if (TextValue[I] = #13) and (I < Length(TextValue)) and
+          (TextValue[I + 1] = #10) then
+          Inc(I);
+        StartAt := I + 1;
+      end;
+      Inc(I);
+    end;
+    Paragraph := Copy(TextValue, StartAt, Length(TextValue) - StartAt + 1);
+    AppendWrappedLine(Items, ItemCount, Paragraph, FPromptWrapWidth);
+  end;
+
+  FPromptList^.NewList(Items);
+  FPromptList^.FocusItemNum(0);
+  FPromptList^.DrawView;
 end;
 
 procedure TLayaApp.UpdateResultView;
@@ -525,6 +643,26 @@ begin
   FResultList^.NewList(Items);
   FResultList^.FocusItemNum(0);
   FResultList^.DrawView;
+end;
+
+procedure TLayaApp.CopyAnswer;
+begin
+  if FResultText = '' then
+  begin
+    FLastStatus := 'Ще немає відповіді для копіювання.';
+    UpdateInfo;
+    Exit;
+  end;
+
+  {$IFDEF MSWINDOWS}
+  if CopyUnicodeToClipboard(FResultText) then
+    FLastStatus := 'Відповідь скопійовано в буфер обміну Windows.'
+  else
+    FLastStatus := 'Не вдалося записати відповідь у буфер обміну Windows.';
+  {$ELSE}
+  FLastStatus := 'Копіювання в буфер обміну доступне у Windows-збірці.';
+  {$ENDIF}
+  UpdateInfo;
 end;
 
 procedure TLayaApp.RefreshBackend;
@@ -803,6 +941,11 @@ begin
     Exit;
   end;
 
+  FLastQuery := Query;
+  UpdateQueryView;
+  FResultText := '';
+  UpdateResultView;
+
   Stage := 'підготовка запиту';
   try
     FLastStatus := 'Отримую canonical schema та виконую прогноз...';
@@ -910,6 +1053,7 @@ begin
       cmLayaUnload: UnloadSelectedProfile;
       cmLayaAsk: AskModel;
       cmLayaAbout: ShowAbout;
+      cmLayaCopy: CopyAnswer;
       else
         Exit;
     end;

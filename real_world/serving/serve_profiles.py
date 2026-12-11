@@ -23,6 +23,7 @@ import ipaddress
 import json
 import sys
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Dict, Mapping, Optional
@@ -217,8 +218,12 @@ class ProfileService:
         if profile not in self.profile_names:
             raise KeyError("unknown profile %r" % profile)
         with self.lock:
-            answer = self.router.predict(state, dict(questions), model=profile)
-            return _jsonable(answer)
+            started = time.perf_counter()
+            try:
+                answer = self.router.predict(state, dict(questions), model=profile)
+                return _jsonable(answer)
+            finally:
+                self.last_response_ms = (time.perf_counter() - started) * 1000.0
 
 
 def make_handler(service: ProfileService):

@@ -151,23 +151,25 @@ begin
   MaxLoaded := JsonInt(Data, 'max_loaded', 1);
   Loaded := JsonArrayCount(Data, 'loaded');
 
-  S := FactLine('Пристрій', JsonText(Data, 'device', DashText));
+  { Помилка завжди перша: основна панель має обмежену висоту, але
+    причина невдалого завантаження повинна залишатися в її видимій частині. }
+  ErrorText := HealthErrorText(Data);
+  if ErrorText = '' then
+    S := FactLine('Помилка', DashText)
+  else
+    S := FactLine('!!! Помилка', ErrorText);
+
+  S := S + FactLine('Пристрій', JsonText(Data, 'device', 'NOT_VERIFIED'));
   S := S + FactLine('У пам''яті',
     IntToStr(Loaded) + ' / ' + IntToStr(MaxLoaded));
   S := S + FactLine('Типовий',
-    JsonText(Data, 'default_profile', DashText));
+    JsonText(Data, 'default_profile', 'NOT_VERIFIED'));
   S := S + FactLine('Автозавантаж.',
-    YesNo(JsonBool(Data, 'auto_load_default', False)));
+    JsonText(Data, 'auto_load_default', 'NOT_VERIFIED'));
   S := S + FactLine('Зареєстровано',
     IntToStr(JsonArrayCount(Data, 'registered')));
   S := S + FactLine('Автовизнач. задачі',
-    YesNo(JsonBool(Data, 'auto_task_detection', False)));
-
-  ErrorText := HealthErrorText(Data);
-  if ErrorText = '' then
-    S := S + FactLine('Помилка', DashText)
-  else
-    S := S + FactLine('Помилка', ErrorText);
+    JsonText(Data, 'auto_task_detection', 'NOT_VERIFIED'));
 
   { Метадані профілів із profiles.yaml через /health. }
   Details := FindData(Data, 'profile_details');
@@ -185,10 +187,8 @@ begin
         begin
           Entry := TJSONObject(Details).Find(Names[I]);
           S := S + '  ' + UnicodeString(Names[I]);
-          if JsonBool(Entry, 'enabled', True) then
-            S := S + ' [увімкнено]'
-          else
-            S := S + ' [вимкнено]';
+          S := S + ' [enabled=' +
+            JsonText(Entry, 'enabled', 'NOT_VERIFIED') + ']';
           S := S + #13#10;
           S := S + '      роль: ' + JsonText(Entry, 'role', DashText) + #13#10;
           S := S + '      ' + JsonText(Entry, 'description', DashText) + #13#10;

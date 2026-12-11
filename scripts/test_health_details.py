@@ -115,6 +115,11 @@ def test_profile_details_include_enabled_and_disabled_yaml_entries() -> None:
     assert details["laya-uk-tech-v1-seed43"]["role"] == "replication_control"
 
 
+def test_missing_enabled_metadata_is_not_fabricated() -> None:
+    details = serve_profiles.build_profile_details({"legacy": {"source": "checkpoint"}})
+    assert details["legacy"]["enabled"] is None
+
+
 def test_router_still_receives_only_enabled_profiles() -> None:
     service = make_service()
     assert set(service.router.models) == {"multilingual", "laya-uk-tech-v1"}

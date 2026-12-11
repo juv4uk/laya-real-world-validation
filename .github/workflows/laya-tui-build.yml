@@ -29,9 +29,6 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install existing backend test dependency
-        run: python -m pip install --disable-pip-version-check "PyYAML>=6,<7"
-
       - name: Check TUI/backend contract
         run: python tui/check_contract.py
 

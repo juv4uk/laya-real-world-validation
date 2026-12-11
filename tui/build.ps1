@@ -1,4 +1,5 @@
 param(
+    [string]$FpcCompiler = "C:\fpcupdeluxe\fpc\bin\x86_64-win64\fpc.exe",
     [string]$FpcSourceRoot = "C:\fpcupdeluxe\fpcsrc"
 )
 
@@ -6,8 +7,25 @@ $ErrorActionPreference = "Stop"
 $Bin = Join-Path $PSScriptRoot "bin"
 $Units = Join-Path $PSScriptRoot "build"
 
-if (-not (Get-Command fpc -ErrorAction SilentlyContinue)) {
-    throw "Free Pascal compiler (fpc) is not in PATH."
+$CompilerPath = $null
+if (Test-Path $FpcCompiler) {
+    $CompilerPath = (Resolve-Path $FpcCompiler).Path
+} else {
+    $CompilerCommand = Get-Command $FpcCompiler -ErrorAction SilentlyContinue
+    if ($null -ne $CompilerCommand) {
+        $CompilerPath = $CompilerCommand.Source
+    }
+}
+if ([string]::IsNullOrWhiteSpace($CompilerPath)) {
+    throw "Free Pascal compiler not found. Pass -FpcCompiler or add FPC 3.3.1 to PATH."
+}
+
+$CompilerVersion = (& $CompilerPath -iV).Trim()
+if ($LASTEXITCODE -ne 0) {
+    throw "Could not query the Free Pascal compiler version."
+}
+if ($CompilerVersion -notlike "3.3.1*") {
+    throw "Free Vision Unicode build requires FPC 3.3.1; found $CompilerVersion."
 }
 
 New-Item -ItemType Directory -Force -Path $Bin, $Units | Out-Null
@@ -29,7 +47,8 @@ $CompilerArgs += ".\laya-tui.pas"
 
 Push-Location $PSScriptRoot
 try {
-    & fpc @CompilerArgs
+    Write-Host "Compiler: $CompilerPath ($CompilerVersion)"
+    & $CompilerPath @CompilerArgs
     if ($LASTEXITCODE -ne 0) {
         throw "Free Pascal compilation failed with exit code $LASTEXITCODE."
     }

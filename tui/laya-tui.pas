@@ -40,6 +40,7 @@ type
     procedure LoadSelectedProfile;
     procedure UnloadSelectedProfile;
     procedure AskModel;
+    procedure ShowTextDialog(const Title, TextValue: UnicodeString);
     procedure ShowAbout;
   end;
 
@@ -539,7 +540,7 @@ begin
   begin
     FLastStatus := 'Спочатку завантаж вибраний профіль клавішею Enter або F5.';
     UpdateInfo;
-    MessageBox(FLastStatus, nil, mfWarning or mfOKButton);
+    ShowTextDialog('Потрібне завантаження профілю', FLastStatus);
     Exit;
   end;
 
@@ -646,27 +647,74 @@ begin
     UpdateInfo;
 
     Stage := 'відображення результату';
-    MessageBox(ResultText, nil, mfInformation or mfOKButton);
+    ShowTextDialog('Результат прогнозу', ResultText);
   except
     on E: Exception do
     begin
       FLastStatus := 'Помилка прогнозу [' + Stage + ']: ' +
         UnicodeString(E.ClassName) + ': ' + UnicodeString(E.Message);
       UpdateInfo;
-      MessageBox(FLastStatus, nil, mfError or mfOKButton);
+      ShowTextDialog('Помилка прогнозу', FLastStatus);
     end;
   end;
 end;
 
+procedure TLayaApp.ShowTextDialog(const Title, TextValue: UnicodeString);
+var
+  Bounds, TextBounds, ButtonBounds: Objects.TRect;
+  Dialog: PDialog;
+  TextView: PStaticText;
+  OkButton: PButton;
+  DialogWidth, DialogHeight: Integer;
+begin
+  { Use a direct Free Vision dialog instead of UMsgBox.MessageBox.
+    UMsgBox.MessageBoxRectDlg unconditionally dereferences Params^, so
+    passing nil (as this client previously did) raises EAccessViolation.
+    The direct Unicode PStaticText path also preserves literal '%' values. }
+  DialogWidth := Desktop^.Size.X - 4;
+  if DialogWidth > 72 then
+    DialogWidth := 72;
+  if DialogWidth < 30 then
+    DialogWidth := Desktop^.Size.X;
+
+  DialogHeight := Desktop^.Size.Y - 4;
+  if DialogHeight > 14 then
+    DialogHeight := 14;
+  if DialogHeight < 8 then
+    DialogHeight := Desktop^.Size.Y;
+
+  if (DialogWidth < 20) or (DialogHeight < 6) then
+    Exit;
+
+  Bounds.Assign(0, 0, DialogWidth, DialogHeight);
+  Bounds.Move((Desktop^.Size.X - DialogWidth) div 2,
+    (Desktop^.Size.Y - DialogHeight) div 2);
+  Dialog := New(PDialog, Init(Bounds, Title));
+  if Dialog = nil then
+    Exit;
+
+  TextBounds.Assign(2, 1, DialogWidth - 2, DialogHeight - 3);
+  TextView := New(PStaticText, Init(TextBounds, TextValue));
+  if TextView <> nil then
+    Dialog^.Insert(TextView);
+
+  ButtonBounds.Assign((DialogWidth - 12) div 2, DialogHeight - 3,
+    (DialogWidth - 12) div 2 + 12, DialogHeight - 1);
+  OkButton := New(PButton, Init(ButtonBounds, '~Г~аразд', cmOK, bfDefault));
+  if OkButton <> nil then
+    Dialog^.Insert(OkButton);
+
+  ExecuteDialog(Dialog, nil);
+end;
+
 procedure TLayaApp.ShowAbout;
 begin
-  MessageBox(
+  ShowTextDialog('Про програму',
     'Laya — локальна консоль моделей' + #13#10 +
     'Інтерфейс: Free Vision Unicode / Free Pascal' + #13#10 +
     'Backend: локальний Python/Laya API' + #13#10 +
     'Адреса: ' + UnicodeString(ApiUrl) + #13#10#13#10 +
-    'Інтерфейс не тренує модель і не змінює ваги.',
-    nil, mfInformation or mfOKButton);
+    'Інтерфейс не тренує модель і не змінює ваги.');
 end;
 
 procedure TLayaApp.HandleEvent(var Event: TEvent);

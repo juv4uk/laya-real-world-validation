@@ -12,11 +12,11 @@ assert "refusing non-loopback bind" in source
 
 tui = (ROOT / "tui" / "laya-tui.pas").read_text(encoding="utf-8")
 for required in (
-    "('/health')",
-    "('/schema')",
-    "('/load')",
-    "('/unload')",
-    "('/predict')",
+    "HttpGet('/health')",
+    "HttpGet('/schema')",
+    "HttpPost('/load'",
+    "HttpPost('/unload'",
+    "HttpPost('/predict'",
     "SetConsoleOutputCP(65001)",
     "procedure RunPrediction",
 ):

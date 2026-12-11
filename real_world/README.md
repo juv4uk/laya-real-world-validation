@@ -4,7 +4,7 @@ Real-incident annotation and validation artifacts. Read
 [`ANNOTATION_GUIDE.md`](ANNOTATION_GUIDE.md) first, and the full protocol in
 [`../REAL_WORLD_VALIDATION_PLAN.md`](../REAL_WORLD_VALIDATION_PLAN.md).
 
-## Live files (must stay empty until real data exists)
+## Local real-world files (generated only when adjudicated data exists)
 
 | file | contents |
 |---|---|
@@ -15,9 +15,9 @@ Real-incident annotation and validation artifacts. Read
 | `legacy_locked.jsonl` | immutable legacy-schema regression slice, **not** incident data |
 | `split_manifest.json` | created by `rw_split.py`; hashes, family assignment, seed, protocol version |
 
-The four incident splits are currently empty on purpose. They may only be written by
-`tools/rw_split.py --require-real` from adjudicated real incidents. Never copy
-`fixtures/` rows into them.
+The four incident split paths are not tracked in Git and are ignored locally. They are
+created by `tools/rw_split.py --require-real` only from adjudicated real incidents.
+Never copy `fixtures/` rows into them or commit real incident data.
 
 ## Fixtures
 

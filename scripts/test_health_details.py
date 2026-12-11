@@ -57,8 +57,9 @@ def fake_service() -> SimpleNamespace:
         requests_failed=0,
         last_response_ms=None,
         config_path="real_world/serving/profiles.yaml",
-        profile_names=sorted(SPECS),
-        profile_specs=SPECS,
+        profile_names=sorted(name for name, spec in SPECS.items() if spec.get("enabled", True)),
+        profile_specs={name: spec for name, spec in SPECS.items() if spec.get("enabled", True)},
+        all_profile_specs=SPECS,
         router=SimpleNamespace(loaded=["laya-uk-tech-v1"],
                                registered=sorted(SPECS)),
     )
@@ -80,13 +81,14 @@ def test_profile_details_carry_metadata() -> None:
     assert entry["enabled"] is True
     assert entry["source"] == "artifacts/laya-multilingual-uk-tech-v1"
     assert details["laya-uk-tech-v1-seed43"]["enabled"] is False
+    assert set(details) == set(SPECS), "disabled configured profiles must remain visible"
 
 
 def test_missing_metadata_becomes_none_not_invented() -> None:
     details = build_profile_details({"bare": {"source": "x"}})
     assert details["bare"] == {
-        "role": None, "description": None, "enabled": True, "source": "x",
-    }, "absent metadata must be None, never invented"
+        "role": None, "description": None, "enabled": None, "source": "x",
+    }, "absent metadata must be None, never inferred"
 
 
 def test_load_error_is_surfaced() -> None:
@@ -111,6 +113,18 @@ def test_diagnostics_fields_are_present() -> None:
     assert payload["requests_failed"] == 0
     assert payload["last_response_ms"] is None
     assert payload["config_path"].endswith("profiles.yaml")
+
+
+def test_completed_http_response_metrics_are_recorded() -> None:
+    service = fake_service()
+    ProfileService.record_response(service, 200, 17)
+    assert service.requests_total == 1
+    assert service.requests_failed == 0
+    assert service.last_response_ms == 17
+    ProfileService.record_response(service, 500, 31)
+    assert service.requests_total == 2
+    assert service.requests_failed == 1
+    assert service.last_response_ms == 31
 
 
 def test_server_version_is_a_single_constant() -> None:

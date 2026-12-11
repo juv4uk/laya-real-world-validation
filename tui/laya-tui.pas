@@ -11,6 +11,8 @@ uses
 
 const
   DEFAULT_API_URL = 'http://127.0.0.1:8765';
+  // 8x4 one-bit twin-cherry mark packed into four Unicode Braille cells.
+  VYSHNIA_BRAND_MARK: UnicodeString = '⢀⣼⢹⣄';
 
   cmLayaRefresh = 1101;
   cmLayaLoad = 1102;
@@ -345,17 +347,49 @@ begin
   FProfiles.Free;
 end;
 
+function UsePixelBrandMark: Boolean;
+var
+  ForceText, LocaleValue: string;
+begin
+  // A user may force the proven ASCII fallback on terminals/fonts without
+  // Braille Pattern coverage: set VYSHNIA_BRAND_TEXT=1.
+  ForceText := LowerCase(Trim(GetEnvironmentVariable('VYSHNIA_BRAND_TEXT')));
+  if (ForceText = '1') or (ForceText = 'true') or
+    (ForceText = 'yes') or (ForceText = 'on') then
+    Exit(False);
+
+  {$IFDEF MSWINDOWS}
+  // run.ps1 sets the console code page to UTF-8 before starting the TUI.
+  // WT_SESSION keeps the richer mark scoped to Windows Terminal.
+  Result := (GetEnvironmentVariable('WT_SESSION') <> '') and
+    (GetConsoleOutputCP = 65001);
+  {$ELSE}
+  LocaleValue := UpperCase(
+    GetEnvironmentVariable('LC_ALL') + ':' +
+    GetEnvironmentVariable('LC_CTYPE') + ':' +
+    GetEnvironmentVariable('LANG'));
+  Result := (Pos('UTF-8', LocaleValue) > 0) or
+    (Pos('UTF8', LocaleValue) > 0);
+  {$ENDIF}
+end;
+
 procedure TLayaApp.InitMenuBar;
 var
   R: Objects.TRect;
   Items: PMenuItem;
+  BrandCaption: UnicodeString;
 begin
   GetExtent(R);
   R.B.Y := R.A.Y + 1;
 
-  // The brand menu is the leftmost item, like the Apple menu in macOS.
-  // Keep the mark ASCII-only so it remains readable in Windows Terminal.
-  Items := NewSubMenu('o-o ~V~yshnia', hcNoContext,
+  // The brand menu remains the leftmost item, like the Apple menu in macOS.
+  // Braille cells provide a compact 8x4 monochrome pixel canvas on one row.
+  if UsePixelBrandMark then
+    BrandCaption := VYSHNIA_BRAND_MARK + ' ~V~yshnia'
+  else
+    BrandCaption := 'o-o ~V~yshnia';
+
+  Items := NewSubMenu(BrandCaption, hcNoContext,
     NewMenu(
       NewItem('~П~ро Vyshnia Terminal', '', kbNoKey, cmLayaAbout, hcNoContext,
       NewItem('~В~ихід', '', kbAltX, cmQuit, hcNoContext, nil))),

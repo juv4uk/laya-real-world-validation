@@ -54,7 +54,7 @@ assert "GetTickCount64" in tui
 assert "FLastRawJson := Raw" in tui
 assert "F10 — сирий JSON" in tui
 assert "!!! ПОМИЛКА АВТОЗАВАНТАЖЕННЯ:" in tui
-assert "StatusView, SchemaView" in tui
+assert "Status, Schema_View" in tui
 assert "BuildStatusLines(Data)" in tui
 assert "BuildSchemaLines(Data, FLastDomainChoice, FLastFailureChoice)" in tui
 assert "Vyshnia Terminal — Laya" in tui

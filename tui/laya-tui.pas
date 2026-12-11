@@ -390,7 +390,7 @@ begin
       NewItem('~В~ихід', '', kbAltX, cmQuit, hcNoContext, nil))),
     NewSubMenu('~М~одель', hcNoContext,
       NewMenu(
-        NewItem('Повний стан', '', kbF10, cmLayaStatus, hcNoContext,
+        NewItem('Повний стан', '', kbF8, cmLayaStatus, hcNoContext,
         NewItem('~О~новити стан', '', kbF2, cmLayaRefresh, hcNoContext,
         NewItem('~В~ибрати модель', '', kbF4, cmLayaSelect, hcNoContext,
         NewItem('~З~авантажити профіль', '', kbF5, cmLayaLoad, hcNoContext,
@@ -399,8 +399,8 @@ begin
       NewSubMenu('~З~апит', hcNoContext,
         NewMenu(
           NewItem('~П~оставити запит', '', kbF3, cmLayaAsk, hcNoContext,
-          NewItem('Схема Laya', '', kbF8, cmLayaSchema, hcNoContext,
-          NewItem('Сирий JSON', '', kbF9, cmLayaRawJson, hcNoContext,
+          NewItem('Схема Laya', '', kbF9, cmLayaSchema, hcNoContext,
+          NewItem('Сирий JSON', '', kbF12, cmLayaRawJson, hcNoContext,
           NewItem('~К~опіювати відповідь', '', kbF7, cmLayaCopy, hcNoContext, nil))))),
         nil)));
 
@@ -796,6 +796,7 @@ procedure TLayaApp.ShowFullStatus;
 var
   Content: UnicodeString;
 begin
+  RefreshBackend;
   Content := 'GET /health та діагностика backend' + #13#10 +
     'Останній статус TUI: ' + FLastStatus + #13#10#13#10 + FHealthPanel;
   ShowLinesDialog('Повний стан Laya', Content);
@@ -1190,8 +1191,8 @@ begin
       Routing := FindData(ResponseData, 'routing');
 
       Stage := 'формування результату: domain';
-      FLastDomainLabel := JsonText(FindData(Answers, 'domain'), 'label', '');
-      FLastFailureLabel := JsonText(FindData(Answers, 'failure'), 'label', '');
+      FLastDomainLabel := JsonText(FindData(Answers, 'domain'), 'choice', '');
+      FLastFailureLabel := JsonText(FindData(Answers, 'failure'), 'choice', '');
       RefreshSchema;
       ResultText := 'Профіль: ' + Profile + #13#10 +
         'Маршрут: ' + JsonText(Routing, 'model', '—') + #13#10 +
@@ -1209,6 +1210,10 @@ begin
     end;
 
     Stage := 'оновлення стану TUI';
+    { /predict вже враховано в серверних лічильниках. Оновлюємо /health
+      після відповіді, щоб F10 показував актуальні requests_total,
+      requests_failed та last_response_ms, а не попередній кеш. }
+    RefreshBackend;
     FLastStatus := 'Прогноз завершено.';
     FResultText := ResultText;
     UpdateInfo;

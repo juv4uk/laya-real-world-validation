@@ -1,12 +1,6 @@
 unit status;
 
-{ Панель стану Vyshnia Terminal.
-
-  Показує ВСІ поля GET /health, а не підмножину. Нічого не обчислює:
-  бере готові значення з відповіді бекенда.
-
-  Цей модуль навмисно НЕ залежить від Free Vision: лише рядки.
-  Так його можна перевірити окремо від віконного шару. }
+{ Повна read-only панель GET /health і серверної діагностики. }
 
 {$mode objfpc}{$H+}
 {$codepage utf8}
@@ -17,32 +11,18 @@ uses
   Classes, SysUtils, fpjson;
 
 var
-  { Коли True, панель не використовує жодного не-ASCII гліфа.
-    Перемикається з laya-tui.pas тим самим прапорцем --ascii. }
   AsciiOnly: Boolean = False;
 
-{ Один рядок «підпис: значення» з вирівняним підписом. }
 function FactLine(const Caption, ValueText: UnicodeString): UnicodeString;
-
-{ Тіло панелі стану: усі поля /health.
-  Data може бути nil — тоді панель чесно каже, що даних немає. }
 function HealthPanel(Data: TJSONData): UnicodeString;
-
-{ Чи є в /health непорожній load_error. Використовується, щоб підсвітити
-  панель інверсією, а не ховати помилку в лог. }
 function HealthHasError(Data: TJSONData): Boolean;
-
-{ Текст помилки завантаження, або порожній рядок. }
 function HealthErrorText(Data: TJSONData): UnicodeString;
-
-{ Діагностика сервера: версія, лічильники запитів, останній час,
-  шлях до конфігурації. Це стан сервера, не моделі. }
 function DiagnosticsPanel(Data: TJSONData): UnicodeString;
 
 implementation
 
 const
-  CAPTION_WIDTH = 16;
+  CAPTION_WIDTH = 18;
 
 function DashText: UnicodeString;
 begin
@@ -55,42 +35,19 @@ end;
 function FindData(Parent: TJSONData; const Key: string): TJSONData;
 begin
   Result := nil;
-  if Parent = nil then
-    Exit;
-  if Parent.JSONType = jtObject then
+  if (Parent <> nil) and (Parent.JSONType = jtObject) then
     Result := TJSONObject(Parent).Find(Key);
-end;
-
-function JsonText(Parent: TJSONData; const Key: string;
-  const DefaultValue: UnicodeString): UnicodeString;
-var
-  Value: TJSONData;
-begin
-  Value := FindData(Parent, Key);
-  if (Value = nil) or (Value.JSONType = jtNull) then
-    Exit(DefaultValue);
-  Result := UnicodeString(Value.AsString);
-end;
-
-function JsonInt(Parent: TJSONData; const Key: string;
-  DefaultValue: Integer): Integer;
-var
-  Value: TJSONData;
-begin
-  Value := FindData(Parent, Key);
-  if (Value = nil) or (Value.JSONType = jtNull) then
-    Exit(DefaultValue);
-  Result := Value.AsInteger;
 end;
 
 function JsonValueText(Value: TJSONData;
   const DefaultValue: UnicodeString): UnicodeString;
 var
   I: Integer;
-  Part: UnicodeString;
 begin
-  if (Value = nil) or (Value.JSONType = jtNull) then
+  if Value = nil then
     Exit(DefaultValue);
+  if Value.JSONType = jtNull then
+    Exit(DashText);
 
   case Value.JSONType of
     jtArray:
@@ -98,13 +55,12 @@ begin
         Result := '';
         for I := 0 to TJSONArray(Value).Count - 1 do
         begin
-          Part := UnicodeString(TJSONArray(Value).Items[I].AsString);
           if Result <> '' then
             Result := Result + ', ';
-          Result := Result + Part;
+          Result := Result + UnicodeString(TJSONArray(Value).Items[I].AsString);
         end;
         if Result = '' then
-          Result := DefaultValue;
+          Result := DashText;
       end;
     jtObject:
       Result := UnicodeString(Value.AsJSON);
@@ -126,26 +82,28 @@ begin
   Result := JsonValueText(FindData(Parent, Key), DefaultValue);
 end;
 
-function JsonBool(const Parent: TJSONData; const Key: string;
-  DefaultValue: Boolean): Boolean;
+function JsonIntegerText(Parent: TJSONData; const Key: string): UnicodeString;
 var
   Value: TJSONData;
 begin
   Value := FindData(Parent, Key);
-  if (Value = nil) or (Value.JSONType = jtNull) then
-    Exit(DefaultValue);
-  Result := Value.AsBoolean;
+  if Value = nil then
+    Exit('NOT_VERIFIED');
+  if Value.JSONType = jtNull then
+    Exit(DashText);
+  Result := IntToStr(Value.AsInteger);
 end;
 
-function JsonArrayCount(Parent: TJSONData; const Key: string): Integer;
+function JsonArrayCountText(Parent: TJSONData; const Key: string): UnicodeString;
 var
   Value: TJSONData;
 begin
-  Result := 0;
   Value := FindData(Parent, Key);
-  if (Value = nil) or (Value.JSONType <> jtArray) then
-    Exit;
-  Result := TJSONArray(Value).Count;
+  if Value = nil then
+    Exit('NOT_VERIFIED');
+  if Value.JSONType <> jtArray then
+    Exit('NOT_VERIFIED');
+  Result := IntToStr(TJSONArray(Value).Count);
 end;
 
 function PadRight(const Text: UnicodeString; Width_: Integer): UnicodeString;
@@ -160,118 +118,113 @@ begin
   Result := PadRight(Caption + ':', CAPTION_WIDTH) + ' ' + ValueText + #13#10;
 end;
 
-function YesNo(Value: Boolean): UnicodeString;
-begin
-  if Value then
-    Result := 'так'
-  else
-    Result := 'ні';
-end;
-
 function HealthErrorText(Data: TJSONData): UnicodeString;
+var
+  Value: TJSONData;
 begin
-  Result := JsonText(Data, 'load_error', '');
+  Value := FindData(Data, 'load_error');
+  if Value = nil then
+    Exit('NOT_VERIFIED');
+  if Value.JSONType = jtNull then
+    Exit('');
+  Result := UnicodeString(Value.AsString);
 end;
 
 function HealthHasError(Data: TJSONData): Boolean;
+var
+  Value: UnicodeString;
 begin
-  Result := HealthErrorText(Data) <> '';
+  Value := HealthErrorText(Data);
+  Result := (Value <> '') and (Value <> 'NOT_VERIFIED');
 end;
 
 function HealthPanel(Data: TJSONData): UnicodeString;
 var
-  S: UnicodeString;
-  Loaded, MaxLoaded: Integer;
-  Details: TJSONData;
+  S, ErrorText, EnabledText: UnicodeString;
+  Details, Entry: TJSONData;
   Names: TStringList;
   I: Integer;
-  Entry: TJSONData;
-  ErrorText: UnicodeString;
 begin
   if Data = nil then
-    Exit('Backend ще не перевірено.' + #13#10);
-
-  MaxLoaded := JsonInt(Data, 'max_loaded', 1);
-  Loaded := JsonArrayCount(Data, 'loaded');
-
-  S := FactLine('Пристрій', JsonText(Data, 'device', DashText));
-  S := S + FactLine('У пам''яті',
-    IntToStr(Loaded) + ' / ' + IntToStr(MaxLoaded) + ': ' +
-    JsonFieldText(Data, 'loaded', DashText));
-  S := S + FactLine('Типовий',
-    JsonText(Data, 'default_profile', DashText));
-  S := S + FactLine('Автозавантаж.',
-    YesNo(JsonBool(Data, 'auto_load_default', False)));
-  S := S + FactLine('Зареєстровано',
-    JsonFieldText(Data, 'registered', DashText));
-  S := S + FactLine('Профілі',
-    JsonFieldText(Data, 'profiles', DashText));
-  S := S + FactLine('Автовизнач. задачі',
-    YesNo(JsonBool(Data, 'auto_task_detection', False)));
+    Exit('GET /health: NOT_VERIFIED' + #13#10);
 
   ErrorText := HealthErrorText(Data);
-  if ErrorText = '' then
-    S := S + FactLine('Помилка', DashText)
+  if HealthHasError(Data) then
+    S := '!!! ПОМИЛКА АВТОЗАВАНТАЖЕННЯ: ' + ErrorText + #13#10
+  else if ErrorText = 'NOT_VERIFIED' then
+    S := FactLine('load_error', 'NOT_VERIFIED')
   else
-    S := S + FactLine('Помилка', ErrorText);
+    S := FactLine('Помилка', DashText);
 
-  { Метадані профілів із profiles.yaml через /health. }
+  S := S + FactLine('Пристрій', JsonFieldText(Data, 'device', 'NOT_VERIFIED'));
+  S := S + FactLine('У пам''яті',
+    JsonArrayCountText(Data, 'loaded') + ' / ' + JsonIntegerText(Data, 'max_loaded'));
+  S := S + FactLine('Завантажені', JsonFieldText(Data, 'loaded', 'NOT_VERIFIED'));
+  S := S + FactLine('Типовий', JsonFieldText(Data, 'default_profile', 'NOT_VERIFIED'));
+  S := S + FactLine('Автозавантаж.',
+    JsonFieldText(Data, 'auto_load_default', 'NOT_VERIFIED'));
+  S := S + FactLine('Зареєстровано', JsonArrayCountText(Data, 'registered'));
+  S := S + FactLine('Список реєстру', JsonFieldText(Data, 'registered', 'NOT_VERIFIED'));
+  S := S + FactLine('Профілі', JsonFieldText(Data, 'profiles', 'NOT_VERIFIED'));
+  S := S + FactLine('Автовизнач. задачі',
+    JsonFieldText(Data, 'auto_task_detection', 'NOT_VERIFIED'));
+
   Details := FindData(Data, 'profile_details');
-  if (Details <> nil) and (Details.JSONType = jtObject) then
+  if Details = nil then
+    S := S + #13#10 + 'profile_details: NOT_VERIFIED' + #13#10
+  else if Details.JSONType = jtObject then
   begin
     Names := TStringList.Create;
     try
       for I := 0 to TJSONObject(Details).Count - 1 do
         Names.Add(TJSONObject(Details).Names[I]);
       Names.Sort;
-      if Names.Count > 0 then
+      S := S + #13#10 + 'Метадані всіх профілів:' + #13#10;
+      for I := 0 to Names.Count - 1 do
       begin
-        S := S + #13#10 + 'Профілі:' + #13#10;
-        for I := 0 to Names.Count - 1 do
-        begin
-          Entry := TJSONObject(Details).Find(Names[I]);
-          S := S + '  ' + UnicodeString(Names[I]);
-          if JsonBool(Entry, 'enabled', True) then
-            S := S + ' [увімкнено]'
-          else
-            S := S + ' [вимкнено]';
-          S := S + #13#10;
-          S := S + '      source: ' + JsonText(Entry, 'source', DashText) + #13#10;
-          S := S + '      role: ' + JsonText(Entry, 'role', DashText) + #13#10;
-          S := S + '      enabled: ' + YesNo(JsonBool(Entry, 'enabled', False)) + #13#10;
-          S := S + '      ' + JsonText(Entry, 'description', DashText) + #13#10;
-        end;
+        Entry := TJSONObject(Details).Find(Names[I]);
+        EnabledText := JsonFieldText(Entry, 'enabled', 'NOT_VERIFIED');
+        S := S + '  ' + UnicodeString(Names[I]) +
+          ' [enabled: ' + EnabledText + ']' + #13#10;
+        S := S + FactLine('    source', JsonFieldText(Entry, 'source', 'NOT_VERIFIED'));
+        S := S + FactLine('    role', JsonFieldText(Entry, 'role', 'NOT_VERIFIED'));
+        S := S + FactLine('    description',
+          JsonFieldText(Entry, 'description', 'NOT_VERIFIED'));
       end;
     finally
       Names.Free;
     end;
-  end;
+  end
+  else
+    S := S + #13#10 + 'profile_details: NOT_VERIFIED' + #13#10;
 
   Result := S;
 end;
 
 function DiagnosticsPanel(Data: TJSONData): UnicodeString;
 var
-  S: UnicodeString;
+  S, LastText: UnicodeString;
   Last: TJSONData;
-  LastText: UnicodeString;
 begin
   if Data = nil then
-    Exit('Діагностика недоступна.' + #13#10);
+    Exit('Діагностика: NOT_VERIFIED' + #13#10);
 
   Last := FindData(Data, 'last_response_ms');
-  if (Last = nil) or (Last.JSONType = jtNull) then
+  if Last = nil then
+    LastText := 'NOT_VERIFIED'
+  else if Last.JSONType = jtNull then
     LastText := DashText
   else
-    LastText := IntToStr(Last.AsInteger) + ' мс';
+    LastText := FloatToStrF(Last.AsFloat, ffFixed, 10, 1) + ' мс';
 
-  S := 'Діагностика' + #13#10;
-  S := S + FactLine('Версія', JsonText(Data, 'server_version', DashText));
+  S := 'Діагностика сервера' + #13#10;
+  S := S + FactLine('Версія', JsonFieldText(Data, 'server_version', 'NOT_VERIFIED'));
   S := S + FactLine('Запитів',
-    IntToStr(JsonInt(Data, 'requests_total', 0)) + ' (збоїв: ' +
-    IntToStr(JsonInt(Data, 'requests_failed', 0)) + ')');
-  S := S + FactLine('Остання відповідь', LastText);
-  S := S + FactLine('Конфігурація', JsonText(Data, 'config_path', DashText));
+    JsonIntegerText(Data, 'requests_total') + ' (збоїв: ' +
+    JsonIntegerText(Data, 'requests_failed') + ')');
+  S := S + FactLine('Останній predict', LastText);
+  S := S + FactLine('Конфігурація',
+    JsonFieldText(Data, 'config_path', 'NOT_VERIFIED'));
   Result := S;
 end;
 

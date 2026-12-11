@@ -134,6 +134,37 @@ Backend має використовувати те саме Python-середо�
 подія. Тепер вона має власний рядок «Помилка» і показується щоразу, коли
 бекенд її надіслав.
 
+### Структура `/schema` — перевірено за джерелом
+
+`scripts/schema.py` віддає:
+
+```json
+{"questions": {
+  "domain":  {"type": "choice", "instructions": "...", "criteria": {...}},
+  "failure": {"type": "choice", "instructions": "...", "criteria": {...}}
+}}
+```
+
+**Мітки — це ключі об'єкта `criteria`**, а значення — описи. Полів
+`labels`, `options` чи `choices` у схемі немає. `tui/check_contract.py`
+падає, якщо `schema_view.pas` почне їх читати.
+
+Кількість: `domain` — 6, `failure` — 8. Контракт звіряє це з
+`DOMAIN_LABELS` і `FAILURE_LABELS` у `scripts/schema.py`.
+
+### Відкат на ASCII
+
+Один прапорець вимикає **всі** не-ASCII гліфи — і знак Vyshnia, і тире
+в панелях:
+
+```bash
+LayaTui --ascii
+set LAYATUI_ASCII=1
+```
+
+`status.AsciiOnly` і `schema_view.AsciiOnly` виставляються в
+`ParseArguments`. Відкат повний, не частковий.
+
 ### Чому підписи міток не в Pascal
 
 `domain` (6 міток) і `failure` (8 міток) живуть у `scripts/schema.py`.

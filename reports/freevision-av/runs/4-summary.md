@@ -116,3 +116,59 @@ The TUI Access Violation investigation has produced 4 detailed diagnosis reports
 
 ---
 *Рапорт завершено.* Всі завдання в межах правил виконано. Далі — очікування інструкції від reviewer через GitHub Issue #4.
+
+---
+
+## Coordinator addendum — measured root cause and verified fix (2026-12-11)
+
+The earlier conclusions in this report that the empty profile collection was the cause and that the crash required an external Pascal IDE are superseded by the following Win64 runner evidence.
+
+### Pointer probe — before the fix
+
+A diagnostic copy of the canonical source was built with FPC 3.3.1 Win64 and line information/runtime checks. The captured stderr markers were:
+
+```
+AVTRACE after FProfiles.Create ptr=21505760
+AVTRACE before inherited Init ptr=21505760
+AVTRACE after inherited Init ptr=0
+AVTRACE RebuildProfileList FProfiles ptr=0 FProfileList ptr=21506240
+AVTRACE immediately before FProfiles.Count
+EAccessViolation — exit code 217
+```
+
+This directly establishes that the derived field `FProfiles` was assigned a valid pointer, then became nil during `inherited Init`, and was dereferenced later by `RebuildProfileList`. This is not an empty-list allocation failure.
+
+### Canonical source correction
+
+Commit `507691898b6fd5d6fb715ede5aae7144ba3559b4` moves `inherited Init` to the start of `TLayaApp.Init`; all `TLayaApp` fields and owned `TStringList` instances are initialized after the inherited constructor returns.
+
+Canonical source blob: `c981121ec131eccd85cb2946db224db6c5e8633d`.
+
+### Post-fix Win64 diagnostic
+
+Workflow run `48737253401` completed successfully:
+- Linux Unicode Free Vision compilation: PASS.
+- Win64 FPC 3.3.1 canonical build and `--help`: PASS.
+- Source-level diagnostic build with `-gl -gw3 -gh -O- -Cr -Co -Ct`: PASS.
+- Offline process liveness: PASS; remained alive for 10 seconds and was stopped intentionally.
+- Captured markers after the fix:
+
+```
+AVTRACE before inherited Init ptr=0
+AVTRACE after inherited Init ptr=0
+AVTRACE after FProfiles.Create ptr=21964672
+AVTRACE RebuildProfileList FProfiles ptr=21964672 FProfileList ptr=21964992
+AVTRACE immediately before FProfiles.Count
+AVTRACE before PListBox.NewList
+AVTRACE after PListBox.NewList
+AVTRACE before FInfoView.DrawView; ptr=22108480
+AVTRACE after FInfoView.DrawView
+```
+
+The actual Win64 job is green. The log and EXE are retained as GitHub Actions artifacts for seven days.
+
+### Scope and remaining verification
+
+The startup Access Violation reproduced on the runner before the fix and no longer reproduces after the constructor-order correction. This verifies startup liveness with the backend intentionally offline. It does **not** yet certify all interactive keyboard/mouse flows, resizing, or a complete online `/load → /predict → /unload` session. Those remain separate validation items.
+
+Earlier Run #1–#3 hypotheses about `RefreshBackend`, the empty `PUnicodeStringCollection`, and the proposed guard were not root-cause fixes. Retain them as historical diagnostics, but do not repeat them as current status.

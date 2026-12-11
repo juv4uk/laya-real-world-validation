@@ -20,6 +20,11 @@ const
   cmLayaSelect = 1106;
   cmLayaCopy = 1107;
 
+  // Four Braille Pattern cells encode the 8x4 monochrome Vyshnia raster.
+  // Use the legacy ASCII mark when the terminal font lacks Braille glyphs.
+  BRAND_MARK_BRAILLE = '⢠⣔⢫⣄';
+  BRAND_MARK_ASCII = 'o-o';
+
 type
   TLayaApp = object(TApplication)
     FProfiles: TStringList;
@@ -62,6 +67,7 @@ type
 var
   ApiUrl: string;
   MyApp: TLayaApp;
+  UseAsciiBrand: Boolean;
 
 function FindData(Parent: TJSONData; const Key: string): TJSONData;
 begin
@@ -349,13 +355,19 @@ procedure TLayaApp.InitMenuBar;
 var
   R: Objects.TRect;
   Items: PMenuItem;
+  BrandLabel: UnicodeString;
 begin
   GetExtent(R);
   R.B.Y := R.A.Y + 1;
 
-  // The brand menu is the leftmost item, like the Apple menu in macOS.
-  // Keep the mark ASCII-only so it remains readable in Windows Terminal.
-  Items := NewSubMenu('o-o ~V~yshnia', hcNoContext,
+  // The brand menu remains first. Braille Patterns render the 8x4 1-bit mark;
+  // --brand-ascii / VYSHNIA_BRAND=ascii preserves a plain-text fallback.
+  if UseAsciiBrand then
+    BrandLabel := BRAND_MARK_ASCII + ' ~V~yshnia'
+  else
+    BrandLabel := BRAND_MARK_BRAILLE + ' ~V~yshnia';
+
+  Items := NewSubMenu(BrandLabel, hcNoContext,
     NewMenu(
       NewItem('~П~ро Vyshnia Terminal', '', kbNoKey, cmLayaAbout, hcNoContext,
       NewItem('~В~ихід', '', kbAltX, cmQuit, hcNoContext, nil))),
@@ -1087,6 +1099,7 @@ var
   I: Integer;
 begin
   ApiUrl := DEFAULT_API_URL;
+  UseAsciiBrand := LowerCase(GetEnvironmentVariable('VYSHNIA_BRAND')) = 'ascii';
   I := 1;
   while I <= ParamCount do
   begin
@@ -1095,9 +1108,13 @@ begin
       Inc(I);
       ApiUrl := ParamStr(I);
     end
+    else if ParamStr(I) = '--brand-ascii' then
+      UseAsciiBrand := True
+    else if ParamStr(I) = '--brand-braille' then
+      UseAsciiBrand := False
     else if ParamStr(I) = '--help' then
     begin
-      WriteLn('Usage: LayaTui [--url http://127.0.0.1:8765]');
+      WriteLn('Usage: LayaTui [--url http://127.0.0.1:8765] [--brand-ascii|--brand-braille]');
       Halt(0);
     end;
     Inc(I);

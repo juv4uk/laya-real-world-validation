@@ -16,6 +16,28 @@ implementation
 uses
   Objects, UViews, UDialogs, UMenus, Classes, SysUtils;
 
+function JsonField(Parent: TJSONData; const Key: string): TJSONData;
+begin
+  Result := nil;
+  if (Parent <> nil) and (Parent.JSONType = jtObject) then
+    Result := TJSONObject(Parent).Find(Key);
+end;
+
+function JsonText(Parent: TJSONData; const Key: string;
+  const DefaultValue: UnicodeString): UnicodeString;
+var
+  Value: TJSONData;
+begin
+  Value := JsonField(Parent, Key);
+  if Value = nil then
+    Exit(DefaultValue);
+  if Value.JSONType = jtNull then
+    Exit(DefaultValue);
+  if Value.JSONType = jtString then
+    Exit(UnicodeString(Value.AsString));
+  Result := UnicodeString(Value.AsJSON);
+end;
+
 procedure AddWrapped(Lines: TStrings; const Value: UnicodeString;
   Width: Integer; const Prefix: UnicodeString);
 var

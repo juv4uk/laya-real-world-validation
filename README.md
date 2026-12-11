@@ -180,3 +180,11 @@ HTTP-сервер не має автентифікації, тому відда�
 - Locked test не використовується для підбору.
 - Реальні інциденти й prediction outputs залишаються локальними.
 - Fixture self-test — доказ працездатності інструментів, не доказ якості Laya.
+
+## 9. Ручне CPU-навчання через GitHub Actions
+
+Додано окремий workflow для контрольованого head-only експерименту: [docs/GITHUB_ACTIONS_TRAINING.md](docs/GITHUB_ACTIONS_TRAINING.md).
+
+Основний runner — стандартний GitHub-hosted `ubuntu-latest` без CUDA. Це відповідає нашому режиму `--freeze-encoder`: навчається лише decision head, encoder виконує CPU forward pass. Перший повний run виміряє фактичний час та RAM.
+
+Workflow запускається тільки вручну з master, за замовчуванням виконує dry-run і вимагає окремого підтвердження перед навчанням на синтетичних даних. Для збереження результату hosted runner потрібен окремий opt-in на приватний Actions artifact зі строком зберігання 7 днів. Реальні інциденти та locked split-и workflow не читає й не завантажує.

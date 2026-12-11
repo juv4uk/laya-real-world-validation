@@ -179,3 +179,37 @@ assert "status.AsciiOnly" in tui and "schema_view.AsciiOnly" in tui, (
 )
 
 print("TUI completeness contract: OK")
+
+
+# --- the status panel must not clip ----------------------------------------
+# The panel band is five rows (y=3..8), while UpdateInfo emits the base facts
+# plus HealthPanel and SchemaPanel. A PStaticText would silently hide most of
+# them, which defeats the whole point of surfacing /health.
+import re as _re
+
+assert "FInfoView: PListBox;" in tui, (
+    "the status panel must be a PListBox: static text clips the health fields"
+)
+assert "FInfoView: PStaticText;" not in tui, "the status panel must not be static text"
+assert "FInfoView^.NewList(" in tui, "the panel must be refilled as a list"
+
+_band = _re.search(r"R\.Assign\(30, 3, ContentRight - 1, (\d+)\)", tui)
+assert _band, "the status panel rectangle must be discoverable"
+_rows = int(_band.group(1)) - 3
+
+_update = tui.split("procedure TLayaApp.UpdateInfo;", 1)[1].split(
+    "procedure TLayaApp.UpdateQueryView;", 1
+)[0]
+# The panel text is assembled from several sources; anything beyond the band
+# height only reaches the user because the view scrolls.
+assert "FHealthPanel" in _update and "FSchemaPanel" in _update, (
+    "UpdateInfo must still append the health and schema panels"
+)
+assert _rows <= 5, f"unexpected panel band height: {_rows}"
+
+# FHealthHasError used to be assigned and never read, so load_error was never
+# actually emphasised. It must drive something now.
+assert tui.count("FHealthHasError") >= 3, (
+    "FHealthHasError must be read, not only assigned"
+)
+assert "FocusItemNum" in _update, "the error line must be brought into view"

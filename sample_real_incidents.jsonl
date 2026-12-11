@@ -1,0 +1,95 @@
+{
+  "incident_id": "FX-001",
+  "family_id": "fk-build-failure",
+  "record_origin": "real_incident",
+  "source_system": "Lazarus",
+  "source_version": "3.6",
+  "language": "uk",
+  "state": "Під час компіляції виникає помилка E2003 Identifier not found; EXE не створюється. Помилка не виправлена.",
+  "evidence": [
+    "E2003 Identifier not found",
+    "Build stopped before linking",
+    "No EXE produced"
+  ],
+  "annotator_id": "annotator-1",
+  "annotations": [
+    {
+      "annotator_id": "annotator-1",
+      "annotated_at": "2026-01-15T10:00:00Z",
+      "domain": "build_toolchain",
+      "failure": "build_failure",
+      "multi_cause": false,
+      "insufficient_info": false,
+      "symptom_vs_root_cause": "root_cause",
+      "confidence": 0.92,
+      "notes": "Помилка компіляції зникає після оновлення пакетів"
+    }
+  ],
+  "status": "adjudicated",
+  "domain": "build_toolchain",
+  "failure": "build_failure",
+  "annotation_notes": "Інцидент зібрано з звіту про помилки компіляції",
+  "adjudication": {
+    "adjudicator_id": "adjudicator-1",
+    "adjudicated_at": "2026-01-15T10:30:00Z",
+    "domain": "build_toolchain",
+    "failure": "build_failure",
+    "multi_cause": false,
+    "insufficient_info": false,
+    "symptom_vs_root_cause": "root_cause",
+    "rationale": "Збіг з даними annotator-1",
+    "annotation_refs": [
+      "annotator-1"
+    ]
+  },
+  "excluded_reason": null,
+  "redaction": {
+    "status": "clean",
+    "reviewed_by": "redact-or",
+    "reviewed_at": "2026-01-15T11:00:00Z",
+    "findings": []
+  },
+  "incident_created_at": "2026-01-10T09:00:00Z",
+  "ingested_at": "2026-01-15T11:30:00Z"
+}
+{
+  "incident_id": "FX-002",
+  "family_id": "fk-init-failure",
+  "record_origin": "real_incident",
+  "source_system": "FPC",
+  "source_version": "1.2",
+  "language": "uk-en",
+  "state": "Програма запускається, але під час читання config file виникає exception, і initialization не завершується до відкриття головного вікна.",
+  "evidence": [
+    "config file parsing error",
+    "main window never opened"
+  ],
+  "annotator_id": "annotator-2",
+  "annotations": [
+    {
+      "annotator_id": "annotator-2",
+      "annotated_at": "2026-01-20T14:00:00Z",
+      "domain": "application_logic",
+      "failure": "initialization_failure",
+      "multi_cause": true,
+      "insufficient_info": false,
+      "symptom_vs_root_cause": "mixed",
+      "confidence": 0.78,
+      "notes": "Підозрюємо конфлікт версій конфігурації"
+    }
+  ],
+  "status": "disagreement",
+  "domain": "application_logic",
+  "failure": "initialization_failure",
+  "annotation_notes": "Треба налагоджити до adjudication",
+  "adjudication": null,
+  "excluded_reason": null,
+  "redaction": {
+    "status": "clean",
+    "reviewed_by": "redact-or",
+    "reviewed_at": "2026-01-20T15:00:00Z",
+    "findings": []
+  },
+  "incident_created_at": "2026-01-18T11:00:00Z",
+  "ingested_at": "2026-01-20T16:00:00Z"
+}

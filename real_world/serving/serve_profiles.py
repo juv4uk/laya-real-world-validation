@@ -23,6 +23,7 @@ import ipaddress
 import json
 import sys
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Dict, Mapping, Optional
@@ -74,7 +75,7 @@ def build_profile_details(specs: Mapping[str, Mapping[str, Any]]
         details[str(name)] = {
             "role": spec.get("role"),
             "description": spec.get("description"),
-            "enabled": bool(spec.get("enabled", True)),
+            "enabled": spec.get("enabled"),
             "source": spec.get("source"),
         }
     return details
@@ -104,6 +105,9 @@ class ProfileService:
         self.device = str(device_override or router_cfg.get("device", "cuda"))
         self.profile_names = sorted(enabled)
         self.profile_specs = enabled
+        # Keep every configured profile for read-only status metadata. Router
+        # registration and inference still use only the enabled subset above.
+        self.all_profile_specs = profiles
         self.questions = _load_questions()
         self.auto_task_detection = bool(router_cfg.get("auto_task_detection", False))
         self.router = Router(
@@ -149,7 +153,7 @@ class ProfileService:
                 # Метадані профілів уже є в profiles.yaml, але назовні не
                 # потрапляли. Це ЧИТАННЯ наявної конфігурації: inference,
                 # ваги й Router не змінюються.
-                "profile_details": build_profile_details(self.profile_specs),
+                "profile_details": build_profile_details(self.all_profile_specs),
                 "auto_task_detection": self.auto_task_detection,
                 # Діагностика. Це стан сервера, а не моделі: лічильники
                 # рахують запити й не торкаються inference.
@@ -159,6 +163,14 @@ class ProfileService:
                 "last_response_ms": self.last_response_ms,
                 "config_path": self.config_path,
             }
+
+    def record_response(self, code: int, elapsed_ms: int) -> None:
+        """Record one completed HTTP response without touching inference state."""
+        with self.lock:
+            self.requests_total += 1
+            if code >= 400:
+                self.requests_failed += 1
+            self.last_response_ms = max(0, int(elapsed_ms))
 
     def schema(self) -> Dict[str, Any]:
         return {"questions": _jsonable(self.questions)}
@@ -226,17 +238,16 @@ def make_handler(service: ProfileService):
             sys.stderr.write("%s - %s\n" % (self.address_string(), fmt % args))
 
         def _send(self, code: int, payload: Mapping[str, Any]) -> None:
-            # Лічильники живуть тут, у єдиній точці відповіді, тому
-            # не залежать від того, який маршрут відпрацював.
-            service.requests_total += 1
-            if code >= 400:
-                service.requests_failed += 1
             body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
             self.send_response(code)
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
+            started = getattr(self, "_request_started_at", None)
+            if started is not None:
+                elapsed_ms = int((time.perf_counter() - started) * 1000)
+                service.record_response(code, elapsed_ms)
 
         def _read(self) -> Dict[str, Any]:
             length = int(self.headers.get("Content-Length", "0"))
@@ -248,6 +259,7 @@ def make_handler(service: ProfileService):
             return value
 
         def do_GET(self) -> None:
+            self._request_started_at = time.perf_counter()
             try:
                 if self.path == "/health":
                     self._send(200, service.health())
@@ -259,6 +271,7 @@ def make_handler(service: ProfileService):
                 self._send(500, {"error": str(exc)})
 
         def do_POST(self) -> None:
+            self._request_started_at = time.perf_counter()
             try:
                 payload = self._read()
                 if self.path == "/load":
@@ -298,7 +311,8 @@ def main() -> int:
             raise SystemExit("host must be localhost or a loopback IP address") from exc
 
     config = load_yaml(args.profiles)
-    service = ProfileService(config, device_override=args.device, config_path=args.profiles,
+    config_path = str(Path(args.profiles).expanduser().resolve())
+    service = ProfileService(config, device_override=args.device, config_path=config_path,
                               auto_load_default=False if args.health_only else None)
     if args.health_only:
         print(json.dumps(service.health(), ensure_ascii=False, indent=2))

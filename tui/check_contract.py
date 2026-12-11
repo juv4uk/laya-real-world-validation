@@ -209,6 +209,8 @@ assert "FLastFailureLabel" in tui
 assert "FLastDomainLabel := JsonText(FindData(Answers, 'domain'), 'choice', '')" in tui
 assert "FLastFailureLabel := JsonText(FindData(Answers, 'failure'), 'choice', '')" in tui
 assert "SchemaPanel(Data, FLastDomainLabel, FLastFailureLabel)" in tui
+assert "FLastDomainLabel := JsonText(FindData(Answers, 'domain'), 'choice', '')" in tui
+assert "FLastFailureLabel := JsonText(FindData(Answers, 'failure'), 'choice', '')" in tui
 
 # 14. load_error is pinned to the main view until /health clears it.
 assert "if FHealthHasError then" in tui and "FLoadError" in tui

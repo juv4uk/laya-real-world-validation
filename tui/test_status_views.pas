@@ -62,10 +62,18 @@ begin
     try
       Require(Pos('fixture_network', SchemaLines.Text) > 0, 'schema label missing');
       Require(Pos('Network description', SchemaLines.Text) > 0, 'schema description missing');
-      Require(Pos('[ОБРАНО] fixture_network', SchemaLines.Text) > 0,
-        'domain choice is not highlighted');
-      Require(Pos('[ОБРАНО] fixture_runtime', SchemaLines.Text) > 0,
-        'failure choice is not highlighted');
+      if Pos(UTF8Encode('[ОБРАНО] fixture_network'), SchemaLines.Text) = 0 then
+      begin
+        WriteLn(StdErr, 'Schema fixture output:');
+        WriteLn(StdErr, SchemaLines.Text);
+        Require(False, 'domain choice is not highlighted');
+      end;
+      if Pos(UTF8Encode('[ОБРАНО] fixture_runtime'), SchemaLines.Text) = 0 then
+      begin
+        WriteLn(StdErr, 'Schema fixture output:');
+        WriteLn(StdErr, SchemaLines.Text);
+        Require(False, 'failure choice is not highlighted');
+      end;
     finally
       SchemaLines.Free;
     end;

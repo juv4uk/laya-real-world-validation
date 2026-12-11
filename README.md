@@ -1,243 +1,182 @@
-# Laya 0.6.0 — training artifact + real-world validation scaffold
+# Laya 0.6.0 — перевірка технічної діагностики на реальних інцидентах
 
-This repository contains two distinct things:
+Цей репозиторій містить два окремі результати:
 
-1. A **completed, scoped research fine-tune** of Laya `multilingual` for Ukrainian/English
-   technical incidents: `artifacts/laya-multilingual-uk-tech-v1` (seed 42) with a seed-43
-   control. See [`TRAINING_REPORT.md`](TRAINING_REPORT.md).
-2. A **real-world validation scaffold** that collects, annotates, splits, calibrates and
-   evaluates real incidents *without training or changing any weights*. See
-   [`REAL_WORLD_VALIDATION_PLAN.md`](REAL_WORLD_VALIDATION_PLAN.md).
+1. Дослідницький head-only fine-tuning мультимовної Laya для українських та англомовних технічних інцидентів: папка artifacts/laya-multilingual-uk-tech-v1 (seed 42) і контроль seed 43. Звіт: TRAINING_REPORT.md.
+2. Локальний каркас **Real-World Validation** для збору, розмітки, розділення, калібрування та чесного оцінювання реальних інцидентів без перенавчання або зміни ваг. План: REAL_WORLD_VALIDATION_PLAN.md.
 
-The stock `multilingual` checkpoint remains the general default and is untouched. The
-fine-tune is registered only under a distinct profile name.
+Оригінальна модель multilingual залишається загальним профілем за замовчуванням. Fine-tune має окреме ім'я laya-uk-tech-v1 і вузьку область застосування: тільки питання domain та failure.
 
-> **Current status:** there are **no real incidents yet**. `real_world/train.jsonl`,
-> `validation.jsonl`, `calibration.jsonl` and `locked_test.jsonl` are intentionally
-> empty. Every fixture result below is an *infrastructure* result, not model quality.
+> **Поточний стан:** реальних інцидентів ще немає. Split-файли не зберігаються в Git: `rw_split.py` створить `real_world/train.jsonl`, `validation.jsonl`, `calibration.jsonl` і `locked_test.jsonl` локально після появи adjudicated real incidents. Ці шляхи ігноруються Git, щоб не публікувати приватні журнали. Усі fixture-перевірки тестують інфраструктуру, а не якість моделі.
 
-## Environment
+## Мови документації
 
-Only use the project virtual environment; do not modify global Python/CUDA or
-`site-packages`.
+Цей файл — основний README українською. Англійська копія: README.en.md.
 
-```powershell
-.\.venv-cu126\Scripts\python.exe --version
-.\.venv-cu126\Scripts\python.exe -c "import torch; print(torch.__version__, torch.cuda.is_available())"
-```
+## Ліцензія та походження
 
-## 1. Run the whole fixture self-test (no GPU, no model)
+Власні оригінальні матеріали проєкту поширюються за **ВОЛЬНІСТЬ** — див. LICENSE. Код Laya та її upstream-модельні ваги мають окремі умови **Apache-2.0**; вони не relicensed кореневим файлом. Деталі й копії: THIRD_PARTY_NOTICES.md, LICENSES/Apache-2.0.txt та LICENSES/MIT-mmBERT.txt.
 
-This generates artificial fixtures, splits them, locks a manifest, runs agreement,
-calibration, abstention, cost, comparison and gate evaluation, and asserts the wiring.
-It never writes into the real split files.
+## Середовище
 
-```powershell
-.\.venv-cu126\Scripts\python.exe real_world\tools\rw_selftest.py
-```
+Використовуй тільки локальне середовище проєкту. Не змінюй системний Python, глобальний CUDA або site-packages.
 
-Expected: `SELFTEST PASS: all tools wired; results are fixture-only, not model quality.`
+    .\.venv-cu126\Scripts\python.exe --version
+    .\.venv-cu126\Scripts\python.exe -c "import torch; print(torch.__version__, torch.cuda.is_available())"
 
-## 2. Validate incident JSONL (real intake)
+Очікувана конфігурація робочої машини: Python 3.12, Laya 0.6.0, PyTorch 2.14.1+cu126, CUDA 12.6 та GTX 1050 Ti. Скрипти інфраструктурного self-test не потребують GPU або checkpoint.
 
-```powershell
-# Schema + redaction checks. --real-only rejects synthetic_fixture rows.
-.\.venv-cu126\Scripts\python.exe real_world\tools\rw_validate.py `
-    --file real_world\intake.jsonl --real-only
+## 1. Fixture self-test
 
-# Alongside a manifest: family/state disjointness and file hashes.
-.\.venv-cu126\Scripts\python.exe real_world\tools\rw_validate.py `
-    --file real_world\train.jsonl `
-    --file real_world\validation.jsonl `
-    --file real_world\calibration.jsonl `
-    --file real_world\locked_test.jsonl `
-    --require-adjudicated --real-only --manifest real_world\split_manifest.json
-```
+Перевіряє схему, redaction, сімейне розбиття, manifest, agreement, calibration, окремі abstention-пороги, cost, paired comparison та gates на штучних fixture-даних.
 
-Schema: `real_world/schema/incident.schema.json`. Templates:
-`real_world/schema/templates/`. Guide: `real_world/ANNOTATION_GUIDE.md`.
+    .\.venv-cu126\Scripts\python.exe real_world\tools\rw_selftest.py
 
-## 3. Create and lock the split
+Очікуваний фінал:
 
-```powershell
-# Real data only. Refuses to overwrite an existing locked manifest without --force.
-.\.venv-cu126\Scripts\python.exe real_world\tools\rw_split.py `
-    --source real_world\intake.jsonl --out-dir real_world --require-real
+    SELFTEST PASS: all tools wired; results are fixture-only, not model quality.
 
-.\.venv-cu126\Scripts\python.exe real_world\tools\rw_manifest.py `
-    --verify --out-dir real_world
-```
+Self-test не записує дані до реальних split-файлів. Самі `train.jsonl`, `validation.jsonl`, `calibration.jsonl` і `locked_test.jsonl` створюються локально після появи реальних інцидентів та ігноруються Git, щоб випадково не опублікувати приватні журнали чи персональні дані.
 
-The manifest stores protocol version, split seed, per-file SHA-256, family→split
-assignment, incident timestamps and state hashes. `legacy_locked.jsonl` is a separate
-immutable snapshot (`legacy_locked.sha256`, `legacy_locked.meta.json`) and never enters
-the incident splits.
+## 2. Збір і розмітка інцидентів
 
-Standalone leakage report (useful if splits were assembled by hand):
+Спочатку прочитай real_world/ANNOTATION_GUIDE.md та JSON Schema real_world/schema/incident.schema.json.
 
-```powershell
-.\.venv-cu126\Scripts\python.exe real_world\tools\rw_leakage.py --split-dir real_world
-```
+Для кожного реального інциденту зберігай:
+- стабільні incident_id та family_id;
+- систему-джерело й конкретну версію;
+- мову uk, uk-en або en;
+- опис state та redacted evidence;
+- дві незалежні анотації;
+- явну adjudication з письмовим обґрунтуванням.
 
-Fixture variant (writes under `real_world/fixtures/split/`):
+Не копіюй у датасет токени, паролі, email, домашні шляхи чи інші приватні дані. Не завантажуй реальні інциденти до зовнішніх сервісів.
 
-```powershell
-.\.venv-cu126\Scripts\python.exe real_world\tools\rw_split.py `
-    --source real_world\fixtures\demo_incidents.jsonl `
-    --out-dir real_world\fixtures\split --allow-fixtures --allow-unresolved --force
-```
+Перевір intake:
 
-## 4. Inter-annotator agreement
+    .\.venv-cu126\Scripts\python.exe real_world\tools\rw_validate.py --file real_world\intake.jsonl --real-only
 
-```powershell
-.\.venv-cu126\Scripts\python.exe real_world\tools\rw_agreement.py `
-    --file real_world\intake.jsonl --json-out real_world\reports\agreement.json
-```
+Нерозв'язані розбіжності не переходять до оцінювання. Вони залишаються в disagreement або pending, поки не буде окремого adjudication.
 
-Reports pairwise Cohen's kappa, nominal Krippendorff's alpha, label-set Jaccard
-agreement, disagreement counts, adjudication match rates, and the ambiguity audit.
+## 3. Сімейне розбиття та locked manifest
 
-## 5. Calibration (fit on calibration only)
+    .\.venv-cu126\Scripts\python.exe real_world\tools\rw_split.py --source real_world\intake.jsonl --out-dir real_world --require-real
 
-The input is one prediction row per incident per profile with `expected`, `pred`,
-`probabilities`, `raw_answer_confidence`, optional `logits`, plus `language` and
-`signals` (see `real_world/tools/rw_calibration.py`).
+    .\.venv-cu126\Scripts\python.exe real_world\tools\rw_manifest.py --verify --out-dir real_world
 
-```powershell
-# Fit per-task temperatures on the calibration split.
-.\.venv-cu126\Scripts\python.exe real_world\tools\rw_calibration.py fit `
-    --predictions real_world\predictions\multilingual.calibration.jsonl `
-    --out real_world\calibration\multilingual.calibration_profile.json
+Розбиття відбувається цілими family_id і в часовому порядку UTC. Сімейства з однаковим часом упорядковуються за фіксованим seed. Manifest фіксує хеші файлів, розподіл сімейств та часи інцидентів.
 
-# Apply to calibration itself (for the abstention fit) and to the locked test.
-.\.venv-cu126\Scripts\python.exe real_world\tools\rw_calibration.py apply `
-    --predictions real_world\predictions\multilingual.calibration.jsonl `
-    --profile real_world\calibration\multilingual.calibration_profile.json `
-    --out real_world\predictions\multilingual.calibration.calibrated.jsonl `
-    --report real_world\reports\multilingual.calibration.calibration.json
+Після блокування locked test не використовуй для підбору порогів, температур, категорій або конфігурації. Будь-яка зміна протоколу потребує нової версії та нового manifest.
 
-.\.venv-cu126\Scripts\python.exe real_world\tools\rw_calibration.py apply `
-    --predictions real_world\predictions\multilingual.locked_test.jsonl `
-    --profile real_world\calibration\multilingual.calibration_profile.json `
-    --out real_world\predictions\multilingual.locked_test.calibrated.jsonl `
-    --report real_world\reports\multilingual.locked_test.calibration.json
-```
+Окремий locked legacy-зріз не входить до real-incident split.
 
-Reports ECE, Brier, NLL, calibration curves, confident errors, and family-level bootstrap
-CIs for both metrics and paired calibrated-minus-raw differences. Raw probabilities and
-logits stay in the output.
+## 4. Генерація прогнозів двома профілями
 
-Repeat with `--predictions ...\laya-uk-tech-v1...` for the fine-tune.
+Генератор перевіряє locked manifest і hash конкретного split-файла. Він запускає один вибраний профіль і формує JSONL без копіювання тексту інциденту до prediction-файлу.
 
-## 6. Abstention (fit on calibration, apply to locked test)
+Stock multilingual:
 
-```powershell
-.\.venv-cu126\Scripts\python.exe real_world\tools\rw_abstain.py fit `
-    --predictions real_world\predictions\multilingual.calibration.calibrated.jsonl `
-    --target-error 0.10 --min-coverage 0.40 `
-    --out real_world\calibration\multilingual.abstention.json
+    .\.venv-cu126\Scripts\python.exe real_world\tools\rw_predict.py --profile multilingual --split calibration --input real_world\calibration.jsonl --manifest real_world\split_manifest.json --out real_world\predictions\multilingual.calibration.jsonl
 
-.\.venv-cu126\Scripts\python.exe real_world\tools\rw_abstain.py apply `
-    --predictions real_world\predictions\multilingual.locked_test.calibrated.jsonl `
-    --policy real_world\calibration\multilingual.abstention.json `
-    --report real_world\reports\multilingual.locked_test.abstention.json
-```
+Спеціалізований fine-tune:
 
-Outcomes: `accepted`, `needs_review`, `insufficient_information`, `multiple_causes`,
-`conflicting_predictions`. The policy is frozen after fitting; the locked test only
-measures coverage, selective accuracy, selective risk, accepted errors and review count.
+    .\.venv-cu126\Scripts\python.exe real_world\tools\rw_predict.py --profile laya-uk-tech-v1 --split calibration --input real_world\calibration.jsonl --manifest real_world\split_manifest.json --out real_world\predictions\laya-uk-tech-v1.calibration.jsonl
 
-## 7. Cost-sensitive evaluation
+Повтори окремо для train, validation, calibration та locked_test, з правильними вхідними файлами й вихідними назвами.
 
-```powershell
-.\.venv-cu126\Scripts\python.exe real_world\tools\rw_cost.py `
-    --predictions real_world\predictions\multilingual.locked_test.calibrated.jsonl `
-    --policy real_world\calibration\multilingual.abstention.json `
-    --costs validation\cost_matrix.yaml `
-    --report real_world\reports\multilingual.locked_test.cost.json
-```
+Gold multi_cause та insufficient_info з анотації не передаються в inference signals. Це запобігає витоку міток у політику abstention. Кількість наявних redacted evidence fragments фіксується як спостережуваний сигнал.
 
-Reports total cost, cost per incident, confident-error count/rate, unnecessary-review
-rate, and missed critical errors separately from accuracy/macro-F1.
+## 5. Калібрування — окремо для кожної задачі
 
-## 8. Paired family bootstrap + gates
+domain і failure отримують незалежні post-hoc temperature profiles. Сирові probability та confidence залишаються недоторканими.
 
-```powershell
-.\.venv-cu126\Scripts\python.exe real_world\tools\rw_compare.py `
-    --base real_world\predictions\multilingual.locked_test.calibrated.jsonl `
-    --fine real_world\predictions\laya-uk-tech-v1.locked_test.calibrated.jsonl `
-    --base-policy real_world\calibration\multilingual.abstention.json `
-    --fine-policy real_world\calibration\laya-uk-tech-v1.abstention.json `
-    --costs validation\cost_matrix.yaml `
-    --report real_world\reports\compare.locked_test.json
+    .\.venv-cu126\Scripts\python.exe real_world\tools\rw_calibration.py fit --predictions real_world\predictions\multilingual.calibration.jsonl --out real_world\calibration\multilingual.calibration_profile.json
 
-.\.venv-cu126\Scripts\python.exe real_world\tools\rw_gates.py `
-    --gates validation\preregistered_gates.yaml `
-    --compare real_world\reports\compare.locked_test.json `
-    --base-cost real_world\reports\multilingual.locked_test.cost.json `
-    --fine-cost real_world\reports\laya-uk-tech-v1.locked_test.cost.json `
-    --base-abstention real_world\reports\multilingual.locked_test.abstention.json `
-    --fine-abstention real_world\reports\laya-uk-tech-v1.locked_test.abstention.json `
-    --legacy real_world\reports\legacy.locked_test.json `
-    --manifest real_world\split_manifest.json `
-    --report real_world\reports\gates.locked_test.json
-```
+    .\.venv-cu126\Scripts\python.exe real_world\tools\rw_calibration.py apply --predictions real_world\predictions\multilingual.calibration.jsonl --profile real_world\calibration\multilingual.calibration_profile.json --out real_world\predictions\multilingual.calibration.calibrated.jsonl --report real_world\reports\multilingual.calibration.calibration.json
 
-Gates return `pass`, `fail`, or `not_evaluated`. Fill the manifest hash in
-`validation/preregistered_gates.yaml` at lock time; changing any threshold is a new
-protocol version.
+Застосування до locked test дозволене тільки після фіксації calibration profile. Заборонено підбирати температуру за результатами locked test.
 
-## 9. Serve profiles and benchmark (GPU, real checkpoints)
+## 6. Abstention із незалежними порогами
 
-```powershell
-# Health check: registration only; nothing is loaded yet.
-.\.venv-cu126\Scripts\python.exe real_world\serving\serve_profiles.py --health-only
+Поріг confidence підбирається незалежно для domain та failure лише на calibration:
 
-# Local JSON service on 127.0.0.1; max_loaded=1, distinct profile names.
-.\.venv-cu126\Scripts\python.exe real_world\serving\serve_profiles.py `
-    --profiles real_world\serving\profiles.yaml --host 127.0.0.1 --port 8765
+    .\.venv-cu126\Scripts\python.exe real_world\tools\rw_abstain.py fit --predictions real_world\predictions\multilingual.calibration.calibrated.jsonl --target-error 0.10 --min-coverage 0.40 --out real_world\calibration\multilingual.abstention.json
 
-# Latency / VRAM / swap benchmark. Run on the GPU host, separately from fixture checks.
-.\.venv-cu126\Scripts\python.exe real_world\serving\bench_profiles.py `
-    --profiles real_world\serving\profiles.yaml --repeats 20 `
-    --out real_world\reports\serving_benchmark.json
-```
+    .\.venv-cu126\Scripts\python.exe real_world\tools\rw_abstain.py apply --predictions real_world\predictions\multilingual.locked_test.calibrated.jsonl --policy real_world\calibration\multilingual.abstention.json --report real_world\reports\multilingual.locked_test.abstention.json
 
-The service registers `multilingual`, `laya-uk-tech-v1` and (disabled by default)
-`laya-uk-tech-v1-seed43`. Registering does not load. With `max_loaded=1` only one agent
-is resident; run two services/processes if both must be reachable simultaneously, and
-budget the memory explicitly.
+Можна задати окремі цільові ризики та coverage:
 
-## Files
+    --domain-target-error 0.10 --failure-target-error 0.08
+    --domain-min-coverage 0.40 --failure-min-coverage 0.35
 
-```
-REAL_WORLD_VALIDATION_PLAN.md      full protocol and rationale
-TRAINING_REPORT.md                 completed fine-tune report
-real_world/
-  ANNOTATION_GUIDE.md              labelling rules and distinctions
-  schema/incident.schema.json      incident JSON Schema
-  schema/templates/                one valid example per status
-  tools/rw_*.py                    validation, split, manifest, agreement, calibration,
-                                   abstention, cost, compare, gates, self-test
-  serving/profiles.yaml            distinct profiles, max_loaded=1
-  serving/serve_profiles.py        local JSON service
-  serving/bench_profiles.py        latency / VRAM / swap benchmark
-  fixtures/                        ARTIFICIAL data for infrastructure tests only
-  legacy_locked.jsonl              immutable legacy-schema regression slice
-  train.jsonl validation.jsonl calibration.jsonl locked_test.jsonl
-                                   intentionally empty until real incidents exist
-validation/
-  preregistered_gates.yaml         frozen gates
-  cost_matrix.yaml                 explicit cost weights
-```
+Результати: accepted, needs_review, insufficient_information, multiple_causes, conflicting_predictions.
 
-## Rules that the tooling enforces
+Відсутні evidence metadata блокують прийняття рішення. Велика ймовірність другого класу сама по собі не означає кілька причин. Підозра на multi-cause має походити з окремого доступного intake signal або явної мітки unknown_or_multiple, а не з gold annotation.
 
-* No family or identical state text crosses splits.
-* The manifest hashes the splits and the manifest has itself a sidecar hash.
-* Real split files reject `synthetic_fixture` rows.
-* Disagreements are never auto-merged; adjudication is explicit.
-* Calibration and abstention are fitted on calibration only.
-* The locked test is not used for category/threshold/temperature/configuration selection.
-* The legacy regression slice is separate from the real incident splits.
-* `unknown_or_multiple` is an abstention label, not forced classification.
+## 7. Cost-sensitive evaluation і gates
+
+    .\.venv-cu126\Scripts\python.exe real_world\tools\rw_cost.py --predictions real_world\predictions\multilingual.locked_test.calibrated.jsonl --policy real_world\calibration\multilingual.abstention.json --costs validation\cost_matrix.yaml --report real_world\reports\multilingual.locked_test.cost.json
+
+Для фінальних gates потрібні:
+- locked manifest із наявним sidecar SHA-256;
+- точний manifest hash, зафіксований у validation/preregistered_gates.yaml;
+- звіти обох профілів;
+- окремий legacy locked report.
+
+Якщо manifest hash порожній або дорівнює TO_BE_FILLED_AT_LOCK_TIME, gate evaluation завершується помилкою. Параметр --fixture-mode призначений лише для self-test штучного набору.
+
+## 8. Два профілі на 4 ГБ VRAM
+
+Конфігурація real_world/serving/profiles.yaml реєструє:
+- multilingual — загальний профіль;
+- laya-uk-tech-v1 — вузький спеціалізований профіль;
+- laya-uk-tech-v1-seed43 — вимкнений контрольний профіль.
+
+Використовується max_loaded=1: реєстрація не означає одночасне резидентне завантаження. Профіль слід обрати до завантаження. Якщо обидва профілі потрібні одночасно, це окремі процеси/сервіси з окремим VRAM-бюджетом — одна карта 4 ГБ не гарантує, що вони помістяться разом.
+
+    .\.venv-cu126\Scripts\python.exe real_world\serving\serve_profiles.py --health-only
+
+HTTP API доступний тільки на loopback:
+
+    .\.venv-cu126\Scripts\python.exe real_world\serving\serve_profiles.py --profiles real_world\serving\profiles.yaml --host 127.0.0.1 --port 8765
+
+Cold load, warm-up, p50/p95, VRAM та swap A→B→A:
+
+    .\.venv-cu126\Scripts\python.exe real_world\serving\bench_profiles.py --profiles real_world\serving\profiles.yaml --repeats 20 --out real_world\reports\serving_benchmark.json
+
+HTTP-сервер не має автентифікації, тому віддалений bind навмисно заборонений.
+
+## Структура
+
+    REAL_WORLD_VALIDATION_PLAN.md
+    TRAINING_REPORT.md
+    THIRD_PARTY_NOTICES.md
+    LICENSE
+    LICENSES/Apache-2.0.txt
+    real_world/
+      ANNOTATION_GUIDE.md
+      schema/incident.schema.json
+      schema/templates/
+      tools/rw_*.py
+      tools/rw_predict.py
+      serving/
+      fixtures/                 # тільки штучні fixture
+      train.jsonl
+      validation.jsonl
+      calibration.jsonl
+      locked_test.jsonl         # порожній до появи реальних інцидентів
+    validation/
+      preregistered_gates.yaml
+      cost_matrix.yaml
+
+## Правила незмінності
+
+- Stock multilingual не перезаписується.
+- Fine-tune ніколи не реєструється під ім'ям multilingual.
+- Немає навчання або зміни ваг у Real-World Validation.
+- Синтетичні fixture не потрапляють до реальних split.
+- Незалежні анотації не зливаються автоматично.
+- Calibration та abstention налаштовуються тільки на calibration.
+- Locked test не використовується для підбору.
+- Реальні інциденти й prediction outputs залишаються локальними.
+- Fixture self-test — доказ працездатності інструментів, не доказ якості Laya.

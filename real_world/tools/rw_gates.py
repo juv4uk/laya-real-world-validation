@@ -27,6 +27,7 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from rw_common import PROTOCOL_VERSION, load_yaml, sha256_file, write_json  # noqa: E402
+from rw_manifest import verify_manifest  # noqa: E402
 
 TASKS = ("domain", "failure")
 
@@ -201,7 +202,8 @@ def main() -> int:
     ap.add_argument("--base-abstention", default=None)
     ap.add_argument("--fine-abstention", default=None)
     ap.add_argument("--legacy", default=None)
-    ap.add_argument("--manifest", default=None)
+    ap.add_argument("--manifest", required=True)
+    ap.add_argument("--fixture-mode", action="store_true", help="permit synthetic fixture manifests for self-test only")
     ap.add_argument("--report", default=None)
     args = ap.parse_args()
 
@@ -219,17 +221,28 @@ def main() -> int:
     }
     result = evaluate_gates(gates, **reports)
     result["gates_sha256"] = sha256_file(args.gates)
-    if args.manifest:
-        with open(args.manifest, encoding="utf-8") as f:
-            manifest = json.load(f)
-        result["manifest_sha256"] = sha256_file(args.manifest)
-        result["manifest_protocol_version"] = manifest.get("protocol_version")
-        expected = gates["preregistration"].get("locked_manifest_sha256")
-        if expected and expected != "TO_BE_FILLED_AT_LOCK_TIME" and expected != result["manifest_sha256"]:
-            result["overall_status"] = "fail"
-            result["manifest_mismatch"] = {
-                "expected": expected, "actual": result["manifest_sha256"],
-            }
+    if gates["preregistration"].get("frozen") is not True:
+        raise SystemExit("preregistered gates must be frozen")
+    manifest_status: Dict[str, Any]
+    try:
+        expected = str(gates["preregistration"].get("locked_manifest_sha256", ""))
+        if not expected or expected == "TO_BE_FILLED_AT_LOCK_TIME":
+            raise ValueError("locked_manifest_sha256 must be frozen before gate evaluation")
+        manifest_check = verify_manifest(
+            str(Path(args.manifest).parent),
+            manifest_path=args.manifest,
+            require_locked=True,
+            require_real=not args.fixture_mode,
+        )
+        actual = manifest_check["manifest_sha256"]
+        if expected != actual:
+            raise ValueError("locked manifest hash mismatch: expected=%s actual=%s" % (expected, actual))
+        manifest_status = {"status": "pass", "sha256": actual, "protocol_version": manifest_check["protocol_version"]}
+    except Exception as exc:
+        manifest_status = {"status": "fail", "error": str(exc)}
+        result["overall_status"] = "fail"
+    result["manifest_integrity"] = manifest_status
+    result["manifest_sha256"] = manifest_status.get("sha256")
     if args.report:
         write_json(args.report, result)
     print(json.dumps({k: result[k] for k in

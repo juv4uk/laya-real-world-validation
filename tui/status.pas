@@ -6,7 +6,7 @@ unit status;
 interface
 
 uses
-  fpjson, UViews;
+  fpjson, UViews, UDialogs;
 
 procedure PopulateHealthPanel(ListBox: PListBox; Health: TJSONData;
   const LastStatus: UnicodeString; MaxWidth: Integer);

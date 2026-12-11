@@ -71,7 +71,7 @@ var
   Value: TJSONData;
 begin
   Value := FindData(Parent, Key);
-  if (Value = nil) or not (Value.JSONType in [jtNumber, jtInteger, jtFloat]) then
+  if (Value = nil) or not (Value.JSONType = jtNumber) then
     Exit(DefaultValue);
   Result := Value.AsFloat;
 end;
@@ -217,7 +217,7 @@ end;
 
 procedure TLayaApp.InitMenuBar;
 var
-  R: TRect;
+  R: Objects.TRect;
   Items: PMenuItem;
 begin
   GetExtent(R);
@@ -243,7 +243,7 @@ end;
 
 procedure TLayaApp.InitStatusLine;
 var
-  R: TRect;
+  R: Objects.TRect;
 begin
   GetExtent(R);
   R.A.Y := R.B.Y - 1;
@@ -259,7 +259,7 @@ end;
 
 procedure TLayaApp.BuildWorkspace;
 var
-  R: TRect;
+  R: Objects.TRect;
   Scroll: PScrollBar;
   List: PUnicodeStringCollection;
   I: Integer;
@@ -495,7 +495,7 @@ end;
 procedure TLayaApp.AskModel;
 var
   Profile, Query, ResultText: UnicodeString;
-  R: TRect;
+  R: Objects.TRect;
   Dialog: PDialog;
   Input: PInputLine;
   SchemaResponse, Questions, ResponseData, Answers, Routing: TJSONData;

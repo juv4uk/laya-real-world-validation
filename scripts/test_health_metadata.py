@@ -13,7 +13,12 @@ SERVER = ROOT / "real_world" / "serving" / "serve_profiles.py"
 SPEC = importlib.util.spec_from_file_location("laya_serve_profiles_test", SERVER)
 assert SPEC is not None and SPEC.loader is not None
 MODULE = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(MODULE)
+# The test targets ProfileService.health(), not YAML parsing or external Laya.
+# Stub rw_common and the Router dependency so CI needs no model/runtime packages.
+rw_common_stub = types.ModuleType("rw_common")
+rw_common_stub.load_yaml = lambda path: {}
+with patch.dict(sys.modules, {"rw_common": rw_common_stub}):
+    SPEC.loader.exec_module(MODULE)
 
 
 class FakeRouter:

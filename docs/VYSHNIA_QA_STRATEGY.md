@@ -1,6 +1,6 @@
 # Vyshnia menu mark — QA and integration plan
 
-Base: `14821dfa1fa01c81d5aa0f9125dfae8d0287c5af`. Related tracking issue: #18.
+Base: `14821dfa1fa01c81d5aa0f9125dfae8d0287c5af`. Canonical coordination issue: #20; related request: #18.
 
 ## Protected behavior
 
@@ -24,36 +24,37 @@ Existing CI workflow `.github/workflows/laya-tui-build.yml` already includes Lin
 
 | Environment | Expected validation | Evidence status |
 |---|---|---|
-| Windows Terminal + Cascadia Mono | Auto-select 4-cell Braille mark; Ukrainian menu remains legible | Host detection and CI width test pass; interactive session still required |
+| Windows Terminal + Cascadia Mono | Auto-select 4-cell Braille mark; Ukrainian menu remains legible | `WT_SESSION` host detection and CI width test pass; interactive session still required |
 | Windows Terminal + custom font lacking Braille | Use `LayaTui.exe --brand-ascii` or `VYSHNIA_BRAND=ascii` | Explicit fallback is compile/runtime width-tested; visual run requires the user's terminal |
-| Linux UTF-8 terminal with Braille font and non-`dumb` TERM | Auto-select same four-cell mark | Host detection and CI width test pass; actual visual run is not implied |
-| Narrow terminal | Header still fits; submenu remains keyboard-accessible | Check static label width and manual run at 80/100/120 columns |
+| Linux UTF-8 terminal with Braille font and non-`dumb` TERM | Auto-select same four-cell mark | POSIX locale precedence + TERM gate and CI width test pass; actual visual run is not implied |
+| Unknown/non-UTF-8 host | Automatically use ASCII `o-o` | Host policy is source-contract-tested; custom-font fallback can be forced with `--brand-ascii` / `VYSHNIA_BRAND=ascii` |
+| Narrow terminal | Header still fits; submenu remains keyboard-accessible | `CStrLen` asserts 12-column Braille and 11-column ASCII captions; manual run at 80/100/120 columns remains required |
 
 ## CI evidence for code/test commit
 
-Code/test commit: `fa806a8725b77e5a236569d6999210749a63d3d4`.
+Latest code/test commit (host auto-fallback included): `30e3fe8fa7565fbdd54f0feee2abfbd73c8f6c4d`.
 
 | Workflow/job | Result |
 |---|---|
-| Push: Linux FPC 3.3.1 compile + source contract + `--brand-selftest` | PASS |
-| Push: Windows Win64 FPC 3.3.1 build + `--help` + `--brand-selftest` + 10-second offline startup + artifact upload | PASS |
+| Push: Linux FPC 3.3.1 compile + source contract + host auto-fallback + `--brand-selftest` | PASS |
+| Push: Windows Win64 FPC 3.3.1 build + `--help` + host auto-fallback + `--brand-selftest` + 10-second offline startup + artifact upload | PASS |
 | Push: validation scaffold self-test | PASS |
-| Pull request: Linux FPC 3.3.1 compile + source contract + `--brand-selftest` | PASS |
-| Pull request: Windows Win64 FPC 3.3.1 build + `--help` + `--brand-selftest` + 10-second offline startup + artifact upload | PASS |
+| Pull request: Linux FPC 3.3.1 compile + source contract + host auto-fallback + `--brand-selftest` | PASS |
+| Pull request: Windows Win64 FPC 3.3.1 build + `--help` + host auto-fallback + `--brand-selftest` + 10-second offline startup + artifact upload | PASS |
 | Pull request: validation scaffold self-test | PASS |
 
 Runtime brand-width self-test output on both Linux and Windows:
 `PASS: Braille mark is 4 terminal cells; ASCII fallback is 3 cells.`
 
 Push-triggered runs:
-- TUI build: https://github.com/juv4uk/laya-real-world-validation/actions/runs/48761063283
-- Validation scaffold self-test: https://github.com/juv4uk/laya-real-world-validation/actions/runs/48761063336
+- TUI build: https://github.com/juv4uk/laya-real-world-validation/actions/runs/48762345545
+- Validation scaffold self-test: https://github.com/juv4uk/laya-real-world-validation/actions/runs/48762345301
 
 Pull-request runs:
-- TUI build: https://github.com/juv4uk/laya-real-world-validation/actions/runs/48761071422
-- Validation scaffold self-test: https://github.com/juv4uk/laya-real-world-validation/actions/runs/48761071477
+- TUI build: https://github.com/juv4uk/laya-real-world-validation/actions/runs/48762353145
+- Validation scaffold self-test: https://github.com/juv4uk/laya-real-world-validation/actions/runs/48762352996
 
-The first runtime-test integration run caught a stale source-contract assertion after the shared caption helper was extracted. The assertion was updated in commit `fa806a8`; the final push and PR runs above pass. No prior workflow run was canceled or replaced.
+An intermediate run caught a stale source-contract assertion after the shared caption helper was extracted; it was corrected before the latest code/test commit. The final push and PR runs above pass with the automatic host fallback enabled. No prior workflow run was canceled or replaced.
 
 ## Manual acceptance before closing the issue
 

@@ -178,4 +178,66 @@ assert "status.AsciiOnly" in tui and "schema_view.AsciiOnly" in tui, (
     "one flag must switch every panel, not just the brand mark"
 )
 
+
+# 11. Metadata віддається для ВСІХ конфігурованих профілів, але лише з
+#     ключів, які реально присутні в YAML. Router і далі працює з enabled.
+assert "self.configured_profile_specs = profiles" in health_src
+assert '"profile_details": build_profile_details(self.configured_profile_specs)' in health_src
+assert 'if key in spec' in health_src
+assert 'bool(spec.get("enabled", True))' not in health_src
+health_tests = (ROOT / "scripts" / "test_health_details.py").read_text(encoding="utf-8")
+assert "test_missing_metadata_keys_are_omitted_not_invented" in health_tests
+assert "ProfileService.load(service" in health_tests
+assert "synthetic checkpoint failure" in health_tests
+validation_workflow = (ROOT / ".github" / "workflows" / "validation-selftest.yml").read_text(encoding="utf-8")
+assert "python scripts/test_health_details.py" in validation_workflow
+
+# 12. load_error пріоритетний у головній панелі та реальне F5 failure
+#     змушує TUI перечитати /health.
+assert status_src.index("FactLine('!!! Помилка'") < status_src.index("FactLine('Пристрій'")
+load_method = tui.split("procedure TLayaApp.LoadSelectedProfile;", 1)[1].split(
+    "procedure TLayaApp.UnloadSelectedProfile;", 1
+)[0]
+assert "RefreshBackend;" in load_method
+
+# 13. Підсвічуються незалежно обидва останні вибори з /predict.
+assert "LastDomain" in schema_src and "LastFailure" in schema_src
+assert "if Name = 'domain' then" in schema_src
+assert "else if Name = 'failure' then" in schema_src
+assert "FLastDomainLabel := JsonText(FindData(Answers, 'domain'), 'choice'" in tui
+assert "FLastFailureLabel := JsonText(FindData(Answers, 'failure'), 'choice'" in tui
+assert "SchemaPanel(Data, FLastDomainLabel, FLastFailureLabel)" in tui
+
+# 14. Окремі клавіші та справжні scrollable list viewers.
+menu_source = tui.split("procedure TLayaApp.InitMenuBar;", 1)[1].split(
+    "procedure TLayaApp.InitStatusLine;", 1
+)[0]
+assert "kbF8, cmLayaRawJson" in menu_source
+assert "kbF9, cmLayaSchema" in menu_source
+assert "kbF11, cmLayaHealth" in menu_source
+assert "procedure TLayaApp.ShowScrollableText" in tui
+assert "New(PScrollBar" in tui and "New(PListBox" in tui
+assert "ShowScrollableText('Сирий JSON останнього прогнозу'" in tui
+assert "ShowScrollableText('Канонічна схема Laya" in tui
+assert "ShowScrollableText('Повний стан Laya" in tui
+for old_key in ("kbF2", "kbF3", "kbF4", "kbF5", "kbF6", "kbF7", "kbAltX"):
+    assert old_key in menu or old_key in tui, f"existing shortcut {old_key} must remain"
+
+# 15. Schema labels AND descriptions are canonical values, not Pascal literals.
+import runpy as _runpy
+canonical_questions = _runpy.run_path(str(ROOT / "scripts" / "schema.py"))["QUESTIONS"]
+for unit_path in (ROOT / "tui").glob("*.pas"):
+    unit_text = unit_path.read_text(encoding="utf-8")
+    for question in canonical_questions.values():
+        for label, description in question["criteria"].items():
+            assert label not in unit_text, (
+                f"{unit_path.name} duplicates schema label {label!r}"
+            )
+            assert description not in unit_text, (
+                f"{unit_path.name} duplicates schema description {description!r}"
+            )
+    assert not any(chr(0x2580) <= char <= chr(0x259F) for char in unit_text), (
+        f"{unit_path.name} must not depend on block glyphs"
+    )
+
 print("TUI completeness contract: OK")

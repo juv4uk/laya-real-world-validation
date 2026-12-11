@@ -15,7 +15,7 @@ procedure ShowRawJsonView(const RawJson: UTF8String;
 implementation
 
 uses
-  Objects, UViews, UDialogs, UMenus, Classes, SysUtils;
+  Objects, UApp, UViews, UDialogs, UMenus, Classes, SysUtils;
 
 function JsonField(Parent: TJSONData; const Key: string): TJSONData;
 begin

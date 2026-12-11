@@ -1,23 +1,51 @@
-program laya_tui;
+program LayaTui;
 
 {$mode objfpc}{$H+}
 {$codepage utf8}
 
 uses
-  Classes, SysUtils, Crt, fphttpclient, fpjson, jsonparser
-  {$IFDEF MSWINDOWS}, Windows{$ENDIF};
+  {$IFDEF UNIX}fpwidestring,{$ENDIF}
+  Objects, UDrivers, UViews, UMenus, UDialogs, UApp, UMsgBox,
+  Classes, SysUtils, fphttpclient, fpjson, jsonparser;
 
 const
   DEFAULT_API_URL = 'http://127.0.0.1:8765';
 
+  cmLayaRefresh = 1101;
+  cmLayaLoad = 1102;
+  cmLayaUnload = 1103;
+  cmLayaAsk = 1104;
+  cmLayaAbout = 1105;
+
+type
+  TLayaApp = object(TApplication)
+    FProfiles: TStringList;
+    FLoaded: TStringList;
+    FProfileList: PListBox;
+    FInfoView: PStaticText;
+    FMainWindow: PWindow;
+    FLastStatus: UnicodeString;
+    FDevice: UnicodeString;
+    FOnline: Boolean;
+    constructor Init;
+    destructor Done; virtual;
+    procedure InitMenuBar; virtual;
+    procedure InitStatusLine; virtual;
+    procedure HandleEvent(var Event: TEvent); virtual;
+    procedure BuildWorkspace;
+    procedure RefreshBackend;
+    procedure RebuildProfileList;
+    procedure UpdateInfo;
+    function SelectedProfile: UnicodeString;
+    procedure LoadSelectedProfile;
+    procedure UnloadSelectedProfile;
+    procedure AskModel;
+    procedure ShowAbout;
+  end;
+
 var
   ApiUrl: string;
-  Profiles: TStringList;
-  LoadedProfiles: TStringList;
-  SelectedIndex: Integer;
-  BackendOnline: Boolean;
-  BackendDevice: string;
-  StatusText: string;
+  MyApp: TLayaApp;
 
 function FindData(Parent: TJSONData; const Key: string): TJSONData;
 begin
@@ -26,56 +54,57 @@ begin
     Result := TJSONObject(Parent).Find(Key);
 end;
 
-function JsonText(Parent: TJSONData; const Key, DefaultValue: string): string;
+function JsonText(Parent: TJSONData; const Key: string;
+  const DefaultValue: UnicodeString): UnicodeString;
 var
   Value: TJSONData;
 begin
   Value := FindData(Parent, Key);
   if (Value = nil) or (Value.JSONType = jtNull) then
     Exit(DefaultValue);
-  Result := Value.AsString;
+  Result := UnicodeString(Value.AsString);
 end;
 
-function JsonNumber(Parent: TJSONData; const Key: string; DefaultValue: Double): Double;
+function JsonNumber(Parent: TJSONData; const Key: string;
+  DefaultValue: Double): Double;
 var
   Value: TJSONData;
 begin
   Value := FindData(Parent, Key);
-  if (Value = nil) or (Value.JSONType <> jtNumber) then
+  if (Value = nil) or not (Value.JSONType in [jtNumber, jtInteger, jtFloat]) then
     Exit(DefaultValue);
   Result := Value.AsFloat;
 end;
 
-function HttpGet(const Path: string): string;
+function HttpGet(const Path: string): UTF8String;
 var
   Client: TFPHTTPClient;
 begin
   Client := TFPHTTPClient.Create(nil);
   try
     Client.ConnectTimeout := 5000;
-    Client.IOTimeout := 300000;
+    Client.IOTimeout := 1800000;
     Client.AddHeader('Accept', 'application/json');
-    Result := Client.Get(ApiUrl + Path);
+    Result := UTF8String(Client.Get(ApiUrl + Path));
   finally
     Client.Free;
   end;
 end;
 
-function HttpPost(const Path, Body: string): string;
+function HttpPost(const Path: string; const Body: UTF8String): UTF8String;
 var
   Client: TFPHTTPClient;
   BodyStream: TStringStream;
 begin
   Client := TFPHTTPClient.Create(nil);
-  BodyStream := TStringStream.Create(UTF8Encode(Body));
+  BodyStream := TStringStream.Create(AnsiString(Body));
   try
     Client.ConnectTimeout := 5000;
     Client.IOTimeout := 1800000;
     Client.AddHeader('Accept', 'application/json');
     Client.AddHeader('Content-Type', 'application/json; charset=utf-8');
     Client.RequestBody := BodyStream;
-    Result := Client.Post(ApiUrl + Path);
-    Client.RequestBody := nil;
+    Result := UTF8String(Client.Post(ApiUrl + Path));
   finally
     Client.RequestBody := nil;
     BodyStream.Free;
@@ -83,278 +112,452 @@ begin
   end;
 end;
 
-function ParseJson(const Raw: string): TJSONData;
+function ParseJson(const Raw: UTF8String): TJSONData;
 begin
   Result := GetJSON(Raw);
 end;
 
-function SelectedProfile: string;
+function ContainsName(List: TStrings; const Value: UnicodeString): Boolean;
 begin
-  if (SelectedIndex < 0) or (SelectedIndex >= Profiles.Count) then
-    Exit('');
-  Result := Profiles[SelectedIndex];
+  Result := List.IndexOf(UTF8Encode(Value)) >= 0;
 end;
 
-function SelectedIsLoaded: Boolean;
+function ProbabilitySummary(Answer: TJSONData): UnicodeString;
+var
+  Probabilities, Item: TJSONData;
+  Names: array of UnicodeString;
+  Values: array of Double;
+  Used: array of Boolean;
+  I, J, BestIndex, Count: Integer;
+  BestValue: Double;
+  Part: UnicodeString;
 begin
-  Result := (SelectedProfile <> '') and
-    (LoadedProfiles.IndexOf(SelectedProfile) >= 0);
+  Result := '';
+  Probabilities := FindData(Answer, 'probabilities');
+  if (Probabilities = nil) or (Probabilities.JSONType <> jtObject) then
+    Exit;
+
+  Count := TJSONObject(Probabilities).Count;
+  SetLength(Names, Count);
+  SetLength(Values, Count);
+  SetLength(Used, Count);
+  for I := 0 to Count - 1 do
+  begin
+    Names[I] := UnicodeString(TJSONObject(Probabilities).Names[I]);
+    Item := TJSONObject(Probabilities).Items[I];
+    Values[I] := Item.AsFloat;
+    Used[I] := False;
+  end;
+
+  for J := 0 to 2 do
+  begin
+    BestIndex := -1;
+    BestValue := -1;
+    for I := 0 to Count - 1 do
+      if (not Used[I]) and (Values[I] > BestValue) then
+      begin
+        BestValue := Values[I];
+        BestIndex := I;
+      end;
+    if BestIndex < 0 then
+      Break;
+    Used[BestIndex] := True;
+    Part := Names[BestIndex] + ' ' + UnicodeString(FormatFloat('0.0%', BestValue));
+    if Result = '' then
+      Result := Part
+    else
+      Result := Result + '; ' + Part;
+  end;
 end;
 
-procedure RefreshBackend;
+function TaskSummary(const Title: UnicodeString; Answer: TJSONData): UnicodeString;
+var
+  Choice: UnicodeString;
+  Confidence: Double;
+  ProbabilityText: UnicodeString;
+begin
+  if (Answer = nil) or (Answer.JSONType <> jtObject) then
+    Exit(Title + ': відповідь відсутня');
+
+  Choice := JsonText(Answer, 'choice', 'невідомо');
+  Confidence := JsonNumber(Answer, 'answer_confidence', -1);
+  Result := Title + ': ' + Choice;
+  if Confidence >= 0 then
+    Result := Result + '  (' + UnicodeString(FormatFloat('0.0%', Confidence)) + ')';
+
+  ProbabilityText := ProbabilitySummary(Answer);
+  if ProbabilityText <> '' then
+    Result := Result + #13#10 + '  Найімовірніші: ' + ProbabilityText;
+end;
+
+constructor TLayaApp.Init;
+begin
+  FProfiles := TStringList.Create;
+  FLoaded := TStringList.Create;
+  FProfileList := nil;
+  FInfoView := nil;
+  FMainWindow := nil;
+  FLastStatus := 'Початкове підключення до локального backend...';
+  FDevice := '—';
+  FOnline := False;
+  inherited Init;
+  BuildWorkspace;
+  RefreshBackend;
+end;
+
+destructor TLayaApp.Done;
+begin
+  inherited Done;
+  FLoaded.Free;
+  FProfiles.Free;
+end;
+
+procedure TLayaApp.InitMenuBar;
+var
+  R: TRect;
+  Items: PMenuItem;
+begin
+  GetExtent(R);
+  R.B.Y := R.A.Y + 1;
+
+  Items := NewSubMenu('~М~одель', hcNoContext,
+    NewMenu(
+      NewItem('~О~новити стан', '', kbF2, cmLayaRefresh, hcNoContext,
+      NewItem('~З~авантажити профіль', '', kbF5, cmLayaLoad, hcNoContext,
+      NewItem('~В~ивантажити профіль', '', kbF6, cmLayaUnload, hcNoContext,
+      nil)))),
+    NewSubMenu('~З~апит', hcNoContext,
+      NewMenu(
+        NewItem('~П~оставити запит', '', kbF3, cmLayaAsk, hcNoContext, nil)),
+      NewSubMenu('~Д~овідка', hcNoContext,
+        NewMenu(
+          NewItem('~П~ро програму', '', kbNoKey, cmLayaAbout, hcNoContext,
+          NewItem('~В~ихід', '', kbAltX, cmQuit, hcNoContext, nil))),
+        nil)));
+
+  MenuBar := New(PMenuBar, Init(R, NewMenu(Items)));
+end;
+
+procedure TLayaApp.InitStatusLine;
+var
+  R: TRect;
+begin
+  GetExtent(R);
+  R.A.Y := R.B.Y - 1;
+  New(StatusLine, Init(R,
+    NewStatusDef(0, $FFFF,
+      NewStatusKey('~F2~ Оновити', kbF2, cmLayaRefresh,
+      NewStatusKey('~F3~ Запит', kbF3, cmLayaAsk,
+      NewStatusKey('~F5~ Завантажити', kbF5, cmLayaLoad,
+      NewStatusKey('~F6~ Вивантажити', kbF6, cmLayaUnload,
+      NewStatusKey('~Alt-X~ Вихід', kbAltX, cmQuit, nil))))),
+      nil)));
+end;
+
+procedure TLayaApp.BuildWorkspace;
+var
+  R: TRect;
+  Scroll: PScrollBar;
+  List: PUnicodeStringCollection;
+  I: Integer;
+begin
+  R.Assign(1, 1, 79, 22);
+  FMainWindow := New(PWindow, Init(R, 'Laya — локальна консоль', 0));
+  if FMainWindow = nil then
+    Exit;
+  Desktop^.Insert(FMainWindow);
+
+  R.Assign(2, 2, 34, 3);
+  FMainWindow^.Insert(New(PStaticText, Init(R, 'ПРОФІЛІ МОДЕЛІ')));
+
+  R.Assign(34, 3, 35, 14);
+  Scroll := New(PScrollBar, Init(R));
+  R.Assign(2, 3, 34, 14);
+  FProfileList := New(PListBox, Init(R, 1, Scroll));
+  FMainWindow^.Insert(Scroll);
+  FMainWindow^.Insert(FProfileList);
+
+  R.Assign(37, 2, 74, 3);
+  FMainWindow^.Insert(New(PStaticText, Init(R, 'СТАН І ВІДПОВІДЬ')));
+
+  R.Assign(37, 3, 75, 14);
+  FInfoView := New(PStaticText, Init(R, 'Backend ще не перевірено.'));
+  FMainWindow^.Insert(FInfoView);
+
+  R.Assign(2, 15, 20, 17);
+  FMainWindow^.Insert(New(PButton, Init(R, '~З~авантажити', cmLayaLoad, bfNormal)));
+  R.Assign(21, 15, 38, 17);
+  FMainWindow^.Insert(New(PButton, Init(R, '~П~оставити запит', cmLayaAsk, bfNormal)));
+  R.Assign(39, 15, 56, 17);
+  FMainWindow^.Insert(New(PButton, Init(R, '~В~ивантажити', cmLayaUnload, bfNormal)));
+  R.Assign(57, 15, 75, 17);
+  FMainWindow^.Insert(New(PButton, Init(R, '~О~новити', cmLayaRefresh, bfNormal)));
+
+  R.Assign(2, 18, 75, 19);
+  FMainWindow^.Insert(New(PStaticText, Init(R,
+    'Порада: вибери профіль зі списку, завантаж його та натисни «Поставити запит».')));
+  RebuildProfileList;
+end;
+
+procedure TLayaApp.RebuildProfileList;
+var
+  List: PUnicodeStringCollection;
+  I: Integer;
+  DisplayName: UnicodeString;
+begin
+  if FProfileList = nil then
+    Exit;
+
+  List := New(PUnicodeStringCollection, Init(FProfiles.Count + 1, 4));
+  if List = nil then
+    Exit;
+
+  for I := 0 to FProfiles.Count - 1 do
+  begin
+    DisplayName := UnicodeString(FProfiles[I]);
+    if ContainsName(FLoaded, DisplayName) then
+      DisplayName := DisplayName + '  [завантажено]';
+    List^.AtInsert(I, DisplayName);
+  end;
+
+  FProfileList^.NewList(List);
+  UpdateInfo;
+end;
+
+function TLayaApp.SelectedProfile: UnicodeString;
+var
+  Index: Integer;
+begin
+  Result := '';
+  if FProfileList = nil then
+    Exit;
+  Index := FProfileList^.Focused;
+  if (Index >= 0) and (Index < FProfiles.Count) then
+    Result := UnicodeString(FProfiles[Index]);
+end;
+
+procedure TLayaApp.UpdateInfo;
+var
+  S: UnicodeString;
+  I: Integer;
+begin
+  S := 'API: ' + UnicodeString(ApiUrl) + #13#10;
+  if FOnline then
+  begin
+    S := S + 'Стан: ONLINE' + #13#10;
+    S := S + 'Пристрій: ' + FDevice + #13#10;
+  end
+  else
+    S := S + 'Стан: OFFLINE' + #13#10;
+
+  S := S + 'Завантажено: ';
+  if FLoaded.Count = 0 then
+    S := S + 'немає'
+  else
+    for I := 0 to FLoaded.Count - 1 do
+    begin
+      if I > 0 then
+        S := S + ', ';
+      S := S + UnicodeString(FLoaded[I]);
+    end;
+
+  S := S + #13#10#13#10 + 'Остання дія:' + #13#10 + FLastStatus;
+  if FInfoView <> nil then
+  begin
+    FInfoView^.Text := S;
+    FInfoView^.DrawView;
+  end;
+end;
+
+procedure TLayaApp.RefreshBackend;
 var
   Data, Items: TJSONData;
   I: Integer;
 begin
-  BackendOnline := False;
+  FOnline := False;
+  FProfiles.Clear;
+  FLoaded.Clear;
+
   try
     Data := ParseJson(HttpGet('/health'));
     try
-      Profiles.Clear;
-      LoadedProfiles.Clear;
-
       Items := FindData(Data, 'profiles');
       if (Items <> nil) and (Items.JSONType = jtArray) then
         for I := 0 to TJSONArray(Items).Count - 1 do
-          Profiles.Add(TJSONArray(Items).Items[I].AsString);
+          FProfiles.Add(TJSONArray(Items).Items[I].AsString);
 
       Items := FindData(Data, 'loaded');
       if (Items <> nil) and (Items.JSONType = jtArray) then
         for I := 0 to TJSONArray(Items).Count - 1 do
-          LoadedProfiles.Add(TJSONArray(Items).Items[I].AsString);
+          FLoaded.Add(TJSONArray(Items).Items[I].AsString);
 
-      BackendDevice := JsonText(Data, 'device', 'unknown');
-      BackendOnline := True;
-      if (SelectedIndex < 0) or (SelectedIndex >= Profiles.Count) then
-        SelectedIndex := 0;
-      StatusText := 'Зв’язок із локальним backend встановлено.';
+      FDevice := JsonText(Data, 'device', 'невідомо');
+      FOnline := True;
+      FLastStatus := 'Зв’язок із локальним backend встановлено.';
     finally
       Data.Free;
     end;
   except
     on E: Exception do
     begin
-      BackendOnline := False;
-      Profiles.Clear;
-      LoadedProfiles.Clear;
-      BackendDevice := '—';
-      StatusText := 'Backend недоступний: ' + E.Message;
+      FDevice := '—';
+      FLastStatus := 'Backend недоступний: ' + UnicodeString(E.Message);
     end;
   end;
+
+  RebuildProfileList;
+  UpdateInfo;
 end;
 
-procedure DrawHeader;
-begin
-  TextColor(LightCyan);
-  WriteLn('  +------------------------------------------------------------------------+');
-  WriteLn('  |  L A Y A   /   L O C A L   M O D E L   C O N S O L E                  |');
-  WriteLn('  +------------------------------------------------------------------------+');
-  TextColor(White);
-  WriteLn('  TUI-клієнт Free Pascal  |  API: ', ApiUrl);
-end;
-
-procedure DrawScreen;
+procedure TLayaApp.LoadSelectedProfile;
 var
-  I: Integer;
-  Mark: string;
+  Profile: UnicodeString;
+  Request: TJSONObject;
 begin
-  ClrScr;
-  DrawHeader;
-  WriteLn;
-  TextColor(Yellow);
-  WriteLn('  СТАН BACKEND');
-  TextColor(White);
-  if BackendOnline then
-    WriteLn('  ● online     device: ', BackendDevice)
-  else
-    WriteLn('  ○ offline    ', StatusText);
-  if BackendOnline then
+  if not FOnline then
   begin
-    if LoadedProfiles.Count = 0 then
-      WriteLn('  Завантажена модель: немає')
-    else
-      WriteLn('  Завантажена модель: ', LoadedProfiles.CommaText);
+    FLastStatus := 'Спочатку запусти локальний Python backend.';
+    UpdateInfo;
+    Exit;
   end;
-  WriteLn;
-  TextColor(Yellow);
-  WriteLn('  ПРОФІЛІ МОДЕЛІ');
-  TextColor(White);
-  if Profiles.Count = 0 then
-    WriteLn('  Профілі не отримано. Запусти Python backend.')
-  else
-    for I := 0 to Profiles.Count - 1 do
+
+  Profile := SelectedProfile;
+  if Profile = '' then
+  begin
+    FLastStatus := 'Немає вибраного профілю.';
+    UpdateInfo;
+    Exit;
+  end;
+
+  try
+    Request := TJSONObject.Create;
+    try
+      Request.Add('profile', UTF8Encode(Profile));
+      HttpPost('/load', UTF8String(UTF8Encode(Request.AsJSON)));
+    finally
+      Request.Free;
+    end;
+    RefreshBackend;
+    FLastStatus := 'Профіль завантажено: ' + Profile;
+    RebuildProfileList;
+  except
+    on E: Exception do
     begin
-      if I = SelectedIndex then Mark := ' > ' else Mark := '   ';
-      if LoadedProfiles.IndexOf(Profiles[I]) >= 0 then
-        WriteLn(Mark, '[●] ', Profiles[I], '  (loaded)')
-      else
-        WriteLn(Mark, '[ ] ', Profiles[I]);
+      FLastStatus := 'Помилка завантаження: ' + UnicodeString(E.Message);
+      UpdateInfo;
     end;
-  WriteLn;
-  TextColor(Yellow);
-  WriteLn('  КЕРУВАННЯ');
-  TextColor(White);
-  WriteLn('  ↑ / ↓   вибір профілю');
-  WriteLn('  Enter   завантажити вибраний профіль');
-  WriteLn('  P       поставити запит моделі');
-  WriteLn('  U       вивантажити вибраний профіль');
-  WriteLn('  R       оновити стан backend');
-  WriteLn('  H       довідка');
-  WriteLn('  Q       вихід');
-  WriteLn;
-  TextColor(DarkGray);
-  WriteLn('  ', StatusText);
-  TextColor(White);
-  WriteLn;
-  Write('  Команда: ');
+  end;
 end;
 
-procedure PauseForKey;
-begin
-  TextColor(DarkGray);
-  WriteLn;
-  Write('  Натисни будь-яку клавішу...');
-  TextColor(White);
-  ReadKey;
-end;
-
-procedure LoadSelectedProfile;
+procedure TLayaApp.UnloadSelectedProfile;
 var
+  Profile: UnicodeString;
   Request: TJSONObject;
 begin
-  if not BackendOnline then
+  if not FOnline then
   begin
-    StatusText := 'Спочатку запусти локальний Python backend.';
+    FLastStatus := 'Backend недоступний.';
+    UpdateInfo;
     Exit;
   end;
-  if SelectedProfile = '' then
+
+  Profile := SelectedProfile;
+  if Profile = '' then
   begin
-    StatusText := 'Немає доступного профілю.';
+    FLastStatus := 'Не вибрано профіль.';
+    UpdateInfo;
     Exit;
   end;
+
   try
     Request := TJSONObject.Create;
     try
-      Request.Add('profile', SelectedProfile);
-      HttpPost('/load', Request.AsJSON);
+      Request.Add('profile', UTF8Encode(Profile));
+      HttpPost('/unload', UTF8String(UTF8Encode(Request.AsJSON)));
     finally
       Request.Free;
     end;
     RefreshBackend;
-    StatusText := 'Профіль завантажено: ' + SelectedProfile;
+    FLastStatus := 'Профіль вивантажено: ' + Profile;
+    RebuildProfileList;
   except
     on E: Exception do
-      StatusText := 'Помилка завантаження: ' + E.Message;
-  end;
-end;
-
-procedure UnloadSelectedProfile;
-var
-  Request: TJSONObject;
-begin
-  if not BackendOnline then
-  begin
-    StatusText := 'Backend недоступний.';
-    Exit;
-  end;
-  if SelectedProfile = '' then
-  begin
-    StatusText := 'Не вибрано профіль.';
-    Exit;
-  end;
-  try
-    Request := TJSONObject.Create;
-    try
-      Request.Add('profile', SelectedProfile);
-      HttpPost('/unload', Request.AsJSON);
-    finally
-      Request.Free;
+    begin
+      FLastStatus := 'Помилка вивантаження: ' + UnicodeString(E.Message);
+      UpdateInfo;
     end;
-    RefreshBackend;
-    StatusText := 'Профіль вивантажено: ' + SelectedProfile;
-  except
-    on E: Exception do
-      StatusText := 'Помилка вивантаження: ' + E.Message;
   end;
 end;
 
-procedure PrintProbabilities(const Title: string; Data: TJSONData);
+procedure TLayaApp.AskModel;
 var
-  I: Integer;
-  Value: TJSONData;
-begin
-  if (Data = nil) or (Data.JSONType <> jtObject) then
-    Exit;
-  WriteLn('  ', Title, ':');
-  for I := 0 to TJSONObject(Data).Count - 1 do
-  begin
-    Value := TJSONObject(Data).Items[I];
-    if Value.JSONType = jtNumber then
-      WriteLn('    ', TJSONObject(Data).Names[I], ': ',
-        FormatFloat('0.0%', Value.AsFloat));
-  end;
-end;
-
-procedure PrintTaskAnswer(const Title: string; Answer: TJSONData);
-var
-  Probabilities: TJSONData;
-  Choice: string;
-  Confidence: Double;
-begin
-  if (Answer = nil) or (Answer.JSONType <> jtObject) then
-  begin
-    WriteLn('  ', Title, ': відповідь відсутня');
-    Exit;
-  end;
-  Choice := JsonText(Answer, 'choice', 'невідомо');
-  Confidence := JsonNumber(Answer, 'answer_confidence', -1);
-  WriteLn('  ', Title, ': ', Choice);
-  if Confidence >= 0 then
-    WriteLn('    confidence: ', FormatFloat('0.0%', Confidence));
-  Probabilities := FindData(Answer, 'probabilities');
-  PrintProbabilities('розподіл імовірностей', Probabilities);
-end;
-
-procedure RunPrediction;
-var
-  UserText, Raw: string;
-  SchemaResponse, Questions, ResponseData, Answers: TJSONData;
+  Profile, Query, ResultText: UnicodeString;
+  R: TRect;
+  Dialog: PDialog;
+  Input: PInputLine;
+  SchemaResponse, Questions, ResponseData, Answers, Routing: TJSONData;
   Request: TJSONObject;
+  Raw: UTF8String;
 begin
-  if not BackendOnline then
+  if not FOnline then
   begin
-    StatusText := 'Backend недоступний.';
-    Exit;
-  end;
-  if SelectedProfile = '' then
-  begin
-    StatusText := 'Спочатку вибери профіль.';
-    Exit;
-  end;
-  if not SelectedIsLoaded then
-  begin
-    StatusText := 'Спочатку завантаж вибраний профіль клавішею Enter.';
+    FLastStatus := 'Backend недоступний.';
+    UpdateInfo;
     Exit;
   end;
 
-  ClrScr;
-  DrawHeader;
-  WriteLn;
-  TextColor(Yellow);
-  WriteLn('  ЗАПИТ ДО МОДЕЛІ');
-  TextColor(White);
-  WriteLn('  Профіль: ', SelectedProfile);
-  WriteLn('  Опиши технічну проблему. Порожній рядок скасовує запит.');
-  WriteLn;
-  Write('  > ');
-  ReadLn(UserText);
-  if Trim(UserText) = '' then
+  Profile := SelectedProfile;
+  if Profile = '' then
   begin
-    StatusText := 'Запит скасовано.';
+    FLastStatus := 'Спочатку вибери профіль.';
+    UpdateInfo;
+    Exit;
+  end;
+
+  if not ContainsName(FLoaded, Profile) then
+  begin
+    FLastStatus := 'Спочатку завантаж вибраний профіль клавішею Enter або F5.';
+    UpdateInfo;
+    MessageBox(FLastStatus, nil, mfWarning or mfOKButton);
+    Exit;
+  end;
+
+  Query := '';
+  R.Assign(5, 5, 75, 13);
+  Dialog := New(PDialog, Init(R, 'Запит до Laya'));
+  if Dialog = nil then
+    Exit;
+
+  R.Assign(3, 2, 65, 3);
+  Dialog^.Insert(New(PStaticText, Init(R, 'Опиши технічну проблему:')));
+  R.Assign(3, 4, 65, 5);
+  Input := New(PInputLine, Init(R, 2048));
+  Dialog^.Insert(Input);
+
+  R.Assign(35, 6, 47, 8);
+  Dialog^.Insert(New(PButton, Init(R, '~В~иконати', cmOK, bfDefault)));
+  R.Assign(49, 6, 61, 8);
+  Dialog^.Insert(New(PButton, Init(R, '~С~касувати', cmCancel, bfNormal)));
+
+  if ExecuteDialog(Dialog, @Query) <> cmOK then
+  begin
+    FLastStatus := 'Запит скасовано.';
+    UpdateInfo;
+    Exit;
+  end;
+
+  Query := Trim(Query);
+  if Query = '' then
+  begin
+    FLastStatus := 'Порожній запит не надіслано.';
+    UpdateInfo;
     Exit;
   end;
 
   try
+    FLastStatus := 'Отримую canonical schema та виконую прогноз...';
+    UpdateInfo;
+
     SchemaResponse := ParseJson(HttpGet('/schema'));
     try
       Questions := FindData(SchemaResponse, 'questions');
@@ -363,10 +566,10 @@ begin
 
       Request := TJSONObject.Create;
       try
-        Request.Add('profile', SelectedProfile);
-        Request.Add('state', UserText);
-        Request.Add('questions', ParseJson(Questions.AsJSON));
-        Raw := HttpPost('/predict', Request.AsJSON);
+        Request.Add('profile', UTF8Encode(Profile));
+        Request.Add('state', UTF8Encode(Query));
+        Request.Add('questions', ParseJson(UTF8String(Questions.AsJSON)));
+        Raw := HttpPost('/predict', UTF8String(UTF8Encode(Request.AsJSON)));
       finally
         Request.Free;
       end;
@@ -377,51 +580,56 @@ begin
     ResponseData := ParseJson(Raw);
     try
       Answers := FindData(ResponseData, 'answers');
-      ClrScr;
-      DrawHeader;
-      WriteLn;
-      TextColor(Yellow);
-      WriteLn('  РЕЗУЛЬТАТ');
-      TextColor(White);
-      WriteLn('  Профіль: ', SelectedProfile);
-      WriteLn('  Маршрут: ', JsonText(FindData(ResponseData, 'routing'), 'model', '—'));
-      WriteLn;
-      PrintTaskAnswer('ПІДСИСТЕМА', FindData(Answers, 'domain'));
-      WriteLn;
-      PrintTaskAnswer('МЕХАНІЗМ ЗБОЮ', FindData(Answers, 'failure'));
-      WriteLn;
-      TextColor(DarkGray);
-      WriteLn('  Це прогноз моделі, а не підтверджений діагноз.');
-      TextColor(White);
+      Routing := FindData(ResponseData, 'routing');
+      ResultText := 'Профіль: ' + Profile + #13#10 +
+        'Маршрут: ' + JsonText(Routing, 'model', '—') + #13#10#13#10 +
+        TaskSummary('ПІДСИСТЕМА', FindData(Answers, 'domain')) + #13#10#13#10 +
+        TaskSummary('МЕХАНІЗМ ЗБОЮ', FindData(Answers, 'failure')) + #13#10#13#10 +
+        'Це прогноз моделі, а не підтверджений діагноз.';
     finally
       ResponseData.Free;
     end;
-    StatusText := 'Прогноз завершено.';
-    PauseForKey;
+
+    FLastStatus := 'Прогноз завершено.';
+    UpdateInfo;
+    MessageBox(ResultText, nil, mfInformation or mfOKButton);
   except
     on E: Exception do
     begin
-      StatusText := 'Помилка прогнозу: ' + E.Message;
-      PauseForKey;
+      FLastStatus := 'Помилка прогнозу: ' + UnicodeString(E.Message);
+      UpdateInfo;
+      MessageBox(FLastStatus, nil, mfError or mfOKButton);
     end;
   end;
 end;
 
-procedure ShowHelp;
+procedure TLayaApp.ShowAbout;
 begin
-  ClrScr;
-  DrawHeader;
-  WriteLn;
-  WriteLn('  ПЕРША ВЕРСІЯ');
-  WriteLn('  TUI є клієнтом до локального HTTP backend. Ваги моделі');
-  WriteLn('  завантажує Python/Laya, а не Pascal-процес.');
-  WriteLn;
-  WriteLn('  Для запуску backend в іншому вікні PowerShell:');
-  WriteLn('  python real_world\serving\serve_profiles.py --device cpu');
-  WriteLn;
-  WriteLn('  За замовчуванням використовується лише 127.0.0.1:8765.');
-  WriteLn('  Віддалений доступ і мережеве прослуховування не підтримуються.');
-  PauseForKey;
+  MessageBox(
+    'Laya — локальна консоль моделей' + #13#10 +
+    'Інтерфейс: Free Vision Unicode / Free Pascal' + #13#10 +
+    'Backend: локальний Python/Laya API' + #13#10 +
+    'Адреса: ' + UnicodeString(ApiUrl) + #13#10#13#10 +
+    'Інтерфейс не тренує модель і не змінює ваги.',
+    nil, mfInformation or mfOKButton);
+end;
+
+procedure TLayaApp.HandleEvent(var Event: TEvent);
+begin
+  inherited HandleEvent(Event);
+  if Event.What = evCommand then
+  begin
+    case Event.Command of
+      cmLayaRefresh: RefreshBackend;
+      cmLayaLoad: LoadSelectedProfile;
+      cmLayaUnload: UnloadSelectedProfile;
+      cmLayaAsk: AskModel;
+      cmLayaAbout: ShowAbout;
+      else
+        Exit;
+    end;
+    ClearEvent(Event);
+  end;
 end;
 
 procedure ParseArguments;
@@ -439,7 +647,7 @@ begin
     end
     else if ParamStr(I) = '--help' then
     begin
-      WriteLn('Usage: laya-tui [--url http://127.0.0.1:8765]');
+      WriteLn('Usage: LayaTui [--url http://127.0.0.1:8765]');
       Halt(0);
     end;
     Inc(I);
@@ -448,49 +656,9 @@ begin
     Delete(ApiUrl, Length(ApiUrl), 1);
 end;
 
-var
-  Key: Char;
 begin
-  {$IFDEF MSWINDOWS}
-  SetConsoleOutputCP(65001);
-  SetConsoleCP(65001);
-  {$ENDIF}
   ParseArguments;
-  Profiles := TStringList.Create;
-  LoadedProfiles := TStringList.Create;
-  try
-    SelectedIndex := 0;
-    BackendOnline := False;
-    BackendDevice := '—';
-    StatusText := 'Підключення до локального backend...';
-    RefreshBackend;
-
-    repeat
-      DrawScreen;
-      Key := ReadKey;
-      if Key = #0 then
-      begin
-        Key := ReadKey;
-        case Key of
-          #72: if SelectedIndex > 0 then Dec(SelectedIndex);
-          #80: if SelectedIndex < Profiles.Count - 1 then Inc(SelectedIndex);
-        end;
-        Continue;
-      end;
-
-      case UpCase(Key) of
-        #13, 'L': LoadSelectedProfile;
-        'P': RunPrediction;
-        'U': UnloadSelectedProfile;
-        'R': RefreshBackend;
-        'H': ShowHelp;
-      end;
-    until UpCase(Key) = 'Q';
-  finally
-    LoadedProfiles.Free;
-    Profiles.Free;
-    TextColor(White);
-    TextBackground(Black);
-    ClrScr;
-  end;
+  MyApp.Init;
+  MyApp.Run;
+  MyApp.Done;
 end.

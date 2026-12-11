@@ -1,9 +1,9 @@
 # Serving profiles for the real-world validation.
 #
-# The stock checkpoint stays the general default. The fine-tune is a separate profile
-# with its own name and is never registered over `multilingual`. With max_loaded=1 the
-# router keeps exactly one agent resident; calling either profile in a second process
-# would duplicate VRAM, so simultaneous use must be separate services, not one router.
+# The fine-tune starts as the default local technical profile. The stock
+# `multilingual` checkpoint remains a separately named manual fallback. With
+# max_loaded=1 the router keeps exactly one agent resident; switching profiles
+# evicts the previous model instead of duplicating VRAM.
 router:
   max_loaded: 1
   # Start with the locally verified technical profile. Keep the stock

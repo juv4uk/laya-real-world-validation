@@ -32,8 +32,8 @@ tui = (ROOT / "tui" / "laya-tui.pas").read_text(encoding="utf-8")
 menu = tui.split("procedure TLayaApp.InitMenuBar;", 1)[1].split(
     "procedure TLayaApp.InitStatusLine;", 1
 )[0]
-assert "NewSubMenu('o-o ~V~yshnia'" in menu, "Vyshnia must be the leftmost brand menu"
-assert menu.index("NewSubMenu('o-o ~V~yshnia'") < menu.index(
+assert "NewSubMenu(BrandCaption" in menu, "Vyshnia must be the leftmost brand menu"
+assert menu.index("NewSubMenu(BrandCaption") < menu.index(
     "NewSubMenu('~М~одель'"
 ) < menu.index("NewSubMenu('~З~апит'"), "brand menu must precede application menus"
 assert "NewItem('~П~ро Vyshnia Terminal'" in menu
@@ -73,3 +73,33 @@ workflow = (ROOT / ".github" / "workflows" / "laya-tui-build.yml").read_text(enc
 assert "fpc-3.3.1.x86_64-linux.tar.gz" in workflow, "CI must install the FPC 3.3.1 Unicode Free Vision toolchain"
 
 print("Free Vision TUI/backend source contract: PASS")
+
+
+# --- Vyshnia brand mark -----------------------------------------------------
+# Знак мусить бути справжнім піксельним (Braille), а не текстовою заглушкою,
+# і мусить мати текстовий відшкодувальний варіант.
+tui = (ROOT / "tui" / "laya-tui.pas").read_text(encoding="utf-8")
+
+assert "VYSHNIA_MARK: UnicodeString = #$28E4#$281A#$28E4" in tui, (
+    "the Vyshnia mark must be the three Braille cells U+28E4 U+281A U+28E4"
+)
+assert "VYSHNIA_MARK_ASCII = 'o-o'" in tui, "a plain-ASCII fallback is required"
+assert "UseUnicodeMark" in tui, "the mark must be selectable at runtime"
+assert "'--ascii'" in tui, "the --ascii switch must exist"
+assert "LAYATUI_ASCII" in tui, "the LAYATUI_ASCII environment override must exist"
+
+# Бренд-меню лишається найпершим елементом меню-бару.
+brand_at = tui.index("NewSubMenu(BrandCaption")
+for later in ("'~М~одель'", "'~З~апит'"):
+    assert tui.index(later) > brand_at, "the Vyshnia menu must stay leftmost"
+
+# Знак не сміє бути кольоровим emoji.
+for forbidden in ("\U0001F352", "\U0001F343"):  # cherry, leaf
+    assert forbidden not in tui, "the brand mark must not use colour emoji"
+
+# Гарячі клавіші та пункти, які заборонено ламати.
+for key in ("kbF2", "kbF3", "kbF4", "kbF5", "kbF6", "kbF7", "kbAltX"):
+    assert key in tui, f"{key} must remain bound"
+assert "~П~ро Vyshnia Terminal" in tui, "the About item must remain available"
+
+print("Vyshnia brand mark contract: OK")

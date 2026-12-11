@@ -372,30 +372,28 @@ begin
   GetExtent(R);
   R.B.Y := R.A.Y + 1;
 
-  // Build menus from the right to keep each Free Vision menu constructor's
-  // argument boundaries explicit. The visible order remains brand, Model, Query.
-  Items := NewSubMenu('~З~апит', hcNoContext,
-    NewMenu(
-      NewItem('~П~оставити запит', '', kbF3, cmLayaAsk, hcNoContext,
-      NewItem('~К~опіювати відповідь', '', kbF7, cmLayaCopy, hcNoContext,
-      NewItem('Огляд ~с~хеми', '', kbF8, cmLayaSchema, hcNoContext,
-      NewItem('Сирий ~J~SON', '', kbF9, cmLayaRaw, hcNoContext, nil))))),
-    nil);
-
-  Items := NewSubMenu('~М~одель', hcNoContext,
-    NewMenu(
-      NewItem('~О~новити стан', '', kbF2, cmLayaRefresh, hcNoContext,
-      NewItem('~В~ибрати модель', '', kbF4, cmLayaSelect, hcNoContext,
-      NewItem('~З~авантажити профіль', '', kbF5, cmLayaLoad, hcNoContext,
-      NewItem('~В~ивантажити профіль', '', kbF6, cmLayaUnload, hcNoContext,
-      NewItem('Деталі стану API', '', kbF10, cmLayaStatus, hcNoContext, nil))))));
-    Items);
-
+  // The brand menu is the leftmost item, like the Apple menu in macOS.
+  // Keep the mark ASCII-only so it remains readable in Windows Terminal.
   Items := NewSubMenu('o-o ~V~yshnia', hcNoContext,
     NewMenu(
       NewItem('~П~ро Vyshnia Terminal', '', kbNoKey, cmLayaAbout, hcNoContext,
       NewItem('~В~ихід', '', kbAltX, cmQuit, hcNoContext, nil))),
-    Items);
+    NewSubMenu('~М~одель', hcNoContext,
+      NewMenu(
+        NewItem('~О~новити стан', '', kbF2, cmLayaRefresh, hcNoContext,
+        NewItem('~В~ибрати модель', '', kbF4, cmLayaSelect, hcNoContext,
+        NewItem('~З~авантажити профіль', '', kbF5, cmLayaLoad, hcNoContext,
+        NewItem('~В~ивантажити профіль', '', kbF6, cmLayaUnload, hcNoContext,
+        NewItem('Деталі стану API', '', kbF10, cmLayaStatus, hcNoContext,
+        nil)))))),
+      NewSubMenu('~З~апит', hcNoContext,
+        NewMenu(
+          NewItem('~П~оставити запит', '', kbF3, cmLayaAsk, hcNoContext,
+          NewItem('~К~опіювати відповідь', '', kbF7, cmLayaCopy, hcNoContext,
+          NewItem('Огляд ~с~хеми', '', kbF8, cmLayaSchema, hcNoContext,
+          NewItem('Сирий ~J~SON', '', kbF9, cmLayaRaw, hcNoContext, nil))))),
+        nil)));
+
   MenuBar := New(PMenuBar, Init(R, NewMenu(Items)));
 end;
 

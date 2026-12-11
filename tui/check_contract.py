@@ -1,4 +1,4 @@
-"""Small source-contract checks for the Laya TUI/backend boundary."""
+"""Source-contract checks for the Free Vision TUI/backend boundary."""
 import ast
 from pathlib import Path
 
@@ -12,14 +12,25 @@ assert "refusing non-loopback bind" in source
 
 tui = (ROOT / "tui" / "laya-tui.pas").read_text(encoding="utf-8")
 for required in (
+    "UDrivers",
+    "UViews",
+    "UMenus",
+    "UDialogs",
+    "UApp",
+    "TApplication",
+    "PListBox",
+    "PButton",
+    "ExecuteDialog",
     "HttpGet('/health')",
     "HttpGet('/schema')",
     "HttpPost('/load'",
     "HttpPost('/unload'",
     "HttpPost('/predict'",
-    "SetConsoleOutputCP(65001)",
-    "procedure RunPrediction",
+    "procedure AskModel",
 ):
-    assert required in tui, f"missing TUI contract token: {required}"
+    assert required in tui, f"missing Free Vision TUI contract token: {required}"
 
-print("Laya TUI/backend source contract: PASS")
+workflow = (ROOT / ".github" / "workflows" / "laya-tui-build.yml").read_text(encoding="utf-8")
+assert "fp-units-fv" in workflow, "CI must install Free Vision units"
+
+print("Free Vision TUI/backend source contract: PASS")

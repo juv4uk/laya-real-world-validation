@@ -80,8 +80,17 @@ print("Free Vision TUI/backend source contract: PASS")
 # і мусить мати текстовий відшкодувальний варіант.
 tui = (ROOT / "tui" / "laya-tui.pas").read_text(encoding="utf-8")
 
-assert "VYSHNIA_MARK: UnicodeString = #$28E4#$281A#$28E4" in tui, (
-    "the Vyshnia mark must be the three Braille cells U+28E4 U+281A U+28E4"
+# Знак мусить бути саме трьома клітинками Braille з точними кодпойнтами.
+# Перевіряємо кодпойнти, а не байти: так перевірка не залежить від того,
+# як саме символ записано в джерелі.
+import re as _re
+
+_mark = _re.search(r"VYSHNIA_MARK = '([^']*)'", tui)
+assert _mark is not None, "VYSHNIA_MARK must be a plain string literal"
+_codepoints = [ord(ch) for ch in _mark.group(1)]
+assert _codepoints == [0x28E4, 0x281A, 0x28E4], (
+    f"the Vyshnia mark must be U+28E4 U+281A U+28E4, got "
+    f"{' '.join('U+%04X' % cp for cp in _codepoints)}"
 )
 assert "VYSHNIA_MARK_ASCII = 'o-o'" in tui, "a plain-ASCII fallback is required"
 assert "UseUnicodeMark" in tui, "the mark must be selectable at runtime"

@@ -702,10 +702,16 @@ begin
     DialogWidth := 110;
   if DialogHeight > 32 then
     DialogHeight := 32;
+  if (ScreenWidth < 42) or (ScreenHeight < 14) then
+  begin
+    FLastStatus := 'Термінал замалий для прокручуваного огляду; збільш розмір вікна.';
+    UpdateInfo;
+    Exit;
+  end;
   if DialogWidth < 30 then
-    DialogWidth := ScreenWidth;
+    DialogWidth := ScreenWidth - 2;
   if DialogHeight < 10 then
-    DialogHeight := ScreenHeight;
+    DialogHeight := ScreenHeight - 2;
 
   R.Assign(ScreenRect.A.X + 1, ScreenRect.A.Y + 1,
     ScreenRect.A.X + DialogWidth + 1, ScreenRect.A.Y + DialogHeight + 1);

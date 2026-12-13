@@ -23,6 +23,46 @@ const
   cmLayaRawJson = 1108;
   cmLayaSchema = 1109;
   cmLayaStatus = 1110;
+  cmLayaAskFree = 1111;
+
+  // Бренд-знак Vyshnia: вишня на торті.
+  //
+  //   (o)
+  //
+  // Дужки читаються як поверхня торта, `o` — як вишня на ній. Знак
+  // складається з трьох символів і є ЧИСТИМ ASCII: жодного ризику
+  // tofu-квадрата в будь-якому шрифті чи терміналі. Саме тому окремий
+  // текстовий fallback тут не потрібен — основний знак уже текстовий.
+  //
+  // Меню-бар Free Vision має висоту один рядок (`R.B.Y := R.A.Y + 1`),
+  // тому багаторядковий піксельний малюнок там фізично не розміщується.
+  // Цей знак обходить обмеження: він не малює торт, а позначає його.
+  BRAND_MARK = '(o)';
+  // Попередній знак лишається доступним для порівняння та відкату.
+  BRAND_MARK_LEGACY = 'o-o';
+
+  // Справжній текстовий рендеринг знака для вікна «Про Vyshnia Terminal».
+  // У меню-барі вміщується лише триклітинний знак, тому повний малюнок
+  // живе тут — у діалозі, де є місце на десять рядків.
+  // Чистий ASCII: жодної залежності від шрифту.
+  ABOUT_ART =
+    '        .-.' +
+    #13#10 +
+    '       ( o )' +
+    #13#10 +
+    '        `-''' +
+    #13#10 +
+    '      _.-''-._' +
+    #13#10 +
+    '    .''       ''.' +
+    #13#10 +
+    '   /===========\' +
+    #13#10 +
+    '   |  Vyshnia  |' +
+    #13#10 +
+    '   |  Terminal |' +
+    #13#10 +
+    '   |___________|';
 
 var
   { False — усі панелі й знак показуються без не-ASCII гліфів.
@@ -89,11 +129,15 @@ type
     procedure LoadSelectedProfile;
     procedure UnloadSelectedProfile;
     procedure AskModel;
+    function PromptLine(const Title, Caption: UnicodeString;
+      out Value: UnicodeString): Boolean;
+    procedure AskFree;
     procedure ShowAbout;
   end;
 
 var
   ApiUrl: string;
+  BrandMark: string;
   MyApp: TLayaApp;
 
 function FindData(Parent: TJSONData; const Key: string): TJSONData;
@@ -234,7 +278,7 @@ begin
     if BestIndex < 0 then
       Break;
     Used[BestIndex] := True;
-    Part := Names[BestIndex] + ' ' + UnicodeString(FormatFloat('0.0%', BestValue));
+    Part := Names[BestIndex] + ' ' + UnicodeString(FormatFloat('0.0', BestValue * 100) + '%');
     if Result = '' then
       Result := Part
     else
@@ -242,7 +286,8 @@ begin
   end;
 end;
 
-function TaskSummary(const Title: UnicodeString; Answer: TJSONData): UnicodeString;
+function TaskSummary(const Title: UnicodeString; Answer: TJSONData;
+  const Question: UnicodeString = ''): UnicodeString;
 var
   Choice: UnicodeString;
   Confidence: Double;
@@ -256,8 +301,10 @@ begin
   Choice := JsonText(Answer, 'choice', 'невідомо');
   Confidence := JsonNumber(Answer, 'answer_confidence', -1);
   Result := Title + ': ' + Choice;
+  if Question <> '' then
+    Result := Title + ' — питання: ' + Question + #13#10 + '  Відповідь: ' + Choice;
   if Confidence >= 0 then
-    Result := Result + '  (' + UnicodeString(FormatFloat('0.0%', Confidence)) + ')';
+    Result := Result + '  (' + UnicodeString(FormatFloat('0.0', Confidence * 100) + '%') + ')';
 
   ProbabilityText := ProbabilitySummary(Answer);
   if ProbabilityText <> '' then
@@ -399,8 +446,11 @@ begin
   R.B.Y := R.A.Y + 1;
 
   // The brand menu is the leftmost item, like the Apple menu in macOS.
-  // Keep the mark ASCII-only so it remains readable in Windows Terminal.
-  Items := NewSubMenu('o-o ~V~yshnia', hcNoContext,
+  // BrandMark is the cherry-on-the-cake sign `(o)`; it is pure ASCII, so it
+  // renders in every terminal without a fallback path. The menu shows the
+  // mark alone — the full art lives in the About dialog.
+  // Лише знак, без підпису — як яблуко в меню macOS.
+  Items := NewSubMenu(BrandMark, hcNoContext,
     NewMenu(
       NewItem('~П~ро Vyshnia Terminal', '', kbNoKey, cmLayaAbout, hcNoContext,
       NewItem('~В~ихід', '', kbAltX, cmQuit, hcNoContext, nil))),
@@ -415,9 +465,10 @@ begin
       NewSubMenu('~З~апит', hcNoContext,
         NewMenu(
           NewItem('~П~оставити запит', '', kbF3, cmLayaAsk, hcNoContext,
+          NewItem('Вільне ~п~итання (будь-яка тема)', '', kbF11, cmLayaAskFree, hcNoContext,
           NewItem('Схема Laya', '', kbF8, cmLayaSchema, hcNoContext,
           NewItem('Сирий JSON', '', kbF9, cmLayaRawJson, hcNoContext,
-          NewItem('~К~опіювати відповідь', '', kbF7, cmLayaCopy, hcNoContext, nil))))),
+          NewItem('~К~опіювати відповідь', '', kbF7, cmLayaCopy, hcNoContext, nil)))))),
         nil)));
 
   MenuBar := New(PMenuBar, Init(R, NewMenu(Items)));
@@ -432,11 +483,12 @@ begin
   New(StatusLine, Init(R,
     NewStatusDef(0, $FFFF,
       NewStatusKey('~F2~ Оновити', kbF2, cmLayaRefresh,
+      NewStatusKey('~F11~ Вільне', kbF11, cmLayaAskFree,
       NewStatusKey('~F3~ Запит', kbF3, cmLayaAsk,
       NewStatusKey('~F4~ Модель', kbF4, cmLayaSelect,
       NewStatusKey('~F5~ Завантажити', kbF5, cmLayaLoad,
       NewStatusKey('~F6~ Вивантажити', kbF6, cmLayaUnload,
-      NewStatusKey('~Alt-X~ Вихід', kbAltX, cmQuit, nil)))))),
+      NewStatusKey('~Alt-X~ Вихід', kbAltX, cmQuit, nil))))))),
       nil)));
 end;
 
@@ -1093,6 +1145,7 @@ var
   Dialog: PDialog;
   Input: PInputLine;
   SchemaResponse, Questions, ResponseData, Answers, Routing: TJSONData;
+  DomainQuestion, FailureQuestion: UnicodeString;
   Request: TJSONObject;
   Raw: UTF8String;
   Stage: UnicodeString;
@@ -1183,6 +1236,8 @@ begin
       Request := TJSONObject.Create;
       try
         Request.Add('profile', UTF8Encode(Profile));
+        DomainQuestion := JsonText(FindData(Questions, 'domain'), 'instructions', '');
+        FailureQuestion := JsonText(FindData(Questions, 'failure'), 'instructions', '');
         Request.Add('state', UTF8Encode(Query));
         Request.Add('questions', ParseJson(UTF8String(Questions.AsJSON)));
 
@@ -1229,12 +1284,15 @@ begin
       ResultText := 'Профіль: ' + Profile + #13#10 +
         'Маршрут: ' + JsonText(Routing, 'model', '—') + #13#10 +
         'Час: ' + IntToStr(Int64(ElapsedMs)) + ' мс' + #13#10 +
-        'Розмір відповіді: ' + IntToStr(ResponseBytes) + ' Б' + #13#10#13#10 +
-        TaskSummary('ПІДСИСТЕМА', FindData(Answers, 'domain'));
+        'Розмір відповіді: ' + IntToStr(ResponseBytes) + ' Б' + #13#10 +
+        'Запит: ' + Query + #13#10#13#10 +
+        TaskSummary('ПІДСИСТЕМА', FindData(Answers, 'domain'),
+          DomainQuestion);
 
       Stage := 'формування результату: failure';
       ResultText := ResultText + #13#10#13#10 +
-        TaskSummary('МЕХАНІЗМ ЗБОЮ', FindData(Answers, 'failure')) + #13#10#13#10 +
+        TaskSummary('МЕХАНІЗМ ЗБОЮ', FindData(Answers, 'failure'),
+          FailureQuestion) + #13#10#13#10 +
         'Це прогноз моделі, а не підтверджений діагноз.';
     finally
       Stage := 'звільнення JSON-відповіді';
@@ -1262,15 +1320,200 @@ begin
   end;
 end;
 
-procedure TLayaApp.ShowAbout;
+function TLayaApp.PromptLine(const Title, Caption: UnicodeString;
+  out Value: UnicodeString): Boolean;
+var
+  R: Objects.TRect;
+  Dialog: PDialog;
+  Input: PInputLine;
 begin
+  Value := '';
+  Result := False;
+  R.Assign(5, 5, 75, 13);
+  Dialog := New(PDialog, Init(R, Title));
+  if Dialog = nil then
+    Exit;
+  R.Assign(3, 2, 65, 3);
+  Dialog^.Insert(New(PStaticText, Init(R, Caption)));
+  R.Assign(3, 4, 65, 5);
+  Input := New(PInputLine, Init(R, 2048));
+  Dialog^.Insert(Input);
+  R.Assign(35, 6, 47, 8);
+  Dialog^.Insert(New(PButton, Init(R, '~О~К', cmOK, bfDefault)));
+  R.Assign(49, 6, 61, 8);
+  Dialog^.Insert(New(PButton, Init(R, '~С~касувати', cmCancel, bfNormal)));
+  if ExecuteDialog(Dialog, @Value) <> cmOK then
+    Exit;
+  Value := Trim(Value);
+  Result := Value <> '';
+end;
+
+procedure TLayaApp.AskFree;
+var
+  Profile, Query, Question, OptionsText, Part, ResultText: UnicodeString;
+  Request, QuestionsObj, QuestionObj, Criteria: TJSONObject;
+  ResponseData, Answers, Routing: TJSONData;
+  Raw: UTF8String;
+  StartedAt, ElapsedMs: QWord;
+  I, Count: Integer;
+begin
+  if not FOnline then
+  begin
+    FLastStatus := 'Backend недоступний.';
+    UpdateInfo;
+    Exit;
+  end;
+  Profile := SelectedProfile;
+  if (Profile = '') or (not ContainsName(FLoaded, Profile)) then
+  begin
+    FLastStatus := 'Спочатку вибери (F4) і завантаж (F5) модель.';
+    UpdateInfo;
+    Exit;
+  end;
+  if not PromptLine('Вільне питання 1/3', 'Текст, який треба оцінити:', Query) then
+  begin
+    FLastStatus := 'Вільне питання скасовано.';
+    UpdateInfo;
+    Exit;
+  end;
+  if not PromptLine('Вільне питання 2/3', 'Питання до моделі:', Question) then
+  begin
+    FLastStatus := 'Вільне питання скасовано.';
+    UpdateInfo;
+    Exit;
+  end;
+  if not PromptLine('Вільне питання 3/3',
+    'Варіанти відповіді через кому (мінімум 2):', OptionsText) then
+  begin
+    FLastStatus := 'Вільне питання скасовано.';
+    UpdateInfo;
+    Exit;
+  end;
+
+  FLastQuery := Query;
+  UpdateQueryView;
   FResultText := '';
-  FLastStatus :=
-    'Vyshnia Terminal — локальна консоль Laya' + #13#10 +
-    'Інтерфейс: Vyshnia / Free Vision Unicode / Free Pascal' + #13#10 +
-    'Backend: локальний Python/Laya API' + #13#10 +
+  UpdateResultView;
+
+  Request := TJSONObject.Create;
+  try
+    try
+      Criteria := TJSONObject.Create;
+      Count := 0;
+      Part := '';
+      OptionsText := OptionsText + ',';
+      for I := 1 to Length(OptionsText) do
+        if OptionsText[I] = ',' then
+        begin
+          Part := Trim(Part);
+          if (Part <> '') and (Criteria.IndexOfName(UTF8Encode(Part)) < 0) then
+          begin
+            Criteria.Add(UTF8Encode(Part), UTF8Encode(Part));
+            Inc(Count);
+          end;
+          Part := '';
+        end
+        else
+          Part := Part + OptionsText[I];
+      if Count < 2 then
+      begin
+        Criteria.Free;
+        raise Exception.Create('потрібно щонайменше 2 різні варіанти');
+      end;
+      QuestionObj := TJSONObject.Create;
+      QuestionObj.Add('type', 'choice');
+      QuestionObj.Add('instructions', UTF8Encode(Question));
+      QuestionObj.Add('criteria', Criteria);
+      QuestionsObj := TJSONObject.Create;
+      QuestionsObj.Add('free', QuestionObj);
+      Request.Add('profile', UTF8Encode(Profile));
+      Request.Add('state', UTF8Encode(Query));
+      Request.Add('questions', QuestionsObj);
+
+      FLastStatus := 'Виконую вільне питання...';
+      UpdateInfo;
+      StartedAt := GetTickCount64;
+      Raw := HttpPost('/predict', UTF8String(UTF8Encode(Request.AsJSON)));
+      ElapsedMs := GetTickCount64 - StartedAt;
+      FLastRawJson := UnicodeString(UTF8Decode(Raw));
+
+      ResponseData := ParseJson(Raw);
+      try
+        Answers := FindData(ResponseData, 'answers');
+        Routing := FindData(ResponseData, 'routing');
+        if Answers = nil then
+          raise Exception.Create(JsonText(ResponseData, 'error', 'у відповіді немає answers'));
+        ResultText := 'Профіль: ' + Profile + #13#10 +
+          'Маршрут: ' + JsonText(Routing, 'model', '—') + #13#10 +
+          'Час: ' + IntToStr(Int64(ElapsedMs)) + ' мс' + #13#10 +
+          'Текст: ' + Query + #13#10#13#10 +
+          TaskSummary('ВІЛЬНЕ ПИТАННЯ', FindData(Answers, 'free'), Question) +
+          #13#10#13#10 + 'Це прогноз моделі, а не підтверджений факт.';
+      finally
+        ResponseData.Free;
+      end;
+      FLastStatus := 'Вільне питання виконано.';
+      FResultText := ResultText;
+      UpdateInfo;
+      if FResultList <> nil then
+        FResultList^.Select;
+    except
+      on E: Exception do
+      begin
+        FResultText := '';
+        FLastStatus := 'Помилка вільного питання: ' + UnicodeString(E.Message);
+        UpdateInfo;
+      end;
+    end;
+  finally
+    Request.Free;
+  end;
+end;
+
+procedure TLayaApp.ShowAbout;
+var
+  R, DesktopRect: Objects.TRect;
+  Dialog: PDialog;
+  Info: UnicodeString;
+  W, H, X, Y, ArtX: Integer;
+begin
+  // Справжній малюнок знака живе тут, а не в меню-барі: у меню-барі
+  // вміщується лише триклітинний знак, а тут є місце на десять рядків.
+  Desktop^.GetExtent(DesktopRect);
+  W := 64;
+  H := 22;
+  X := DesktopRect.A.X + ((DesktopRect.B.X - DesktopRect.A.X) - W) div 2;
+  Y := DesktopRect.A.Y + ((DesktopRect.B.Y - DesktopRect.A.Y) - H) div 2;
+  if X < DesktopRect.A.X then
+    X := DesktopRect.A.X;
+  if Y < DesktopRect.A.Y then
+    Y := DesktopRect.A.Y;
+
+  R.Assign(X, Y, X + W, Y + H);
+  Dialog := New(PDialog, Init(R, 'Про Vyshnia Terminal'));
+  if Dialog = nil then
+    Exit;
+
+  // Малюнок центруємо: він — головне у цьому вікні.
+  ArtX := 3 + ((W - 6) - 15) div 2;
+  R.Assign(ArtX, 2, ArtX + 15, 11);
+  Dialog^.Insert(New(PStaticText, Init(R, UnicodeString(ABOUT_ART))));
+
+  Info :=
+    'Інтерфейс: Vyshnia / Free Vision Unicode' + #13#10 +
+    'Рушій: локальний Python/Laya API' + #13#10 +
     'Адреса: ' + UnicodeString(ApiUrl) + #13#10#13#10 +
     'Інтерфейс не тренує модель і не змінює ваги.';
+  R.Assign(3, 12, W - 3, 17);
+  Dialog^.Insert(New(PStaticText, Init(R, Info)));
+
+  R.Assign((W - 12) div 2, H - 3, (W - 12) div 2 + 12, H - 1);
+  Dialog^.Insert(New(PButton, Init(R, '~О~К', cmOK, bfDefault)));
+
+  Desktop^.ExecView(Dialog);
+  Dispose(Dialog, Done);
+
+  FLastStatus := 'Vyshnia Terminal — локальна консоль Laya.';
   UpdateInfo;
 end;
 
@@ -1285,6 +1528,7 @@ begin
       cmLayaLoad: LoadSelectedProfile;
       cmLayaUnload: UnloadSelectedProfile;
       cmLayaAsk: AskModel;
+      cmLayaAskFree: AskFree;
       cmLayaAbout: ShowAbout;
       cmLayaCopy: CopyAnswer;
       cmLayaRawJson: ShowRawJson;
@@ -1302,6 +1546,7 @@ var
   I: Integer;
 begin
   ApiUrl := DEFAULT_API_URL;
+  BrandMark := BRAND_MARK;
   if GetEnvironmentVariable('LAYATUI_ASCII') <> '' then
     UseUnicodeMark := False;
   I := 1;
@@ -1316,11 +1561,15 @@ begin
     begin
       UseUnicodeMark := False;
     end
+    else if ParamStr(I) = '--legacy-logo' then
+      BrandMark := BRAND_MARK_LEGACY
     else if ParamStr(I) = '--help' then
     begin
-      WriteLn('Usage: LayaTui [--url http://127.0.0.1:8765] [--ascii]');
+      WriteLn('Usage: LayaTui [--url http://127.0.0.1:8765] [--ascii] [--legacy-logo]');
       WriteLn('');
-      WriteLn('  --ascii   do not use non-ASCII glyphs in panels or the brand mark');
+      WriteLn('  --ascii   do not use non-ASCII glyphs in panels');
+      WriteLn('  --legacy-logo  draw the previous brand mark "', BRAND_MARK_LEGACY,
+        '" instead of the cherry-on-the-cake sign "', BRAND_MARK, '".');
       Halt(0);
     end;
     Inc(I);

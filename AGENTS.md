@@ -2,7 +2,7 @@
 
 Наш оригінальний framework-код, документація, схеми, інструкції, власні fixture та конфігурації цього репозиторію — під ВОЛЬНІСТЮ лише в межах підтвердженого авторства. Кореневий LICENSE не змінює чужі ліцензії.
 
-Обов'язково читай [VOLNOST-AND-AUTHORSHIP.md](https://github.com/juv4uk/pravda/blob/master/docs/LICENSING-POLICY.md), [реєстр provenance](https://github.com/juv4uk/ecosystem/blob/master/docs/policy/REPOSITORIES-LICENSE-AUDIT.md) та `THIRD_PARTY_NOTICES.md`.
+Обов'язково читай [VOLNOST-AND-AUTHORSHIP.md](https://github.com/juv4uk/ecosystem/blob/master/docs/policy/VOLNOST-AND-AUTHORSHIP.md), [реєстр provenance](https://github.com/juv4uk/ecosystem/blob/master/docs/policy/REPOSITORIES-LICENSE-AUDIT.md) та `THIRD_PARTY_NOTICES.md`.
 
 Зовнішні внески й AI/service-generated результати не стають нашою роботою автоматично: перевір умови сервісу, джерела, автора й підтверджене право на ліцензування.
 

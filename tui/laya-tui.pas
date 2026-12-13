@@ -45,6 +45,44 @@ const
   // У меню-барі вміщується лише триклітинний знак, тому повний малюнок
   // живе тут — у діалозі, де є місце на десять рядків.
   // Чистий ASCII: жодної залежності від шрифту.
+  // Unicode-версія: напівблоки та затінення, доступні у Cascadia/Consolas.
+  ABOUT_ART_UNICODE =
+    '               ▄▄▄' +
+    #13#10 +
+    '            ╱ ▄█████▄' +
+    #13#10 +
+    '           ╱   ▀▀▀▀▀▀' +
+    #13#10 +
+    '          ╱' +
+    #13#10 +
+    '       ▄▄▄██▄▄' +
+    #13#10 +
+    '     ▄█████████▄' +
+    #13#10 +
+    '    ██▀▀████████▌' +
+    #13#10 +
+    '    ██▄▄▄███████▌' +
+    #13#10 +
+    '     ▀█████████▀' +
+    #13#10 +
+    '       ▀▀▀██▀▀▀' +
+    #13#10 +
+    ' ▄▄▄▄▄██▀▀▀██▄▄▀▀▄██▄▄▄▄▄▄' +
+    #13#10 +
+    ' █░░░░░░░░░░░░░░░░░░░░░░░█' +
+    #13#10 +
+    ' █▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒█' +
+    #13#10 +
+    ' █▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓█' +
+    #13#10 +
+    ' █▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒█' +
+    #13#10 +
+    ' █░░░░░░░░░░░░░░░░░░░░░░░█' +
+    #13#10 +
+    ' ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀' +
+    #13#10 +
+    ' ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔';
+
   ABOUT_ART =
     '           ,-.' +
     #13#10 +
@@ -1495,7 +1533,7 @@ begin
   // вміщується лише триклітинний знак, а тут є місце на десять рядків.
   Desktop^.GetExtent(DesktopRect);
   W := 64;
-  H := 30;
+  H := 31;
   X := DesktopRect.A.X + ((DesktopRect.B.X - DesktopRect.A.X) - W) div 2;
   Y := DesktopRect.A.Y + ((DesktopRect.B.Y - DesktopRect.A.Y) - H) div 2;
   if X < DesktopRect.A.X then
@@ -1510,15 +1548,18 @@ begin
 
   // Малюнок центруємо: він — головне у цьому вікні.
   ArtX := 3 + ((W - 6) - 27) div 2;
-  R.Assign(ArtX, 2, ArtX + 27, 19);
-  Dialog^.Insert(New(PStaticText, Init(R, UnicodeString(ABOUT_ART))));
+  R.Assign(ArtX, 2, ArtX + 27, 21);
+  if UseUnicodeMark then
+    Dialog^.Insert(New(PStaticText, Init(R, UnicodeString(ABOUT_ART_UNICODE))))
+  else
+    Dialog^.Insert(New(PStaticText, Init(R, UnicodeString(ABOUT_ART))));
 
   Info :=
     'Інтерфейс: Vyshnia / Free Vision Unicode' + #13#10 +
     'Рушій: локальний Python/Laya API' + #13#10 +
     'Адреса: ' + UnicodeString(ApiUrl) + #13#10#13#10 +
     'Інтерфейс не тренує модель і не змінює ваги.';
-  R.Assign(3, 20, W - 3, 25);
+  R.Assign(3, 22, W - 3, 27);
   Dialog^.Insert(New(PStaticText, Init(R, Info)));
 
   R.Assign((W - 12) div 2, H - 3, (W - 12) div 2 + 12, H - 1);

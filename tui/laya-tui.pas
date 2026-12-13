@@ -1509,8 +1509,8 @@ begin
     Exit;
 
   // Малюнок центруємо: він — головне у цьому вікні.
-  ArtX := 3 + ((W - 6) - 27) div 2;
-  R.Assign(ArtX, 2, ArtX + 27, 19);
+  ArtX := 3 + ((W - 6) - 31) div 2;
+  R.Assign(ArtX, 2, ArtX + 31, 19);
   Dialog^.Insert(New(PStaticText, Init(R, UnicodeString(ABOUT_ART))));
 
   Info :=

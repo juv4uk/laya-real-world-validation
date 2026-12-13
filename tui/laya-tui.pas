@@ -465,7 +465,7 @@ begin
       NewSubMenu('~З~апит', hcNoContext,
         NewMenu(
           NewItem('~П~оставити запит', '', kbF3, cmLayaAsk, hcNoContext,
-          NewItem('Вільне ~п~итання (будь-яка тема)', '', kbF11, cmLayaAskFree, hcNoContext,
+          NewItem('Вільне ~п~итання (будь-яка тема)', '', kbCtrlF3, cmLayaAskFree, hcNoContext,
           NewItem('Схема Laya', '', kbF8, cmLayaSchema, hcNoContext,
           NewItem('Сирий JSON', '', kbF9, cmLayaRawJson, hcNoContext,
           NewItem('~К~опіювати відповідь', '', kbF7, cmLayaCopy, hcNoContext, nil)))))),
@@ -483,7 +483,7 @@ begin
   New(StatusLine, Init(R,
     NewStatusDef(0, $FFFF,
       NewStatusKey('~F2~ Оновити', kbF2, cmLayaRefresh,
-      NewStatusKey('~F11~ Вільне', kbF11, cmLayaAskFree,
+      NewStatusKey('~^F3~ Вільне', kbCtrlF3, cmLayaAskFree,
       NewStatusKey('~F3~ Запит', kbF3, cmLayaAsk,
       NewStatusKey('~F4~ Модель', kbF4, cmLayaSelect,
       NewStatusKey('~F5~ Завантажити', kbF5, cmLayaLoad,

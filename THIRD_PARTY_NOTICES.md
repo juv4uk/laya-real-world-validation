@@ -1,8 +1,8 @@
 # Повідомлення про сторонні компоненти та походження
 
-Кореневий файл LICENSE містить ліцензію ВОЛЬНІСТЬ для оригінальних матеріалів цього репозиторію: авторського коду каркаса Real-World Validation, документації, схем, інструкцій, власних тестових fixture та конфігурацій, якщо конкретний файл не має окремого notice.
+Кореневий файл LICENSE містить ліцензію ВОЛЬНОСТІ для оригінальних матеріалів цього репозиторію: авторського коду каркаса Real-World Validation, документації, схем, інструкцій, власних тестових fixture та конфігурацій, якщо конкретний файл не має окремого notice.
 
-ВОЛЬНІСТЬ не скасовує, не замінює та не relicenses права на сторонні програмні компоненти, моделі, ваги, токенізатори, дані або залежності.
+ВОЛЬНОСТІ не скасовують, не замінює та не relicenses права на сторонні програмні компоненти, моделі, ваги, токенізатори, дані або залежності.
 
 ## Laya 0.6.0 — код і модель
 
@@ -33,10 +33,10 @@
 - Реальні інциденти: локальні дані; цей репозиторій не надає дозволу на їх публікацію.
 
 
-Повний міжрепозиторний алгоритм застосування «ВОЛЬНОСТІ»: [публічна політика ліцензування](https://github.com/juv4uk/pravda/blob/master/VOLNOST-POLICY.md).
+Повний міжрепозиторний алгоритм застосування «ВОЛЬНОСТЕЙ»: [публічна політика ліцензування](https://github.com/juv4uk/pravda/blob/master/VOLNOSTI-POLICY.md).
 
 ## Ліцензія авторської роботи та сторонні компоненти
 
 Кореневий [LICENSE](LICENSE) поширюється тільки на оригінальні авторські матеріали у підтвердженому scope. Laya/Apache-2.0, mmBERT/MIT, ваги, моделі, токенізатори, датасети та всі інші сторонні компоненти зберігають свої upstream-ліцензії, attribution і NOTICE; див. наведені вище записи.
 
-Повна політика: [VOLNOST-AND-AUTHORSHIP.md](https://github.com/juv4uk/ecosystem/blob/master/docs/policy/VOLNOST-AND-AUTHORSHIP.md) та [VOLNOST-POLICY.md](https://github.com/juv4uk/pravda/blob/master/VOLNOST-POLICY.md).
+Повна політика: [VOLNOSTI-AND-AUTHORSHIP.md](https://github.com/juv4uk/ecosystem/blob/master/docs/policy/VOLNOSTI-AND-AUTHORSHIP.md) та [VOLNOSTI-POLICY.md](https://github.com/juv4uk/pravda/blob/master/VOLNOSTI-POLICY.md).

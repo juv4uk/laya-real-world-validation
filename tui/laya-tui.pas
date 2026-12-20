@@ -59,6 +59,7 @@ type
     FOnline: Boolean;
     constructor Init;
     destructor Done; virtual;
+    function GetPalette: PPalette; virtual;
     procedure InitMenuBar; virtual;
     procedure InitStatusLine; virtual;
     procedure HandleEvent(var Event: TEvent); virtual;
@@ -80,7 +81,25 @@ type
 var
   ApiUrl: string;
   BrandMark: string;
+  NoColorRequested: Boolean;
+  BrandPalette: String;
   MyApp: TLayaApp;
+
+{ Палітра Vyshnia.
+  Turbo Vision нумерує записи палітри TApplication так:
+    1      — фон робочого столу;
+    2..7   — меню-бар і статусний рядок;
+    8..15  — сині вікна; 16..23 — ціанові; 24..31 — сірі; 32+ — діалоги.
+  Запис 5 — виділений пункт меню й статусу, запис 7 — його скорочення.
+  Копіюємо штатну CAppColor і перефарбовуємо лише ці два записи у
+  вишневий: $4F — біле на червоному, $4E — жовте на червоному.
+  Решта палітри лишається автентичною Turbo Vision. }
+procedure InitBrandPalette;
+begin
+  BrandPalette := CAppColor;
+  BrandPalette[5] := #$4F;
+  BrandPalette[7] := #$4E;
+end;
 
 function FindData(Parent: TJSONData; const Key: string): TJSONData;
 begin
@@ -336,6 +355,10 @@ begin
   // Free Vision's inherited TObject.Init clears object data fields.
   // Initialize TLayaApp-owned fields only after the inherited constructor.
   inherited Init;
+  // TApplication.Init сам вибирає AppPalette за можливостями дисплея, тому
+  // NO_COLOR застосовуємо після нього, інакше наш вибір буде перетерто.
+  if NoColorRequested then
+    AppPalette := apBlackWhite;
   FProfiles := TStringList.Create;
   FLoaded := TStringList.Create;
   FProfileList := nil;
@@ -362,6 +385,14 @@ begin
   inherited Done;
   FLoaded.Free;
   FProfiles.Free;
+end;
+
+function TLayaApp.GetPalette: PPalette;
+begin
+  if NoColorRequested then
+    Result := inherited GetPalette
+  else
+    Result := PPalette(@BrandPalette);
 end;
 
 procedure TLayaApp.InitMenuBar;
@@ -1110,6 +1141,7 @@ begin
   ApiUrl := DEFAULT_API_URL;
   BrandMark := BRAND_MARK_UNICODE;
   ForceAscii := GetEnvironmentVariable('LAYA_TUI_ASCII') <> '';
+  NoColorRequested := GetEnvironmentVariable('NO_COLOR') <> '';
   I := 1;
   while I <= ParamCount do
   begin
@@ -1139,6 +1171,7 @@ end;
 
 begin
   ParseArguments;
+  InitBrandPalette;
   MyApp.Init;
   MyApp.Run;
   MyApp.Done;

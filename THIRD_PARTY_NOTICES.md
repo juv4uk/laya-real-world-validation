@@ -39,4 +39,4 @@
 
 Кореневий [LICENSE](LICENSE) поширюється тільки на оригінальні авторські матеріали у підтвердженому scope. Laya/Apache-2.0, mmBERT/MIT, ваги, моделі, токенізатори, датасети та всі інші сторонні компоненти зберігають свої upstream-ліцензії, attribution і NOTICE; див. наведені вище записи.
 
-Повна політика: [VOLNOSTI-AND-AUTHORSHIP.md](https://github.com/juv4uk/ecosystem/blob/master/docs/policy/VOLNOSTI-AND-AUTHORSHIP.md) та [VOLNOSTI-POLICY.md](https://github.com/juv4uk/pravda/blob/master/VOLNOSTI-POLICY.md).
+Повна політика: [LICENSING-POLICY.md](https://github.com/juv4uk/pravda/blob/master/docs/LICENSING-POLICY.md) та [VOLNOSTI-POLICY.md](https://github.com/juv4uk/pravda/blob/master/VOLNOSTI-POLICY.md).

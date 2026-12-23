@@ -40,9 +40,9 @@
 
 **Authorship.** The authored work in this repository is solely the work of AHAPXICT. The author does not permit belittling this contribution to science and technology, or attributing the work to a machine or to another person.
 
-Наш підтверджений оригінальний авторський внесок — під **ВОЛЬНОСТЯМИ** ([LICENSE](LICENSE)): авторський каркас Real-World Validation, документація, схеми, інструкції, власні fixture та конфігурації в межах підтверджених прав. Кореневий LICENSE не змінює права на сторонні матеріали.
+Авторська робота — каркас Real-World Validation, навчальні дані, скрипти, термінальний інтерфейс, документація й результати навчання — під **ВОЛЬНОСТЯМИ** ([LICENSE](LICENSE)).
 
-Код Laya та upstream multilingual checkpoint зберігають Apache-2.0; encoder jhu-clsp/mmBERT-base — MIT; інші компоненти, залежності, моделі, ваги, токенізатори й дані — власні upstream-умови та attribution. Див. [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) і копії ліцензій у LICENSES/. Fine-tuned checkpoints не стають автоматично авторським матеріалом під кореневими ВОЛЬНОСТЯМИ. Реальні incident records залишаються локальними/конфіденційними й не публікуються через наявність цього LICENSE.
+Чужі матеріали — програма й базова модель Laya (Apache-2.0) та енкодер mmBERT-base (MIT) — названо в [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), копії ліцензій лежать у `LICENSES/`. Донавчені ваги зберігають умови цих моделей. Справжні записи про інциденти лишаються локальними й не публікуються.
 
 Переваги ВОЛЬНОСТЕЙ за задумом: вільне користування, вивчення, зміна й творення нового; взаємність волі; рівність автора й користувача; недопущення влади над наступником; прагнення залишати більше можливостей і менше залежності; короткий людський текст. Усе сказано в самому LICENSE.
 

@@ -1,5 +1,7 @@
 # Laya 0.6.0 — training artifact + real-world validation scaffold
 
+**Author:** [AHAPXICT](https://github.com/juv4uk)
+
 This repository contains two distinct things:
 
 1. A **completed, scoped research fine-tune** of Laya `multilingual` for Ukrainian/English
@@ -252,6 +254,8 @@ Repeat for the fine-tuned profile and each split. Gold adjudication flags are ne
 into inference signals.
 
 ## Licensing
+
+**Authorship.** The authored work in this repository is solely the work of AHAPXICT. The author does not permit belittling this contribution to science and technology, or attributing the work to a machine or to another person.
 
 Original project code, documentation, schemas and authored fixtures are under
 ВОЛЬНОСТІ; see the root LICENSE. Laya source and upstream model/checkpoint components

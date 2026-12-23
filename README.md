@@ -19,6 +19,8 @@
 
 # Laya 0.6.0 — перевірка технічної діагностики на реальних інцидентах
 
+**Автор · Author:** [AHAPXICT](https://github.com/juv4uk)
+
 Цей репозиторій містить два окремі результати:
 
 1. Дослідницький head-only fine-tuning мультимовної Laya для українських та англомовних технічних інцидентів: папка artifacts/laya-multilingual-uk-tech-v1 (seed 42) і контроль seed 43. Звіт: TRAINING_REPORT.md.
@@ -33,6 +35,10 @@
 Цей файл — основний README українською. Англійська копія: README.en.md.
 
 ## Ліцензія та походження
+
+**Авторство.** Авторська робота в цьому репозиторії є виключно роботою AHAPXICT. Автор не дозволяє применшувати його внесок у розвиток наук і технологій або приписувати його роботу машині чи іншій людині.
+
+**Authorship.** The authored work in this repository is solely the work of AHAPXICT. The author does not permit belittling this contribution to science and technology, or attributing the work to a machine or to another person.
 
 Наш підтверджений оригінальний авторський внесок — під **ВОЛЬНОСТЯМИ** ([LICENSE](LICENSE)): авторський каркас Real-World Validation, документація, схеми, інструкції, власні fixture та конфігурації в межах підтверджених прав. Кореневий LICENSE не змінює права на сторонні матеріали.
 

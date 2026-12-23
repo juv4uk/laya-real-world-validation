@@ -21,6 +21,8 @@
 
 **Автор · Author:** [AHAPXICT](https://github.com/juv4uk)
 
+> **Виправлення атрибуції · Attribution correction:** Машина або програмний інструмент не визнаються автором чи співавтором; докладна декларація й аудит історичних записів — [AUTHORSHIP-CORRECTION.md](AUTHORSHIP-CORRECTION.md).
+
 Цей репозиторій містить два окремі результати:
 
 1. Дослідницький head-only fine-tuning мультимовної Laya для українських та англомовних технічних інцидентів: папка artifacts/laya-multilingual-uk-tech-v1 (seed 42) і контроль seed 43. Звіт: TRAINING_REPORT.md.

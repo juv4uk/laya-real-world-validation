@@ -1,6 +1,6 @@
 # AGENTS.md — права та ВОЛЬНОСТІ
 
-Наш оригінальний framework-код, документація, схеми, інструкції, власні fixture та конфігурації цього репозиторію — під ВОЛЬНОСТЯМИ лише в межах підтвердженого авторства. Кореневий LICENSE не змінює чужі ліцензії.
+Авторський код власника, документація, схеми, інструкції, власні fixture та конфігурації цього репозиторію — під ВОЛЬНОСТЯМИ. Кореневий LICENSE не змінює чужі ліцензії.
 
 Обов'язково читай [LICENSING-POLICY.md](https://github.com/juv4uk/pravda/blob/master/docs/LICENSING-POLICY.md), [реєстр provenance](https://github.com/juv4uk/ecosystem/blob/master/docs/policy/REPOSITORIES-LICENSE-AUDIT.md) та `THIRD_PARTY_NOTICES.md`.
 

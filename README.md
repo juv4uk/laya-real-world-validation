@@ -48,7 +48,7 @@
 
 Не називай ВОЛЬНОСТІ MIT/GPL/Apache, copyleft, public domain, OSI-approved або стандартним SPDX ID. Не домислюй patent grant, warranties, liability, termination, sublicensing, source disclosure, share-alike чи галузеві заборони. Не застосовуй нератифіковані VEPL/HFL-чернетки. Не змінюй LICENSE без прямого рішення власника.
 
-Повна нормативна політика й агентський алгоритм: [Політика ліцензування «ВОЛЬНОСТІ»](https://github.com/juv4uk/pravda/blob/master/docs/LICENSING-POLICY.md).
+Повна нормативна політика й агентський алгоритм: [Політика ВОЛЬНОСТЕЙ](https://github.com/juv4uk/pravda/blob/master/docs/LICENSING-POLICY.md).
 
 ## Середовище
 

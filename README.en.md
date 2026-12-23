@@ -254,7 +254,7 @@ into inference signals.
 ## Licensing
 
 Original project code, documentation, schemas and authored fixtures are under
-ВОЛЬНІСТЬ; see the root LICENSE. Laya source and upstream model/checkpoint components
+ВОЛЬНОСТІ; see the root LICENSE. Laya source and upstream model/checkpoint components
 remain subject to Apache-2.0. See THIRD_PARTY_NOTICES.md and LICENSES/Apache-2.0.txt.
 
 

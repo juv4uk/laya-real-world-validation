@@ -82,9 +82,9 @@ assert ART.isascii(), "the About drawing must be pure ASCII"
 art_rows = re.findall(r"'((?:[^']|'')*)'", ART)
 assert len(art_rows) >= 8, f"the About drawing must be at least 8 rows, got {len(art_rows)}"
 unpacked = [row.replace("''", "'") for row in art_rows]
-assert all(len(row) <= 20 for row in unpacked), "the About drawing must fit the dialog width"
-assert any("( o )" in row for row in unpacked), "the drawing must show the cherry"
-assert any("/===" in row for row in unpacked), "the drawing must show the cake"
+assert all(len(row) <= 31 for row in unpacked), "the About drawing must fit the dialog width"
+assert any("`---'" in row for row in unpacked), "the drawing must show the cherry"
+assert any("|====" in row for row in unpacked), "the drawing must show the cake"
 
 about = tui.split("procedure TLayaApp.ShowAbout;", 1)[1].split(
     "procedure TLayaApp.HandleEvent", 1

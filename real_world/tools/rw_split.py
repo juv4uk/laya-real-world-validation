@@ -39,8 +39,9 @@ from rw_common import (  # noqa: E402
 from rw_manifest import MANIFEST_NAME, build_manifest, write_manifest  # noqa: E402
 
 
-def _family_earliest(rows: List[Mapping[str, Any]]) -> str:
-    return min(str(r["incident_created_at"]) for r in rows)
+def _family_earliest(rows: List[Mapping[str, Any]]):
+    """Return the family's earliest absolute instant, normalized to UTC."""
+    return min(datetime_from_iso(str(r["incident_created_at"])) for r in rows)
 
 
 def allocate(families: List[str], test_frac: float, cal_frac: float, val_frac: float) -> Dict[str, List[str]]:

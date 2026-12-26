@@ -125,7 +125,7 @@ def main() -> int:
         by_family.setdefault(str(row["family_id"]), []).append(row)
     # Compare normalized UTC instants, not timestamp strings with arbitrary offsets.
     # The registered seed is used only to order families with identical earliest times.
-    same_time: Dict[str, List[str]] = {}
+    same_time: Dict[Any, List[str]] = {}
     for family, family_rows in by_family.items():
         instant = datetime_from_iso(_family_earliest(family_rows)).isoformat()
         same_time.setdefault(instant, []).append(family)

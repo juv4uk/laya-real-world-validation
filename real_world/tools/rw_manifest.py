@@ -22,6 +22,7 @@ from typing import Any, Dict, Iterable, List, Mapping, Optional
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from rw_common import (  # noqa: E402
     PROTOCOL_VERSION,
+    datetime_from_iso,
     read_jsonl,
     sha256_file,
     utcnow,
@@ -36,6 +37,49 @@ SPLIT_FILES = {
 }
 MANIFEST_NAME = "split_manifest.json"
 SIDECAR_NAME = "split_manifest.sha256"
+TEMPORAL_SPLIT_ORDER = ("train", "validation", "calibration", "locked_test")
+
+
+def temporal_order_errors(
+    rows_by_split: Mapping[str, List[Mapping[str, Any]]],
+) -> List[str]:
+    """Check that family earliest instants move forward across the four splits.
+
+    Equal boundary instants are allowed: the registered seed may separate families
+    whose earliest incident timestamps are identical.
+    """
+    errors: List[str] = []
+    earliest_by_split: Dict[str, List[tuple[str, Any]]] = {}
+    for split in TEMPORAL_SPLIT_ORDER:
+        family_earliest: Dict[str, Any] = {}
+        for row in rows_by_split.get(split, []):
+            family = str(row.get("family_id", ""))
+            try:
+                instant = datetime_from_iso(str(row["incident_created_at"]))
+            except (KeyError, TypeError, ValueError) as exc:
+                errors.append(
+                    "%s has an invalid incident_created_at for family %r: %s"
+                    % (split, family, exc)
+                )
+                continue
+            if family not in family_earliest or instant < family_earliest[family]:
+                family_earliest[family] = instant
+        earliest_by_split[split] = list(family_earliest.items())
+
+    for previous, following in zip(TEMPORAL_SPLIT_ORDER, TEMPORAL_SPLIT_ORDER[1:]):
+        previous_items = earliest_by_split[previous]
+        following_items = earliest_by_split[following]
+        if not previous_items or not following_items:
+            continue
+        latest_previous = max(instant for _, instant in previous_items)
+        earliest_following = min(instant for _, instant in following_items)
+        if latest_previous > earliest_following:
+            errors.append(
+                "family time order is reversed between %s and %s "
+                "(latest previous=%s, earliest following=%s)"
+                % (previous, following, latest_previous.isoformat(), earliest_following.isoformat())
+            )
+    return errors
 
 
 def _split_from_filename(path: Path) -> Optional[str]:
@@ -55,12 +99,14 @@ def build_manifest(out_dir: str | os.PathLike[str], source: Optional[str] = None
     incidents: List[Dict[str, Any]] = []
     family_splits: Dict[str, str] = {}
     state_by_split: Dict[str, Dict[str, str]] = {}
+    rows_by_split: Dict[str, List[Mapping[str, Any]]] = {}
     origins: set[str] = set()
     for split, name in SPLIT_FILES.items():
         path = root / name
         if not path.exists():
             raise FileNotFoundError("missing split file %s" % path)
         rows = read_jsonl(path)
+        rows_by_split[split] = rows
         if not rows:
             raise ValueError("split file %s is empty; refusing to lock an empty real split" % path)
         files[split] = {
@@ -87,9 +133,14 @@ def build_manifest(out_dir: str | os.PathLike[str], source: Optional[str] = None
                 "split": split,
                 "state_sha256": __import__("hashlib").sha256(state.encode("utf-8")).hexdigest(),
             })
+    temporal_errors = temporal_order_errors(rows_by_split)
+    if temporal_errors:
+        raise ValueError("split family chronology is invalid:\\n  - " + "\\n  - ".join(temporal_errors))
     if require_real and origins != {"real_incident"}:
         raise ValueError("manifest contains non-real record origins: %r" % sorted(origins))
-    incidents.sort(key=lambda r: (r["incident_created_at"], r["incident_id"]))
+    incidents.sort(
+        key=lambda r: (datetime_from_iso(str(r["incident_created_at"])), r["incident_id"])
+    )
     manifest = {
         "manifest_version": "1.0",
         "protocol_version": protocol_version,
@@ -152,6 +203,7 @@ def verify_manifest(out_dir: str | os.PathLike[str],
     seen_family: Dict[str, str] = {}
     seen_state: Dict[str, str] = {}
     incident_ids: set[str] = set()
+    rows_by_split: Dict[str, List[Mapping[str, Any]]] = {}
     for split, name in SPLIT_FILES.items():
         info = files.get(split)
         if not info:
@@ -166,6 +218,7 @@ def verify_manifest(out_dir: str | os.PathLike[str],
             errors.append("%s changed: manifest=%s actual=%s"
                           % (p, info.get("sha256"), actual_hash))
         rows = read_jsonl(p)
+        rows_by_split[split] = rows
         if len(rows) != info.get("rows"):
             errors.append("%s row count %d != manifest %r" % (p, len(rows), info.get("rows")))
         origins = {str(r.get("record_origin")) for r in rows}
@@ -185,6 +238,7 @@ def verify_manifest(out_dir: str | os.PathLike[str],
                 if state in seen_state and seen_state[state] != split:
                     errors.append("state text occurs in multiple splits: %r" % state[:80])
                 seen_state[state] = split
+    errors.extend(temporal_order_errors(rows_by_split))
     # The manifest's own incident list must agree with the files.
     listed = {(str(r["incident_id"]), str(r["split"])) for r in manifest.get("incidents", [])}
     actual = set()

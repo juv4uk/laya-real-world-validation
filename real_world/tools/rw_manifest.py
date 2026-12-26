@@ -135,7 +135,7 @@ def build_manifest(out_dir: str | os.PathLike[str], source: Optional[str] = None
             })
     temporal_errors = temporal_order_errors(rows_by_split)
     if temporal_errors:
-        raise ValueError("split family chronology is invalid:\\n  - " + "\\n  - ".join(temporal_errors))
+        raise ValueError("split family chronology is invalid:\n  - " + "\n  - ".join(temporal_errors))
     if require_real and origins != {"real_incident"}:
         raise ValueError("manifest contains non-real record origins: %r" % sorted(origins))
     incidents.sort(

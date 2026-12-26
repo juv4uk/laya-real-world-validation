@@ -15,8 +15,10 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import shutil
 import subprocess
 import sys
+import tempfile
 import yaml
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -29,6 +31,16 @@ PRED = FIX / "predictions"
 CAL = FIX / "calibration"
 REPORTS = FIX / "reports"
 TOOLS = ROOT / "real_world" / "tools"
+
+sys.path.insert(0, str(TOOLS))
+from rw_common import datetime_from_iso, read_jsonl, sha256_file, write_jsonl  # noqa: E402
+from rw_manifest import (  # noqa: E402
+    build_manifest,
+    temporal_order_errors,
+    verify_manifest,
+    write_manifest,
+)
+from rw_split import _family_earliest  # noqa: E402
 
 PROFILES = ("multilingual", "laya-uk-tech-v1")
 
@@ -44,6 +56,109 @@ def run(args: List[str], allow_codes: tuple[int, ...] = (0,)) -> subprocess.Comp
 def read(path: Path) -> Any:
     with open(path, encoding="utf-8") as f:
         return json.load(f)
+
+
+def temporal_order_selftest() -> None:
+    """Exercise UTC ordering and fail-closed manifest checks using fixtures only."""
+    mixed_offsets = [
+        {"incident_created_at": "2026-02-01T00:30:00+02:00"},
+        {"incident_created_at": "2026-01-31T23:00:00Z"},
+    ]
+    earliest = _family_earliest(mixed_offsets)
+    expected = datetime_from_iso("2026-02-01T00:30:00+02:00")
+    assert earliest == expected, (earliest, expected)
+    assert earliest < datetime_from_iso("2026-01-31T23:00:00Z")
+
+    valid = {
+        "train": [{"family_id": "train-family", "incident_created_at": "2026-01-01T00:00:00Z"}],
+        "validation": [{"family_id": "validation-family", "incident_created_at": "2026-02-01T00:00:00Z"}],
+        "calibration": [{"family_id": "calibration-family", "incident_created_at": "2026-03-01T00:00:00Z"}],
+        "locked_test": [{"family_id": "test-family", "incident_created_at": "2026-04-01T00:00:00Z"}],
+    }
+    assert temporal_order_errors(valid) == []
+    reversed_order = {
+        **valid,
+        "train": [{"family_id": "late-train", "incident_created_at": "2026-04-02T00:00:00Z"}],
+        "validation": [{"family_id": "early-validation", "incident_created_at": "2026-04-01T22:30:00-02:00"}],
+    }
+    assert any("family time order" in error for error in temporal_order_errors(reversed_order))
+
+    # Rebuild a fully self-consistent synthetic manifest for deliberately inverted
+    # train/locked-test families. The verifier must reject it even with fresh hashes.
+    with tempfile.TemporaryDirectory(prefix="temporal-order-", dir=str(FIX)) as temporary:
+        bad_dir = Path(temporary) / "reversed"
+        shutil.copytree(SPLIT, bad_dir)
+        split_rows = {
+            split: read_jsonl(bad_dir / (split + ".jsonl"))
+            for split in ("train", "validation", "calibration", "locked_test")
+        }
+        train_families: Dict[str, List[Dict[str, Any]]] = {}
+        locked_families: Dict[str, List[Dict[str, Any]]] = {}
+        for row in split_rows["train"]:
+            train_families.setdefault(str(row["family_id"]), []).append(row)
+        for row in split_rows["locked_test"]:
+            locked_families.setdefault(str(row["family_id"]), []).append(row)
+        earliest_train = min(train_families, key=lambda name: _family_earliest(train_families[name]))
+        latest_test = max(locked_families, key=lambda name: _family_earliest(locked_families[name]))
+
+        split_rows["train"] = (
+            [row for row in split_rows["train"] if str(row["family_id"]) != earliest_train]
+            + locked_families[latest_test]
+        )
+        split_rows["locked_test"] = (
+            [row for row in split_rows["locked_test"] if str(row["family_id"]) != latest_test]
+            + train_families[earliest_train]
+        )
+        for split, rows in split_rows.items():
+            rows.sort(key=lambda row: (datetime_from_iso(str(row["incident_created_at"])),
+                                       str(row["incident_id"])))
+            write_jsonl(bad_dir / (split + ".jsonl"), rows)
+
+        forged = read(bad_dir / "split_manifest.json")
+        files: Dict[str, Dict[str, Any]] = {}
+        family_splits: Dict[str, str] = {}
+        incidents: List[Dict[str, Any]] = []
+        for split, rows in split_rows.items():
+            name = split + ".jsonl"
+            files[split] = {
+                "path": name,
+                "rows": len(rows),
+                "sha256": sha256_file(bad_dir / name),
+                "families": sorted({str(row["family_id"]) for row in rows}),
+            }
+            for row in rows:
+                family = str(row["family_id"])
+                family_splits[family] = split
+                state = str(row.get("state", "")).strip()
+                incidents.append({
+                    "incident_id": row["incident_id"],
+                    "family_id": family,
+                    "incident_created_at": row["incident_created_at"],
+                    "split": split,
+                    "state_sha256": hashlib.sha256(state.encode("utf-8")).hexdigest(),
+                })
+        forged["files"] = files
+        forged["family_splits"] = dict(sorted(family_splits.items()))
+        forged["incidents"] = sorted(
+            incidents,
+            key=lambda row: (datetime_from_iso(str(row["incident_created_at"])), row["incident_id"]),
+        )
+        write_manifest(bad_dir, forged)
+
+        try:
+            verify_manifest(bad_dir, require_locked=True, require_real=False)
+        except ValueError as exc:
+            assert "family time order" in str(exc), str(exc)
+        else:
+            raise AssertionError("manifest verifier accepted reversed synthetic family times")
+
+        try:
+            build_manifest(bad_dir, seed=int(forged.get("seed", 42)),
+                           protocol_version=str(forged.get("protocol_version", "rwv-1.0.0")))
+        except ValueError as exc:
+            assert "family time order" in str(exc), str(exc)
+        else:
+            raise AssertionError("manifest builder accepted reversed synthetic family times")
 
 
 def main() -> int:
@@ -77,6 +192,8 @@ def main() -> int:
     for split in ("train", "validation", "calibration", "locked_test"):
         run([str(TOOLS / "rw_validate.py"), "--file", str(SPLIT / ("%s.jsonl" % split)),
              "--require-adjudicated"])
+    temporal_order_selftest()
+    print("UTC family ordering and forged-manifest rejection: PASS")
 
     print("[3/9] agreement")
     agreement = run([str(TOOLS / "rw_agreement.py"), "--file",

@@ -79,7 +79,7 @@ def temporal_order_selftest() -> None:
     reversed_order = {
         **valid,
         "train": [{"family_id": "late-train", "incident_created_at": "2026-04-02T00:00:00Z"}],
-        "validation": [{"family_id": "early-validation", "incident_created_at": "2026-04-01T22:30:00-02:00"}],
+        "validation": [{"family_id": "early-validation", "incident_created_at": "2026-04-02T01:00:00+02:00"}],
     }
     assert any("family time order" in error for error in temporal_order_errors(reversed_order))
 

@@ -76,6 +76,61 @@ def temporal_order_selftest() -> None:
         "locked_test": [{"family_id": "test-family", "incident_created_at": "2026-04-01T00:00:00Z"}],
     }
     assert temporal_order_errors(valid) == []
+
+    # Equal absolute instants at split boundaries are deliberately accepted.
+    # The written UTC offsets differ, but all four records denote a boundary
+    # at which the registered seed may have separated otherwise tied families.
+    equal_boundaries = {
+        "train": [
+            {"family_id": "train-equal", "incident_created_at": "2026-01-01T00:00:00Z"}
+        ],
+        "validation": [
+            {"family_id": "validation-equal", "incident_created_at": "2026-01-01T02:00:00+02:00"}
+        ],
+        "calibration": [
+            {"family_id": "calibration-equal", "incident_created_at": "2026-01-02T00:00:00Z"}
+        ],
+        "locked_test": [
+            {"family_id": "locked-equal", "incident_created_at": "2026-01-02T02:00:00+02:00"}
+        ],
+    }
+    assert temporal_order_errors(equal_boundaries) == []
+
+    # Specifically exercise calibration -> locked_test with different offsets:
+    # calibration is 22:30Z and locked_test is 23:00Z, despite the written
+    # local date/time appearing to move backwards.
+    calibration_to_locked_offset = {
+        "train": [
+            {"family_id": "train-offset", "incident_created_at": "2026-01-01T00:00:00Z"}
+        ],
+        "validation": [
+            {"family_id": "validation-offset", "incident_created_at": "2026-01-02T00:00:00Z"}
+        ],
+        "calibration": [
+            {"family_id": "calibration-offset", "incident_created_at": "2026-02-01T00:30:00+02:00"}
+        ],
+        "locked_test": [
+            {"family_id": "locked-offset", "incident_created_at": "2026-01-31T23:00:00Z"}
+        ],
+    }
+    assert temporal_order_errors(calibration_to_locked_offset) == []
+
+    # Reverse only that final pair by 30 minutes in absolute time. A parser
+    # that compares local wall-clock spellings instead of UTC instants misses it.
+    reversed_calibration_to_locked_offset = {
+        **calibration_to_locked_offset,
+        "calibration": [
+            {"family_id": "calibration-reversed", "incident_created_at": "2026-01-31T23:00:00Z"}
+        ],
+        "locked_test": [
+            {"family_id": "locked-reversed", "incident_created_at": "2026-02-01T00:30:00+02:00"}
+        ],
+    }
+    assert any(
+        "family time order" in error and "calibration and locked_test" in error
+        for error in temporal_order_errors(reversed_calibration_to_locked_offset)
+    )
+
     reversed_order = {
         **valid,
         "train": [{"family_id": "late-train", "incident_created_at": "2026-04-02T00:00:00Z"}],
